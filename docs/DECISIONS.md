@@ -89,6 +89,10 @@ Every decision worth remembering, including the ones we rejected or postponed, w
 
 | Date | Decision | Why / cost | Status |
 |---|---|---|---|
+| 2026-11-28 | Highlighting off for Markdown files over 5 MB, with a status bar note instead of a pop-up | Measured on 17 MB: ~10 s of background CPU and +450 MB, vs none as plain text. The spec's old 20 MB limit was never built. | done |
+| 2026-11-28 | E2E runner watchdog: records alerts and apps taking focus; reruns a suite once if an alert got in the way | System alerts appear on their own during runs and made checks fail for the wrong reason. No change to the suites. | done |
+| 2026-11-28 | Cmd+P (empty) and Ctrl+Tab in most-recently-used order, like VS Code | Today both follow the tab bar order. | pending |
+| 2026-11-28 | Folder search includes unsaved text of open tabs, like VS Code | Today it reads the disk only, so unsaved edits aren't found and a result's line can be stale. | pending |
 | 2026-11-28 | Unsaved text in backup files, session written off the main thread | A 13 MB unsaved file made every session save re-encode 13 MB of JSON on the main thread (~100% CPU while typing). Now the session is <1 KB and only edited tabs are rewritten. Old sessions are migrated on load. | done |
 | 2026-11-28 | Writing Tools (Apple Intelligence) off in the editor | It rescans the whole selection on every selection change: ~3 s to select all in a 13 MB file. Same reason spellcheck is off. Cost: no Writing Tools menu in Flyder. Confirmed by the user. | done |
 | 2026-11-28 | Status bar columns count UTF-16 units, like VS Code | Counting characters read the whole line on every cursor move. Cost: an emoji counts as 2 columns (same as VS Code). | done |

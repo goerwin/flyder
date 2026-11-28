@@ -13,8 +13,29 @@ swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/text_styles.swift" -o "$FLYDER_E2E
 swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/mouse.swift" -o "$FLYDER_E2E_DIR/mouse"
 /usr/bin/killall Flyder >/dev/null 2>&1 || true
 status=0
+# Runs a suite with the watchdog beside it. Returns 0 if it passed, 1 if it failed, and 2 if it
+# failed while an alert or dialog was in the way (worth one more try).
+run_suite() {
+    local log="$FLYDER_E2E_DIR/watchdog.log"
+    python3 -I "$FLYDER_ROOT_DIR/Tests/E2E/Support/watchdog.py" > "$log" &
+    local watchdog=$!
+    local result=0
+    python3 -I "$1" "$FLYDER_ROOT_DIR/build/Flyder.app" "$FLYDER_E2E_DIR" || result=1
+    kill "$watchdog"; wait "$watchdog" 2>/dev/null || true
+    if [ "$result" -ne 0 ]; then
+        printf -- '-- seen during the suite:\n'; sed 's/^/   /' "$log"
+        grep -q "alert or dialog" "$log" && result=2
+    fi
+    return "$result"
+}
 for test in "$FLYDER_ROOT_DIR"/Tests/E2E/*.py; do
     printf '\n== %s\n' "$(basename "$test")"
-    python3 -I "$test" "$FLYDER_ROOT_DIR/build/Flyder.app" "$FLYDER_E2E_DIR" || status=1
+    run_suite "$test" && continue
+    if [ $? -eq 2 ]; then
+        printf -- '-- an alert got in the way: running the suite again\n'
+        /usr/bin/killall Flyder >/dev/null 2>&1 || true
+        run_suite "$test" && continue
+    fi
+    status=1
 done
 exit "$status"

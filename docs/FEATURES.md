@@ -146,7 +146,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] Files are read and written as UTF-8.
 - [ ] Existing line endings (LF / CRLF) are kept on save.
 - [ ] Binary files are refused with a clear message.
-- [ ] Files > 20MB open with a warning and highlighting disabled.
+- [ ] Markdown files over 5 MB open with highlighting off, and the status bar says "Highlighting off (large file)". Highlighting costs ~0.7 s of background work and ~26 MB of memory per MB.
 
 ### F23 - External changes
 - [ ] A clean tab reloads silently when the file changes on disk and keeps the cursor near its position.
@@ -190,7 +190,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] Move to Trash asks no confirmation (it can be put back). Tabs of trashed files close, unless they have unsaved changes: those stay, marked "(deleted)", and saving recreates the file.
 
 ### F27 - Cmd+P file picker
-- [ ] In folder windows, it fuzzy-searches the folder's files.
+- [ ] In folder windows, it fuzzy-searches the folder's files, including ones created or deleted outside Flyder since the window opened.
 - [ ] In loose-file windows, it searches only that window's open tabs.
 - [ ] Enter opens the selection as a preview tab (F14).
 - [ ] Results show the file name, then its folder.

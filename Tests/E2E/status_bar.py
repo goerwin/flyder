@@ -44,7 +44,13 @@ check("F24 \"statusBar\": false hides it", position() is None, labels())
 open(CONFIG, "w").write('{}\n'); time.sleep(1.5)
 check("F24 removing the setting shows it again", position() == "Ln 2, Col 9", position())
 
-os.remove(CONFIG)
+os.remove(CONFIG); time.sleep(1.0)
+
+check("F22 a normal Markdown file has no note", not any("Highlighting off" in l for l in labels()), labels())
+big = f"{E}/big-status.md"
+open(big, "w").write("- item **bold** `code`\n" * 260_000)  # ~6 MB, above the 5 MB limit
+sh(CLI, big); time.sleep(2.0)
+check("F22 a Markdown file over 5 MB opens with highlighting off, and says so", "Highlighting off (large file)" in labels(), labels())
 sh(CLI, "--quit"); time.sleep(0.8)
 print("ALL PASS" if ok else "SOME FAILED")
 sys.exit(0 if ok else 1)

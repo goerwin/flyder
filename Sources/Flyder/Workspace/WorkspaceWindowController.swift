@@ -564,7 +564,10 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
 
     private func updateStatusBar() {
         let document = tabs.activeID.flatMap { documents[$0] }
-        workspaceView.statusBar.update(position: document?.engine.cursor.description, isDirty: document?.isDirty ?? false)
+        workspaceView.statusBar.update(
+            position: document?.engine.cursor.description, isDirty: document?.isDirty ?? false,
+            note: document?.isTooLargeToHighlight == true ? "Highlighting off (large file)" : nil
+        )
     }
 
     private func refresh() {

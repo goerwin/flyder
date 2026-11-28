@@ -54,9 +54,19 @@ final class Document {
 
     static let markdownExtensions: Set<String> = ["md", "markdown", "mdown", "mkd"]
 
+    /// Highlighting costs ~0.7 s of background work and ~26 MB of memory per MB of text, so
+    /// it's off above this many UTF-16 units (F22). Real notes never get near it.
+    static let highlightLimit = 5_000_000
+
+    private var isMarkdown: Bool { url.map { Self.markdownExtensions.contains($0.pathExtension.lowercased()) } ?? false }
+
+    /// A Markdown file too big to highlight, as it was opened (it isn't rechecked while typing).
+    private(set) var isTooLargeToHighlight = false
+
     /// Markdown files are highlighted (F19), other files are plain text.
     private func updateHighlighting() {
-        engine.highlightsMarkdown = url.map { Self.markdownExtensions.contains($0.pathExtension.lowercased()) } ?? false
+        isTooLargeToHighlight = isMarkdown && engine.textLength > Self.highlightLimit
+        engine.highlightsMarkdown = isMarkdown && !isTooLargeToHighlight
     }
 
     /// The file was renamed or moved on disk.

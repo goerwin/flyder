@@ -1,12 +1,14 @@
 import AppKit
 
-/// The thin bar under the editor (F24): an unsaved dot and the cursor's line and column.
+/// The thin bar under the editor (F24): a note (e.g. highlighting is off), an unsaved dot,
+/// and the cursor's line and column.
 @MainActor
 final class StatusBarView: NSView {
     static let height: CGFloat = 24
 
     private let dot = NSTextField(labelWithString: "●")
     private let position = NSTextField(labelWithString: "")
+    private let note = NSTextField(labelWithString: "")
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -15,7 +17,9 @@ final class StatusBarView: NSView {
         dot.setAccessibilityLabel("Unsaved")
         position.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
         position.textColor = Colors.secondaryText
-        let stack = NSStackView(views: [dot, position])
+        note.font = .systemFont(ofSize: 11)
+        note.textColor = Colors.secondaryText
+        let stack = NSStackView(views: [note, dot, position])
         stack.spacing = 8
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
@@ -23,15 +27,19 @@ final class StatusBarView: NSView {
             stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
             stack.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
-        update(position: nil, isDirty: false)
+        update(position: nil, isDirty: false, note: nil)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    /// - Parameter position: e.g. "Ln 12, Col 5"; nil when no file is open.
-    func update(position text: String?, isDirty: Bool) {
+    /// - Parameters:
+    ///   - position: e.g. "Ln 12, Col 5"; nil when no file is open.
+    ///   - note: something worth knowing about the file, e.g. "Highlighting off (large file)".
+    func update(position text: String?, isDirty: Bool, note: String?) {
         if position.stringValue != text ?? "" { position.stringValue = text ?? "" }
         dot.isHidden = !isDirty || text == nil
+        self.note.stringValue = note ?? ""
+        self.note.isHidden = note == nil
     }
 }
