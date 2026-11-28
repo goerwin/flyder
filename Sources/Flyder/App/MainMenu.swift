@@ -40,7 +40,10 @@ enum MainMenu {
             .separator(),
             item("Reveal in Finder", #selector(WorkspaceWindowController.revealActiveFileInFinder(_:)), "r", [.command, .option]),
             item("Copy Path", #selector(WorkspaceWindowController.copyActivePath(_:)), "c", [.command, .option]),
-            item("Copy Relative Path", #selector(WorkspaceWindowController.copyActiveRelativePath(_:)), "c", [.command, .option, .shift])
+            item("Copy Relative Path", #selector(WorkspaceWindowController.copyActiveRelativePath(_:)), "c", [.command, .option, .shift]),
+            .separator(),
+            item("Rename File...", #selector(WorkspaceWindowController.renameActiveFile(_:)), String(UnicodeScalar(NSF2FunctionKey)!), []),
+            item("Move File to Trash", #selector(WorkspaceWindowController.trashActiveFile(_:)))
         ])
         menu.addSubmenu("Edit", [
             item("Undo", Selector(("undo:")), "z"),

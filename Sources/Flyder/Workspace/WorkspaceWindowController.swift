@@ -193,17 +193,25 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
                 }
             }
         case .rename(let path):
-            fileActions.rename(absolute(path), window: window) { [weak self] source, destination in
-                guard let self else { return }
-                delegate?.workspace(self, didMove: source, to: destination)
-                reloadSidebar()
-            }
+            rename(absolute(path), window: window)
         case .trash(let path):
-            fileActions.trash(absolute(path), window: window) { [weak self] path in
-                guard let self else { return }
-                delegate?.workspace(self, didTrash: path)
-                reloadSidebar()
-            }
+            trash(absolute(path), window: window)
+        }
+    }
+
+    private func rename(_ path: String, window: NSWindow) {
+        fileActions.rename(path, window: window) { [weak self] source, destination in
+            guard let self else { return }
+            delegate?.workspace(self, didMove: source, to: destination)
+            reloadSidebar()
+        }
+    }
+
+    private func trash(_ path: String, window: NSWindow) {
+        fileActions.trash(path, window: window) { [weak self] path in
+            guard let self else { return }
+            delegate?.workspace(self, didTrash: path)
+            reloadSidebar()
         }
     }
 
@@ -458,9 +466,22 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         fileActions.copyToClipboard(folder.flatMap { DisplayPath.relative(path, to: $0) } ?? path)
     }
 
+    /// F2, like VS Code's rename in the explorer.
+    @objc func renameActiveFile(_ sender: Any?) {
+        guard let path = tabs.active?.path, let window else { return }
+        rename(path, window: window)
+    }
+
+    /// No shortcut: Cmd+Delete deletes to the line start in the editor (it trashes in the sidebar).
+    @objc func trashActiveFile(_ sender: Any?) {
+        guard let path = tabs.active?.path, let window else { return }
+        trash(path, window: window)
+    }
+
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         if menuItem.action == #selector(findInFolder(_:)) { return folderIndex != nil }
-        if [#selector(revealActiveFileInFinder(_:)), #selector(copyActivePath(_:)), #selector(copyActiveRelativePath(_:))]
+        if [#selector(revealActiveFileInFinder(_:)), #selector(copyActivePath(_:)), #selector(copyActiveRelativePath(_:)),
+            #selector(renameActiveFile(_:)), #selector(trashActiveFile(_:))]
             .contains(menuItem.action) {
             return tabs.active?.path != nil
         }

@@ -54,6 +54,13 @@ check("F26 saving a deleted file recreates it", os.path.exists(f"{F}/notes/new.m
 menu_on("renamed.md", "Move to Trash")
 check("F26 a trashed file without unsaved changes closes its tab", tabs() == ["new.md"], tabs())
 
+open(f"{F}/c.md", "w").write("# c"); sh(CLI, f"{F}/c.md"); time.sleep(0.8)
+key_code(120)  # F2
+answer("c2")
+check("F2 renames the active file", os.path.exists(f"{F}/c2.md") and title() == "c2.md - ops", (os.listdir(F), title()))
+front(); ui('click menu item "Move File to Trash" of menu "File" of menu bar 1'); time.sleep(0.6)
+check("File > Move File to Trash trashes the active file and closes its tab", not os.path.exists(f"{F}/c2.md") and "c2.md" not in tabs(), tabs())
+
 sh(CLI, "--quit"); time.sleep(0.8)
 print("ALL PASS" if ok else "SOME FAILED")
 sys.exit(0 if ok else 1)
