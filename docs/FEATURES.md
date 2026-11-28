@@ -191,7 +191,8 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10, F12 and F15
 
 ### F33 - Appearance
 - [ ] Light/dark follow the system appearance, with no themes.
-- [ ] Frameless window: no visible title bar, window controls in a slim top bar that shows the file name (the tab bar later) and an unsaved dot.
+- [ ] Layout like VS Code: a full-width title bar (window controls, then the active file's full name and folder, centered), the sidebar below it on the left, and the tab bar above the editor on the right.
+- [ ] The title bar drags the window, and double-clicking it follows the system setting (zoom or minimize).
 - [ ] Translucent background (dark: HUD glass, light: frosted popover material) that turns nearly solid when the window isn't focused.
 - [ ] Default text: SF Mono 15, 1.4 line height, in a centered ~80-character column on wide windows.
 

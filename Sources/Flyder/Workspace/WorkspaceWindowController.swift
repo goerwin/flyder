@@ -180,8 +180,10 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
             )
         })
         let active = tabs.active.flatMap { documents[$0.id] }
-        window?.title = [active?.title, folder.map { ($0 as NSString).lastPathComponent }]
+        let title = [active?.title, folder.map { ($0 as NSString).lastPathComponent }]
             .compactMap { $0 }.joined(separator: " - ")
+        window?.title = title
+        workspaceView.titleBar.title = title
         window?.isDocumentEdited = isDirty
         delegate?.workspaceDidChange(self)
     }

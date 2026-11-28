@@ -1,7 +1,6 @@
 import AppKit
 
-/// The tabs in the top strip, next to the window controls. Empty space drags the
-/// window and double-click zooms it, like a title bar.
+/// The tabs above the editor.
 @MainActor
 final class TabBarView: NSView {
     struct Item: Equatable {
@@ -61,11 +60,7 @@ final class TabBarView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    override var mouseDownCanMoveWindow: Bool { true }
-
-    override func mouseUp(with event: NSEvent) {
-        if event.clickCount == 2 { window?.performZoom(nil) }
-    }
+    override var mouseDownCanMoveWindow: Bool { false }
 
     func update(_ items: [Item]) {
         guard items != self.items else { return }
@@ -91,8 +86,7 @@ final class TabBarView: NSView {
 
     override func layout() {
         super.layout()
-        // Leave room for the close/minimize/zoom buttons.
-        let leading = (window?.standardWindowButton(.zoomButton)?.frame.maxX ?? 70) + 14
+        let leading: CGFloat = 8
         scrollView.frame = NSRect(x: leading, y: 0, width: max(bounds.width - leading - 8, 0), height: bounds.height)
         let widths = tabViews.map { min(max($0.fittingWidth, Self.minTabWidth), Self.maxTabWidth) }
         let total = widths.reduce(0, +)
@@ -149,7 +143,7 @@ private final class TabScrollView: NSScrollView {
 @MainActor
 private final class FlippedView: NSView {
     override var isFlipped: Bool { true }
-    override var mouseDownCanMoveWindow: Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }
 }
 
 @MainActor
