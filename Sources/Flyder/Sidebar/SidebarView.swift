@@ -12,6 +12,7 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate 
 
     /// Expanded folders, relative to the window's folder.
     private(set) var expanded: Set<String>
+    private let header = NSTextField(labelWithString: "")
     private let outline = SidebarOutlineView()
     private let scrollView = NSScrollView()
     private var roots: [Item] = []
@@ -20,9 +21,16 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate 
     /// Expansion changes made by code (restoring, revealing) aren't the user's choice.
     private var isRestoring = false
 
-    init(expanded: Set<String>) {
+    /// - Parameter title: the root folder's name, shown above the tree (not clickable).
+    init(title: String, expanded: Set<String>) {
         self.expanded = expanded
         super.init(frame: .zero)
+        header.stringValue = title
+        header.font = .systemFont(ofSize: 12, weight: .semibold)
+        header.textColor = Colors.secondaryText
+        header.lineBreakMode = .byTruncatingMiddle
+        header.setAccessibilityRole(.staticText)
+        header.setAccessibilityLabel("Folder \(title)")
         let column = NSTableColumn(identifier: .init("name"))
         outline.addTableColumn(column)
         outline.outlineTableColumn = column
@@ -45,10 +53,15 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate 
         scrollView.scrollerStyle = .overlay
         scrollView.automaticallyAdjustsContentInsets = false
         scrollView.contentInsets = NSEdgeInsets(top: 6, left: 0, bottom: 6, right: 0)
-        scrollView.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(scrollView)
+        for view in [header, scrollView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(view)
+        }
         NSLayoutConstraint.activate([
-            scrollView.topAnchor.constraint(equalTo: topAnchor),
+            header.topAnchor.constraint(equalTo: topAnchor, constant: 10),
+            header.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
+            header.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -12),
+            scrollView.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 4),
             scrollView.bottomAnchor.constraint(equalTo: bottomAnchor),
             scrollView.leadingAnchor.constraint(equalTo: leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: trailingAnchor)
@@ -203,7 +216,7 @@ private final class SidebarCell: NSTableCellView {
         // white) in selected rows, and selection must only change the background.
         label.textColor = .labelColor
         icon.symbolConfiguration = .init(pointSize: 12, weight: .regular)
-        icon.contentTintColor = Palette.secondaryText
+        icon.contentTintColor = Colors.secondaryText
         label.font = .systemFont(ofSize: 13)
         label.lineBreakMode = .byTruncatingMiddle
         for view in [icon, label] {

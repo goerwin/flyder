@@ -6,8 +6,11 @@ def sh(*a): return subprocess.run(a, capture_output=True, text=True).stdout.stri
 def osa(s): return sh("osascript", "-e", s)
 def keys(k, mods=""):
     osa(f'tell application "System Events" to keystroke "{k}"' + (f" using {{{mods}}}" if mods else "")); time.sleep(0.4)
-def titles(): return sorted(filter(None, osa('tell application "System Events" to tell process "Flyder" to get name of every window').split(", ")))
-def title(): return osa('tell application "System Events" to tell process "Flyder" to get name of front window')
+# Titles show full paths for files outside a folder (F33); these checks only care about the file name.
+def short(t): f, sep, rest = t.partition(" - "); return os.path.basename(f) + sep + rest
+def titles(): return sorted(short(t) for t in filter(None, osa('tell application "System Events" to tell process "Flyder" to get name of every window').split(", ")))
+def raw_title(): return osa('tell application "System Events" to tell process "Flyder" to get name of front window')
+def title(): return short(raw_title())
 def running(): return sh("pgrep", "-x", "Flyder") != ""
 ok = True
 def check(name, cond, detail=""):
@@ -30,6 +33,7 @@ sh(CLI, f"{E}/notes/two.md"); time.sleep(0.6)
 check("F8 a file inside an open folder goes to that folder's window", title() == "two.md - notes" and len(titles()) == 2, titles())
 sh(CLI, f"{E}/beta.md"); time.sleep(0.6)
 check("F8 a file outside any folder goes to the last active window", title() == "beta.md - notes", title())
+check("F33 a file outside the window's folder shows its full path", raw_title() == os.path.normpath(f"{E}/beta.md") + " - notes", raw_title())
 sh(CLI, f"{E}/alpha.md"); time.sleep(0.6)
 check("F9 CLI focuses a file already open in another window", title() == "alpha.md", title())
 

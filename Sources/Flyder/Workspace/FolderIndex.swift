@@ -25,8 +25,7 @@ final class FolderIndex {
 
     /// The path relative to the folder, or nil if it's outside it.
     func relativePath(of path: String) -> String? {
-        let prefix = folder.hasSuffix("/") ? folder : folder + "/"
-        return path.hasPrefix(prefix) ? String(path.dropFirst(prefix.count)) : nil
+        DisplayPath.relative(path, to: folder)
     }
 
     func absolutePath(of relative: String) -> String {

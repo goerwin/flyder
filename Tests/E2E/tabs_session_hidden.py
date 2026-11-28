@@ -10,7 +10,10 @@ def keys(k, mods=""):
 def code(c, mods=""):
     using = f" using {{{mods}}}" if mods else ""
     osa(f'tell application "System Events" to key code {c}{using}'); time.sleep(0.35)
-def title(): return osa('tell application "System Events" to tell process "Flyder" to get name of front window')
+# Titles show full paths for files outside a folder (F33); these checks only care about the file name.
+def short(t): f, sep, rest = t.partition(" - "); return os.path.basename(f) + sep + rest
+def raw_title(): return osa('tell application "System Events" to tell process "Flyder" to get name of front window')
+def title(): return short(raw_title())
 def windows(): return osa('tell application "System Events" to tell process "Flyder" to count windows')
 def front(): return osa('tell application "System Events" to get name of first process whose frontmost is true')
 def running(): return sh("pgrep", "-x", "Flyder") != ""
