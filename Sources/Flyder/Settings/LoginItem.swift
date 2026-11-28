@@ -1,0 +1,16 @@
+import ServiceManagement
+
+/// Launching Flyder at login (F32), as a port so it can be swapped.
+@MainActor
+protocol LoginItem {
+    var isEnabled: Bool { get }
+    func setEnabled(_ enabled: Bool) throws
+}
+
+struct AppLoginItem: LoginItem {
+    var isEnabled: Bool { SMAppService.mainApp.status == .enabled }
+
+    func setEnabled(_ enabled: Bool) throws {
+        if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+    }
+}

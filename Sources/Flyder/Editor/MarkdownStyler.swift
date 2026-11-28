@@ -25,7 +25,7 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
         self.storage = storage
         self.base = base
         let font = base[.font] as? NSFont ?? .monospacedSystemFont(ofSize: 15, weight: .regular)
-        let bold = NSFont.monospacedSystemFont(ofSize: font.pointSize, weight: .bold)
+        let bold = NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask)
         let italic = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask)
         styles = [
             .syntax: [.foregroundColor: Colors.secondaryText],

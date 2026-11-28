@@ -5,11 +5,12 @@ import FlyderCore
 /// instead of inserting the file's path as text. Text drags work as usual.
 @MainActor
 final class EditorTextView: NSTextView {
-    /// macOS doesn't check the menu for Option-only shortcuts (like Option+K) before
-    /// typing them as characters ("˚"), so offer them to the menu first.
+    /// macOS doesn't check the menu for Option or Control shortcuts without Command
+    /// (like Option+K) before typing them ("˚") or running text commands (Ctrl+K deletes
+    /// to the line end), so offer them to the menu first. Shortcuts can be changed (F32).
     override func keyDown(with event: NSEvent) {
         let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
-        if modifiers.contains(.option), modifiers.isDisjoint(with: [.command, .control]),
+        if !modifiers.isDisjoint(with: [.option, .control]), !modifiers.contains(.command),
            NSApp.mainMenu?.performKeyEquivalent(with: event) == true {
             return
         }

@@ -15,6 +15,8 @@ enum MainMenu {
         menu.addSubmenu("Flyder", [
             item("About Flyder", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
             .separator(),
+            item("Settings...", #selector(AppDelegate.openSettings(_:)), ","),
+            .separator(),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
             item("Show All", #selector(NSApplication.unhideAllApplications(_:))),
             .separator(),

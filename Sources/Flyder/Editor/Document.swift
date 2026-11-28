@@ -14,10 +14,13 @@ final class Document {
         didSet { if isDirty != oldValue { onChange?() } }
     }
 
-    /// - Parameter unsaved: text restored from the session (hot exit), which starts dirty.
-    init(url: URL?, file: TextFile, unsaved: TextFile? = nil) {
+    /// - Parameters:
+    ///   - unsaved: text restored from the session (hot exit), which starts dirty.
+    ///   - editor: font and layout settings (F32).
+    init(url: URL?, file: TextFile, unsaved: TextFile? = nil, editor: EditorConfig) {
         self.url = url
         self.file = file
+        engine.apply(editor)
         engine.text = (unsaved ?? file).text
         isDirty = unsaved != nil
         updateHighlighting()
@@ -27,8 +30,8 @@ final class Document {
         }
     }
 
-    convenience init(contentsOf url: URL, unsaved: TextFile? = nil) throws {
-        try self.init(url: url, file: TextFile(decoding: Data(contentsOf: url)), unsaved: unsaved)
+    convenience init(contentsOf url: URL, unsaved: TextFile? = nil, editor: EditorConfig) throws {
+        try self.init(url: url, file: TextFile(decoding: Data(contentsOf: url)), unsaved: unsaved, editor: editor)
     }
 
     var title: String { url?.lastPathComponent ?? "Untitled" }

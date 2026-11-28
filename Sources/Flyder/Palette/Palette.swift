@@ -95,7 +95,7 @@ final class Palette {
         _ query: String, line: Int?, index: FolderIndex?, openPaths: [String], open: @escaping (String, Int?) -> Void
     ) async -> [PaletteView.Row] {
         // Uses the last listing right away; `refresh` reruns the query when a fresh one lands.
-        let files = index?.files ?? openPaths
+        let files = index?.searchableFiles ?? openPaths
         let pinned = openPaths.map { index?.relativePath(of: $0) ?? $0 }
         let finder = finder
         let matches = await Task.detached { finder.search(query, in: files, pinned: pinned) }.value

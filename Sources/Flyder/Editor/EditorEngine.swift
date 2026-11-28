@@ -1,4 +1,5 @@
 import AppKit
+import FlyderCore
 
 /// The text editing component behind a tab. Kept thin so another engine
 /// (e.g. STTextView) can be added by implementing only this protocol.
@@ -15,6 +16,8 @@ protocol EditorEngine: AnyObject {
     var selectedText: String { get }
     /// Colors Markdown (F19). Off: plain monospaced text.
     var highlightsMarkdown: Bool { get set }
+    /// Font, size, wrap and tab width from the config file (F32).
+    func apply(_ config: EditorConfig)
     func focus()
     /// Selects `range` (UTF-16), scrolls it into view and briefly highlights it.
     func reveal(_ range: NSRange)

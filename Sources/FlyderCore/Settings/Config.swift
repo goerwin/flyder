@@ -1,0 +1,161 @@
+import Foundation
+
+/// Settings from `~/.config/flyder/config.json` (F32). The file holds only overrides;
+/// missing keys keep these defaults.
+public struct Config: Equatable, Sendable {
+    public var editor = EditorConfig()
+    /// Cmd+P and folder search also look in gitignored files (F29).
+    public var includeIgnoredFiles = false
+    public var launchAtLogin = false
+    /// Palette command title ("Edit: Move Line Up") to its shortcut; nil removes it.
+    public var shortcuts: [String: Shortcut?] = [:]
+
+    public init() {}
+}
+
+public struct EditorConfig: Equatable, Sendable {
+    /// Nil: the system's monospaced font.
+    public var fontFamily: String?
+    public var fontSize: Double = 15
+    public var wrap = true
+    public var tabWidth = 4
+
+    public init() {}
+}
+
+public struct ConfigError: Error, Equatable, LocalizedError {
+    public let message: String
+
+    public init(message: String) {
+        self.message = message
+    }
+
+    public var errorDescription: String? { message }
+}
+
+extension Config {
+    public static let fontSizes = 6.0...72.0
+    public static let tabWidths = 1...16
+
+    /// Parses the file. Empty or whitespace-only means all defaults.
+    public static func parse(_ data: Data) throws(ConfigError) -> Config {
+        var config = Config()
+        guard !String(decoding: data, as: UTF8.self).allSatisfy(\.isWhitespace) else { return config }
+        let json: Any
+        do {
+            json = try JSONSerialization.jsonObject(with: data)
+        } catch {
+            let detail = (error as NSError).userInfo[NSDebugDescriptionErrorKey] as? String
+            throw ConfigError(message: "It isn't valid JSON" + (detail.map { ": \($0)" } ?? "."))
+        }
+        guard let settings = json as? [String: Any] else { throw ConfigError(message: "It must be a JSON object: { ... }.") }
+
+        for (key, value) in settings {
+            switch key {
+            case "fontFamily":
+                config.editor.fontFamily = try string(value, key)
+            case "fontSize":
+                let size = try number(value, key)
+                guard fontSizes.contains(size) else { throw ConfigError(message: "\"fontSize\" must be between 6 and 72.") }
+                config.editor.fontSize = size
+            case "wrap":
+                config.editor.wrap = try bool(value, key)
+            case "tabWidth":
+                let width = try number(value, key)
+                guard width == width.rounded(), tabWidths.contains(Int(width)) else {
+                    throw ConfigError(message: "\"tabWidth\" must be a whole number from 1 to 16.")
+                }
+                config.editor.tabWidth = Int(width)
+            case "includeIgnoredFiles":
+                config.includeIgnoredFiles = try bool(value, key)
+            case "launchAtLogin":
+                config.launchAtLogin = try bool(value, key)
+            case "shortcuts":
+                guard let shortcuts = value as? [String: Any] else {
+                    throw ConfigError(message: "\"shortcuts\" must be an object, like { \"Edit: Move Line Up\": \"alt+k\" }.")
+                }
+                for (command, keys) in shortcuts {
+                    let text = try string(keys, "shortcuts.\(command)")
+                    config.shortcuts[command] = text.isEmpty ? .some(nil) : try Shortcut(text)
+                }
+            default:
+                throw ConfigError(message: "Unknown setting \"\(key)\".")
+            }
+        }
+        return config
+    }
+
+    private static func string(_ value: Any, _ key: String) throws(ConfigError) -> String {
+        guard let string = value as? String else { throw ConfigError(message: "\"\(key)\" must be text in quotes.") }
+        return string
+    }
+
+    private static func number(_ value: Any, _ key: String) throws(ConfigError) -> Double {
+        // JSON booleans are NSNumbers too.
+        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else {
+            throw ConfigError(message: "\"\(key)\" must be a number.")
+        }
+        return number.doubleValue
+    }
+
+    private static func bool(_ value: Any, _ key: String) throws(ConfigError) -> Bool {
+        guard let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else {
+            throw ConfigError(message: "\"\(key)\" must be true or false.")
+        }
+        return number.boolValue
+    }
+}
+
+/// A keyboard shortcut written like "cmd+shift+p" or "alt+up" (F32).
+public struct Shortcut: Equatable, Sendable {
+    public enum Modifier: String, CaseIterable, Sendable {
+        case command, control, option, shift
+    }
+
+    /// The menu key equivalent: a lowercase character, or a special key's character.
+    public let key: String
+    public let modifiers: Set<Modifier>
+
+    static let modifierNames: [String: Modifier] = [
+        "cmd": .command, "command": .command, "ctrl": .control, "control": .control,
+        "alt": .option, "opt": .option, "option": .option, "shift": .shift
+    ]
+    /// AppKit's function-key characters (NSUpArrowFunctionKey...), and plain control characters.
+    static let namedKeys: [String: String] = [
+        "up": "\u{F700}", "down": "\u{F701}", "left": "\u{F702}", "right": "\u{F703}",
+        "tab": "\t", "enter": "\r", "return": "\r", "escape": "\u{1B}", "esc": "\u{1B}",
+        "delete": "\u{8}", "backspace": "\u{8}", "space": " "
+    ]
+
+    public init(key: String, modifiers: Set<Modifier>) {
+        self.key = key
+        self.modifiers = modifiers
+    }
+
+    public init(_ text: String) throws(ConfigError) {
+        let parts = text.lowercased().split(separator: "+", omittingEmptySubsequences: false).map {
+            $0.trimmingCharacters(in: .whitespaces)
+        }
+        // "cmd++" means Cmd and the plus key.
+        var names = parts
+        if text.hasSuffix("++") { names = Array(parts.dropLast(2)) + ["+"] }
+        guard let keyName = names.last, !keyName.isEmpty else { throw Self.invalid(text) }
+        var modifiers: Set<Modifier> = []
+        for name in names.dropLast() {
+            guard let modifier = Self.modifierNames[name] else { throw Self.invalid(text) }
+            modifiers.insert(modifier)
+        }
+        if let named = Self.namedKeys[keyName] {
+            key = named
+        } else if keyName.count == 1 {
+            key = keyName
+        } else {
+            throw Self.invalid(text)
+        }
+        self.modifiers = modifiers
+    }
+
+    private static func invalid(_ text: String) -> ConfigError {
+        ConfigError(message: "\"\(text)\" isn't a shortcut. Write it like \"cmd+shift+p\", \"alt+k\" or \"ctrl+up\".")
+    }
+}

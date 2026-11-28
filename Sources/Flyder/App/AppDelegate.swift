@@ -21,12 +21,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
     /// Files and untitled windows opened during launch arrive before didFinishLaunching.
     private var isLaunched = false
     private let watcher: FileWatcher = FSEventsWatcher()
+    // MARK: Settings (F32)
+    private var config = Config()
+    private var configStamp: FileStamp?
+    private let shortcuts = ShortcutOverrides()
+    private let loginItem: LoginItem = AppLoginItem()
+    /// A config error found at launch, shown once the window is up.
+    private var launchConfigError: ConfigError?
 
     // MARK: Launch
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSWindow.allowsAutomaticWindowTabbing = false
         NSApp.mainMenu = MainMenu.make(delegate: self)
+        // Before any window: the font size shapes the first frame.
+        reloadConfig(showErrors: false)
         restoreSession()
     }
 
@@ -44,7 +53,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
         isLaunched = true
         LaunchBenchmark.markWindowReady()
         // Not needed for the first frame.
-        DispatchQueue.main.async { [weak self] in self?.catchUpWithDisk() }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            catchUpWithDisk()
+            syncLoginItem()
+            if let error = launchConfigError { showConfigError(error) }
+            launchConfigError = nil
+        }
     }
 
     func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool { windows.isEmpty }
@@ -160,6 +175,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
 
     @objc func showFlyder(_ sender: Any?) { showAll() }
 
+    /// Cmd+, (F32): the config file, opened as a tab.
+    @objc func openSettings(_ sender: Any?) {
+        do {
+            try ConfigFile.create()
+        } catch {
+            return presentOpenError(error, path: ConfigFile.path)
+        }
+        open([ConfigFile.path])
+        updateWatching()
+    }
+
     @objc func quitCompletely(_ sender: Any?) { NSApp.terminate(sender) }
 
     // MARK: Windows
@@ -174,7 +200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
 
     private func makeWindow(_ session: WindowSession) -> WorkspaceWindowController {
         let workspace = WorkspaceWindowController(
-            session: session, fileLister: fileLister, fileSystem: LocalFileSystem(),
+            session: session, config: config, fileLister: fileLister, fileSystem: LocalFileSystem(),
             searcher: RipgrepContentSearcher(executable: ripgrep)
         )
         workspace.delegate = self
@@ -230,17 +256,61 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
 
     // MARK: Changes on disk (F23)
 
-    /// Checks every window against the disk, then watches what they show.
+    /// Checks every window and the config file against the disk, then watches them.
     private func catchUpWithDisk() {
+        reloadConfig(showErrors: true)
         windows.forEach { $0.checkDisk() }
         updateWatching()
     }
 
     private func updateWatching() {
         guard isLaunched, !isHidden else { return }
-        let paths = windows.reduce(into: Set<String>()) { $0.formUnion($1.watchedPaths) }
+        var paths = windows.reduce(into: Set<String>()) { $0.formUnion($1.watchedPaths) }
+        let configFolder = (ConfigFile.path as NSString).deletingLastPathComponent
+        if FileManager.default.fileExists(atPath: configFolder) { paths.insert(configFolder) }
         watcher.watch(paths) { [weak self] changed in
+            self?.reloadConfig(showErrors: true)
             self?.windows.forEach { $0.diskDidChange(in: changed) }
+        }
+    }
+
+    // MARK: Settings (F32)
+
+    /// Reads the config file if it changed. A bad one keeps the last good settings.
+    private func reloadConfig(showErrors: Bool) {
+        let stamp = LocalFileSystem().stamp(of: ConfigFile.path)
+        guard stamp != configStamp || !isLaunched && configStamp == nil else { return }
+        configStamp = stamp
+        switch ConfigFile.load() {
+        case .success(let loaded):
+            guard loaded != config || !isLaunched else { return }
+            let loginChanged = loaded.launchAtLogin != config.launchAtLogin
+            config = loaded
+            shortcuts.apply(loaded.shortcuts)
+            windows.forEach { $0.config = loaded }
+            if loginChanged, isLaunched { syncLoginItem() }
+        case .failure(let error):
+            if showErrors { showConfigError(error) } else { launchConfigError = error }
+        }
+    }
+
+    private func syncLoginItem() {
+        guard loginItem.isEnabled != config.launchAtLogin else { return }
+        do {
+            try loginItem.setEnabled(config.launchAtLogin)
+        } catch {
+            showConfigError(ConfigError(message: "Couldn't \(config.launchAtLogin ? "turn on" : "turn off") launch at login: \(error.localizedDescription)"))
+        }
+    }
+
+    private func showConfigError(_ error: ConfigError) {
+        let alert = NSAlert()
+        alert.messageText = "Flyder couldn't use config.json"
+        alert.informativeText = error.message + "\n\nThe last working settings stay in use."
+        if let window = activeWindow?.window, window.isVisible {
+            alert.beginSheetModal(for: window)
+        } else {
+            alert.runModal()
         }
     }
 

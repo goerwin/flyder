@@ -1,0 +1,50 @@
+import XCTest
+import FlyderCore
+
+final class ConfigTests: XCTestCase {
+    private func parse(_ json: String) throws(ConfigError) -> Config { try Config.parse(Data(json.utf8)) }
+
+    private func error(_ json: String) -> String? {
+        do { _ = try parse(json); return nil } catch { return error.message }
+    }
+
+    func testAnEmptyFileMeansDefaults() throws {
+        XCTAssertEqual(try parse(""), Config())
+        XCTAssertEqual(try parse("{}\n"), Config())
+        XCTAssertEqual(Config().editor.fontSize, 15)
+        XCTAssertTrue(Config().editor.wrap)
+        XCTAssertFalse(Config().launchAtLogin)
+    }
+
+    func testOverridesOnlyChangeTheirOwnKeys() throws {
+        let config = try parse(#"{"fontSize": 18, "wrap": false, "tabWidth": 2, "fontFamily": "Menlo", "includeIgnoredFiles": true}"#)
+        XCTAssertEqual(config.editor.fontSize, 18)
+        XCTAssertFalse(config.editor.wrap)
+        XCTAssertEqual(config.editor.tabWidth, 2)
+        XCTAssertEqual(config.editor.fontFamily, "Menlo")
+        XCTAssertTrue(config.includeIgnoredFiles)
+        XCTAssertFalse(config.launchAtLogin)
+    }
+
+    func testMistakesGetPlainMessages() {
+        XCTAssertEqual(error(#"{"fontSize": 15"#)?.hasPrefix("It isn't valid JSON"), true)
+        XCTAssertNil(error(#"{"fontSize": 15,}"#), "a trailing comma is forgiven")
+        XCTAssertEqual(error("[1]"), "It must be a JSON object: { ... }.")
+        XCTAssertEqual(error(#"{"fontsize": 15}"#), #"Unknown setting "fontsize"."#)
+        XCTAssertEqual(error(#"{"fontSize": "big"}"#), #""fontSize" must be a number."#)
+        XCTAssertEqual(error(#"{"fontSize": true}"#), #""fontSize" must be a number."#)
+        XCTAssertEqual(error(#"{"fontSize": 200}"#), #""fontSize" must be between 6 and 72."#)
+        XCTAssertEqual(error(#"{"wrap": 1}"#), #""wrap" must be true or false."#)
+        XCTAssertEqual(error(#"{"tabWidth": 2.5}"#), #""tabWidth" must be a whole number from 1 to 16."#)
+    }
+
+    func testShortcuts() throws {
+        let config = try parse(#"{"shortcuts": {"Edit: Move Line Up": "ctrl+shift+K", "File: New Tab": "", "View: Zoom In": "cmd++"}}"#)
+        XCTAssertEqual(config.shortcuts["Edit: Move Line Up"], Shortcut(key: "k", modifiers: [.control, .shift]))
+        XCTAssertEqual(config.shortcuts["File: New Tab"], .some(nil), "empty removes the shortcut")
+        XCTAssertEqual(config.shortcuts["View: Zoom In"], Shortcut(key: "+", modifiers: [.command]))
+        XCTAssertEqual(try Shortcut("alt+up"), Shortcut(key: "\u{F700}", modifiers: [.option]))
+        XCTAssertEqual(error(#"{"shortcuts": {"X: Y": "hyper+k"}}"#), #""hyper+k" isn't a shortcut. Write it like "cmd+shift+p", "alt+k" or "ctrl+up"."#)
+        XCTAssertNotNil(error(#"{"shortcuts": {"X: Y": "cmd+"}}"#))
+    }
+}

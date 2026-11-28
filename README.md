@@ -19,6 +19,24 @@ flyder notes/a.md     # open a file
 flyder --quit         # quit for real
 ```
 
+## Settings
+
+Cmd+, opens `~/.config/flyder/config.json`. Add only what you want to change; saving applies it.
+
+```json
+{
+  "fontFamily": "Menlo",
+  "fontSize": 16,
+  "wrap": true,
+  "tabWidth": 4,
+  "includeIgnoredFiles": false,
+  "launchAtLogin": true,
+  "shortcuts": { "Edit: Move Line Up": "ctrl+shift+u", "File: New Tab": "" }
+}
+```
+
+Shortcut names are the ones in the command palette (Cmd+Shift+P).
+
 ## Development
 
 ```sh

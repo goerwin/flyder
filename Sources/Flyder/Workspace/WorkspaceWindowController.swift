@@ -51,13 +51,23 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     /// Set once the user confirmed closing, so the close isn't checked again.
     private var isCloseConfirmed = false
     weak var delegate: WorkspaceWindowDelegate?
+    /// Settings from the config file (F32). Changing it applies to every open tab.
+    var config: Config {
+        didSet {
+            if config.editor != oldValue.editor { documents.values.forEach { $0.engine.apply(config.editor) } }
+            folderIndex?.includeIgnored = config.includeIgnoredFiles
+            folderSearch?.includeIgnored = config.includeIgnoredFiles
+        }
+    }
 
-    init(session: WindowSession, fileLister: FileLister, fileSystem: FileSystem, searcher: ContentSearcher) {
+    init(session: WindowSession, config: Config, fileLister: FileLister, fileSystem: FileSystem, searcher: ContentSearcher) {
+        self.config = config
         fileActions = FileActions(fileSystem: fileSystem)
         self.fileSystem = fileSystem
         folderStamp = session.folder.flatMap(fileSystem.stamp)
         self.searcher = searcher
         folderIndex = session.folder.map { FolderIndex(folder: $0, lister: fileLister) }
+        folderIndex?.includeIgnored = config.includeIgnoredFiles
         sidebarState = session.sidebar ?? SidebarSession()
         let expanded = Set(sidebarState.expanded)
         sidebar = session.folder.map { SidebarView(title: ($0 as NSString).lastPathComponent, expanded: expanded) }
@@ -348,6 +358,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
 
     private func makeFolderSearch(in index: FolderIndex) -> FolderSearch {
         let search = FolderSearch(searcher: searcher, folder: index.folder)
+        search.includeIgnored = config.includeIgnoredFiles
         search.view.onOpenMatch = { [weak self] path, match in
             guard let self else { return }
             do {
@@ -413,7 +424,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         } else {
             // Stamped before reading, so a change made meanwhile is caught by the next check.
             let stamp = fileSystem.stamp(of: path)
-            let document = try Document(contentsOf: URL(fileURLWithPath: path))
+            let document = try Document(contentsOf: URL(fileURLWithPath: path), editor: config.editor)
             let tab = tabs.open(path: path, preview: preview)
             add(document, for: tab.id)
             stamps[tab.id] = stamp
@@ -429,7 +440,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
 
     func newUntitledTab() {
         let tab = tabs.openUntitled()
-        add(Document(url: nil, file: TextFile()), for: tab.id)
+        add(Document(url: nil, file: TextFile(), editor: config.editor), for: tab.id)
         showActive()
     }
 
@@ -467,15 +478,15 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         if let path = tab.path {
             let url = URL(fileURLWithPath: path)
             stamps[tab.id] = fileSystem.stamp(of: path)
-            if let loaded = try? Document(contentsOf: url, unsaved: state?.unsaved) {
+            if let loaded = try? Document(contentsOf: url, unsaved: state?.unsaved, editor: config.editor) {
                 document = loaded
             } else if let unsaved = state?.unsaved {
-                document = Document(url: url, file: unsaved, unsaved: unsaved)
+                document = Document(url: url, file: unsaved, unsaved: unsaved, editor: config.editor)
             } else {
                 return nil
             }
         } else {
-            document = Document(url: nil, file: TextFile(), unsaved: state?.unsaved)
+            document = Document(url: nil, file: TextFile(), unsaved: state?.unsaved, editor: config.editor)
         }
         add(document, for: tab.id)
         if let state {

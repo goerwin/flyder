@@ -12,6 +12,8 @@ final class FolderSearch {
     private let searcher: ContentSearcher
     /// Changes when the folder is renamed or moved outside Flyder (F23).
     var folder: String
+    /// Also search gitignored files (F32).
+    var includeIgnored = false
     private var task: Task<Void, Never>?
 
     init(searcher: ContentSearcher, folder: String) {
@@ -21,6 +23,8 @@ final class FolderSearch {
     }
 
     private func search(_ options: SearchOptions) {
+        var options = options
+        options.includeIgnored = includeIgnored
         task?.cancel()
         guard !options.text.isEmpty else {
             view.show(SearchResults())

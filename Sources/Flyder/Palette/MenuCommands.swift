@@ -27,16 +27,24 @@ enum MenuCommands {
     static func available(in menu: NSMenu?, excluding excluded: Set<Selector>) -> [MenuCommand] {
         guard let menu else { return [] }
         return menu.items.flatMap { top in
-            top.submenu.map { commands(in: $0, group: top.title, excluding: excluded) } ?? []
+            top.submenu.map { commands(in: $0, group: top.title, excluding: excluded, onlyEnabled: true) } ?? []
         }
     }
 
-    private static func commands(in menu: NSMenu, group: String, excluding excluded: Set<Selector>) -> [MenuCommand] {
-        menu.update()
+    /// Every command, enabled or not (to check names in the config file, F32).
+    static func all(in menu: NSMenu?) -> [MenuCommand] {
+        guard let menu else { return [] }
+        return menu.items.flatMap { top in
+            top.submenu.map { commands(in: $0, group: top.title, excluding: [], onlyEnabled: false) } ?? []
+        }
+    }
+
+    private static func commands(in menu: NSMenu, group: String, excluding excluded: Set<Selector>, onlyEnabled: Bool) -> [MenuCommand] {
+        if onlyEnabled { menu.update() }
         return menu.items.flatMap { item -> [MenuCommand] in
-            if item.isSeparatorItem || item.isHidden || item.isAlternate { return [] }
-            if let submenu = item.submenu { return commands(in: submenu, group: item.title, excluding: excluded) }
-            guard item.identifier == identifier, let action = item.action, item.isEnabled, !excluded.contains(action) else { return [] }
+            if item.isSeparatorItem || item.isAlternate || (onlyEnabled && item.isHidden) { return [] }
+            if let submenu = item.submenu { return commands(in: submenu, group: item.title, excluding: excluded, onlyEnabled: onlyEnabled) }
+            guard item.identifier == identifier, let action = item.action, !onlyEnabled || item.isEnabled, !excluded.contains(action) else { return [] }
             var title = item.title
             for suffix in ["...", "…"] where title.hasSuffix(suffix) { title.removeLast(suffix.count) }
             return [MenuCommand(title: "\(group): \(title)", shortcut: shortcut(of: item), item: item)]

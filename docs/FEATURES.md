@@ -208,11 +208,12 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] Like VS Code, Cmd+P searches files, and typing ">" switches to commands. Removing the ">" goes back to files. Cmd+Shift+P opens it with ">" already typed.
 
 ### F32 - Config file
-- [ ] Cmd+, opens `~/.config/flyder/config.json` in Flyder.
+- [ ] Cmd+, opens `~/.config/flyder/config.json` in Flyder (created as `{}` if missing).
 - [ ] Saving it applies changes immediately, without a restart.
 - [ ] It contains only overrides, and missing keys use defaults.
-- [ ] Invalid JSON shows an error and keeps the last valid config.
-- [ ] Settings: font family/size, wrap (default on), tab width, include ignored files in Cmd+P and folder search, line numbers, status bar, search backends, launch at login, shortcuts.
+- [ ] Invalid JSON, wrong types, unknown settings, fonts or command names show a plain error and keep the last valid config.
+- [ ] Settings: `fontFamily`, `fontSize`, `wrap` (default on), `tabWidth`, `includeIgnoredFiles` (Cmd+P and folder search), `launchAtLogin` (default off), `shortcuts` (by command palette name, e.g. `"Edit: Move Line Up": "ctrl+shift+u"`; `""` removes one).
+- [ ] Line numbers, status bar and search backends get their settings when those features are built.
 
 ### F33 - Appearance
 - [ ] Light/dark follow the system appearance, with no themes.

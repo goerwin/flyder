@@ -1,11 +1,12 @@
 import AppKit
+import FlyderCore
 
 /// `NSTextView` (TextKit 2) engine.
 /// Never read `textView.layoutManager`: on macOS 26+ it silently switches the view to TextKit 1.
 @MainActor
 final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
-    /// Text stays in a centered column of about 80 characters on wide windows.
-    static let columnWidth: CGFloat = 720
+    /// Wrapped text stays in a centered column of this many characters on wide windows.
+    static let columnCharacters: CGFloat = 80
     static let minSideInset: CGFloat = 32
 
     private let scrollView: NSScrollView
@@ -14,6 +15,8 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
     /// Plain text attributes, set in `configure`.
     private var baseAttributes: [NSAttributedString.Key: Any] = [:]
     private var styler: MarkdownStyler?
+    private var config = EditorConfig()
+    private var columnWidth: CGFloat = 720
 
     override init() {
         scrollView = EditorTextView.scrollableTextView()
@@ -96,8 +99,48 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         onTextChange?()
     }
 
+    func apply(_ config: EditorConfig) {
+        self.config = config
+        let size = CGFloat(config.fontSize)
+        let font = config.fontFamily.flatMap { NSFont(name: $0, size: size) } ?? .monospacedSystemFont(ofSize: size, weight: .regular)
+        let space = (" " as NSString).size(withAttributes: [.font: font]).width
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineHeightMultiple = 1.4
+        paragraph.tabStops = []
+        paragraph.defaultTabInterval = space * CGFloat(config.tabWidth)
+        baseAttributes = [.font: font, .paragraphStyle: paragraph, .foregroundColor: NSColor.labelColor]
+        textView.font = font
+        textView.defaultParagraphStyle = paragraph
+        textView.typingAttributes = baseAttributes
+        columnWidth = (space * Self.columnCharacters).rounded()
+        applyWrap(config.wrap)
+        // Restyle the current text with the new font.
+        if let storage = textView.textStorage, storage.length > 0 {
+            styler?.isPaused = true
+            storage.setAttributes(baseAttributes, range: NSRange(location: 0, length: storage.length))
+            styler?.isPaused = false
+        }
+        if styler != nil {
+            highlightsMarkdown = false
+            highlightsMarkdown = true
+        }
+        updateColumnInset()
+    }
+
+    private func applyWrap(_ wrap: Bool) {
+        guard let container = textView.textContainer else { return }
+        let unlimited = CGFloat.greatestFiniteMagnitude
+        textView.isHorizontallyResizable = !wrap
+        scrollView.hasHorizontalScroller = !wrap
+        container.widthTracksTextView = wrap
+        textView.maxSize = NSSize(width: unlimited, height: unlimited)
+        container.size = NSSize(width: wrap ? scrollView.contentSize.width : unlimited, height: unlimited)
+        if wrap { textView.setFrameSize(NSSize(width: scrollView.contentSize.width, height: textView.frame.height)) }
+    }
+
     @objc private func updateColumnInset() {
-        let side = max(Self.minSideInset, (scrollView.contentSize.width - Self.columnWidth) / 2)
+        // Unwrapped lines run long, so they start at the left instead of in a column.
+        let side = config.wrap ? max(Self.minSideInset, (scrollView.contentSize.width - columnWidth) / 2) : Self.minSideInset
         textView.textContainerInset = NSSize(width: side.rounded(), height: 8)
     }
 
@@ -114,13 +157,7 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         scrollView.autohidesScrollers = true
         scrollView.automaticallyAdjustsContentInsets = false
 
-        let font = NSFont.monospacedSystemFont(ofSize: 15, weight: .regular)
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineHeightMultiple = 1.4
-        textView.font = font
-        textView.defaultParagraphStyle = paragraph
-        baseAttributes = [.font: font, .paragraphStyle: paragraph, .foregroundColor: NSColor.labelColor]
-        textView.typingAttributes = baseAttributes
+        apply(config)
         textView.textColor = .labelColor
         textView.insertionPointColor = .controlAccentColor
         // No spellcheck or substitutions: they cost typing speed and alter plain text.
