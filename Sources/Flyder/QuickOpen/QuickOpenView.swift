@@ -160,6 +160,10 @@ final class QuickOpenView: NSView, NSTableViewDataSource, NSTableViewDelegate, N
 
     func numberOfRows(in tableView: NSTableView) -> Int { results.count }
 
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        SelectionRowView()
+    }
+
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         let cell = tableView.makeView(withIdentifier: .init("FileCell"), owner: nil) as? FileCell ?? FileCell()
         cell.show(results[row])
@@ -167,8 +171,8 @@ final class QuickOpenView: NSView, NSTableViewDataSource, NSTableViewDelegate, N
     }
 }
 
-/// One result: the file name with matched letters in the accent color, then its folder in gray.
-/// Matches use color only, never weight, so text never shifts (see FEATURES F13).
+/// One result: the file name with matched letters highlighted, then its folder.
+/// Matches change the background only, never weight, so text never shifts (see FEATURES F13).
 @MainActor
 private final class FileCell: NSTableCellView {
     private let label = NSTextField(labelWithString: "")
@@ -197,10 +201,10 @@ private final class FileCell: NSTableCellView {
         let text = NSMutableAttributedString(string: name, attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.labelColor])
         for range in match.highlights where range.upperBound > nameStart {
             let lower = max(range.lowerBound - nameStart, 0)
-            text.addAttribute(.foregroundColor, value: NSColor.controlAccentColor, range: NSRange(location: lower, length: range.upperBound - nameStart - lower))
+            text.addAttribute(.backgroundColor, value: Palette.matchHighlight, range: NSRange(location: lower, length: range.upperBound - nameStart - lower))
         }
         if !folder.isEmpty {
-            text.append(NSAttributedString(string: "   " + folder, attributes: [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.secondaryLabelColor]))
+            text.append(NSAttributedString(string: "   " + folder, attributes: [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: Palette.secondaryText]))
         }
         label.attributedStringValue = text
         setAccessibilityLabel(match.path)

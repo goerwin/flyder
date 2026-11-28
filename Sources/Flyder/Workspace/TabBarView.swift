@@ -172,12 +172,12 @@ private final class TabItemView: NSView {
             : TabBarView.font
         label.stringValue = item.title
         label.lineBreakMode = .byTruncatingMiddle
-        label.textColor = item.isActive ? .labelColor : .secondaryLabelColor
+        label.textColor = item.isActive ? .labelColor : Palette.secondaryText
 
         closeButton.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: "Close Tab")?
             .withSymbolConfiguration(.init(pointSize: 9, weight: .semibold))
         closeButton.isBordered = false
-        closeButton.contentTintColor = .secondaryLabelColor
+        closeButton.contentTintColor = Palette.secondaryText
         closeButton.target = self
         closeButton.action = #selector(close)
 
@@ -229,9 +229,8 @@ private final class TabItemView: NSView {
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
-        let alpha: CGFloat = item.isActive ? 0.12 : (isHovered ? 0.06 : 0)
-        layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(alpha).cgColor
-        dirtyDot.layer?.backgroundColor = NSColor.secondaryLabelColor.cgColor
+        layer?.backgroundColor = (item.isActive ? Palette.selection : isHovered ? Palette.hover : .clear).cgColor
+        dirtyDot.layer?.backgroundColor = Palette.secondaryText.cgColor
     }
 
     private func updateState() {

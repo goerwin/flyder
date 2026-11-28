@@ -9,7 +9,7 @@ def keys(k, mods=""):
 def key_code(c): osa(f'tell application "System Events" to key code {c}'); time.sleep(0.5)
 def title(): return osa('tell application "System Events" to tell process "Flyder" to get name of front window')
 def tabs(): return osa('tell application "System Events" to tell process "Flyder" to get description of every radio button of tab group 1 of front window').split(", ")
-def results(): return osa('tell application "System Events" to tell process "Flyder" to get value of static text 1 of every UI element of every row of table 1 of scroll area 2 of front window')
+def results(): return osa('tell application "System Events" to tell process "Flyder" to get value of static text 1 of every UI element of every row of table 1 of last scroll area of front window')
 ok = True
 def check(name, cond, detail=""):
     global ok; ok &= bool(cond); print(("PASS " if cond else "FAIL ") + name + (f"  [{detail}]" if detail else ""))
