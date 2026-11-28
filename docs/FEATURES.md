@@ -13,7 +13,7 @@ Targets are relative to an empty AppKit app measured on the same Mac (`BenchBase
 - [ ] Cmd+P results update within 16ms per keystroke on a 50k-file repo.
 - [ ] `make bench` measures all of these and fails when a target is missed.
 
-End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10, F12, F14-F17, F25, F27, F29, F31 and F33.
+End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including drag and drop), F12, F14-F17, F25, F27, F29, F31 and F33.
 `make test-release` checks speed budgets in optimized builds (debug builds are much slower).
 
 ### F2 - Quit saves everything (hot exit)
@@ -54,6 +54,8 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10, F12, F14-F1
 - [ ] A file opened from Alfred, Finder or the CLI goes to the window whose folder contains it.
 - [ ] If no folder window contains it, it opens in the last active window.
 - [ ] If no window exists, a new one opens.
+- [ ] Files dropped on a window open as tabs in that window (or focus their tab if already open). Dropping onto the editor doesn't insert the file's path as text.
+- [ ] A window has one root folder, so each dropped folder opens in its own window (or focuses the window that has it).
 
 ### F9 - One tab per file
 - [ ] Opening a file that is already open anywhere focuses that window and tab.

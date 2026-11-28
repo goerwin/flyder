@@ -270,4 +270,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
     func workspace(_ workspace: WorkspaceWindowController, didOpen path: String) {
         recents.add(path)
     }
+
+    /// Dropped files open as tabs in that window (or focus their tab if already open elsewhere).
+    /// A window has one root folder, so each dropped folder opens in its own window.
+    func workspace(_ workspace: WorkspaceWindowController, didReceiveDrop paths: [String]) {
+        var target = workspace
+        for path in paths {
+            if isFolder(path) {
+                target = window(forFolder: path)
+            } else if let existing = windows.first(where: { $0.contains(path: path) }) {
+                try? existing.open(path: path)
+                target = existing
+            } else {
+                do {
+                    try workspace.open(path: path)
+                    target = workspace
+                } catch {
+                    presentOpenError(error, path: path)
+                }
+            }
+        }
+        focus(target)
+    }
 }

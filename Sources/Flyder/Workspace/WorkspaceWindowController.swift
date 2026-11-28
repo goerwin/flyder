@@ -10,6 +10,8 @@ protocol WorkspaceWindowDelegate: AnyObject {
     func workspaceRequestsHide(_ workspace: WorkspaceWindowController)
     func workspaceDidClose(_ workspace: WorkspaceWindowController)
     func workspace(_ workspace: WorkspaceWindowController, didOpen path: String)
+    /// Files or folders were dropped on the window.
+    func workspace(_ workspace: WorkspaceWindowController, didReceiveDrop paths: [String])
 }
 
 /// One window: a folder or loose files, shown as tabs (F7).
@@ -60,6 +62,10 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         }
         super.init(window: window)
         window.delegate = self
+        workspaceView.onDropPaths = { [weak self] paths in
+            guard let self else { return }
+            delegate?.workspace(self, didReceiveDrop: paths)
+        }
         let tabBar = workspaceView.tabBar
         tabBar.onSelect = { [weak self] in self?.activate($0) }
         tabBar.onClose = { [weak self] in self?.closeTab($0) }

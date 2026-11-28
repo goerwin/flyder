@@ -12,6 +12,8 @@ final class WorkspaceView: NSVisualEffectView {
 
     let titleBar = TitleBarView()
     let tabBar = TabBarView()
+    /// Files or folders dropped on the window.
+    var onDropPaths: (([String]) -> Void)?
     /// Called while the user drags the sidebar edge, with the new width.
     var onSidebarResize: ((CGFloat) -> Void)?
     private let sidebarSlot = NSView()
@@ -25,6 +27,7 @@ final class WorkspaceView: NSVisualEffectView {
         super.init(frame: .zero)
         blendingMode = .behindWindow
         state = .followsWindowActiveState
+        registerForDraggedTypes([.fileURL])
         for view in [titleBar, sidebarSlot, mainColumn, resizeHandle] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
@@ -101,6 +104,24 @@ final class WorkspaceView: NSVisualEffectView {
             view.trailingAnchor.constraint(equalTo: mainColumn.trailingAnchor),
             view.bottomAnchor.constraint(equalTo: mainColumn.bottomAnchor)
         ])
+    }
+
+    // MARK: Dropping files
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        droppedPaths(sender).isEmpty ? [] : .copy
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let paths = droppedPaths(sender)
+        guard !paths.isEmpty else { return false }
+        onDropPaths?(paths)
+        return true
+    }
+
+    private func droppedPaths(_ sender: NSDraggingInfo) -> [String] {
+        let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
+        return urls?.map { $0.standardizedFileURL.path } ?? []
     }
 
     override func viewDidChangeEffectiveAppearance() {

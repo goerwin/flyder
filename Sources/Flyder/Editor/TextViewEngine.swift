@@ -13,7 +13,7 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
     var onTextChange: (() -> Void)?
 
     override init() {
-        scrollView = NSTextView.scrollableTextView()
+        scrollView = EditorTextView.scrollableTextView()
         textView = scrollView.documentView as! NSTextView
         super.init()
         configure()
