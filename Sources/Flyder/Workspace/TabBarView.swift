@@ -12,7 +12,9 @@ final class TabBarView: NSView {
         let isActive: Bool
     }
 
-    static let minTabWidth: CGFloat = 90
+    /// Tabs shrink to this (still readable) width before the strip starts scrolling.
+    static let minTabWidth: CGFloat = 120
+    static let edgeFadeWidth: CGFloat = 44
     static let maxTabWidth: CGFloat = 220
     /// Every tab uses this font. The active tab differs only by color and background,
     /// never by weight, so tabs keep their size when the selection changes.
@@ -23,7 +25,8 @@ final class TabBarView: NSView {
     var onPromote: ((UUID) -> Void)?
     var onMove: ((UUID, Int) -> Void)?
 
-    private let scrollView = NSScrollView()
+    private let scrollView = TabScrollView()
+    private let fadeMask = CAGradientLayer()
     private let strip = FlippedView()
     private var tabViews: [TabItemView] = []
     private var items: [Item] = []
@@ -38,6 +41,16 @@ final class TabBarView: NSView {
         scrollView.verticalScrollElasticity = .none
         scrollView.documentView = strip
         addSubview(scrollView)
+        // Fades the edges that have more tabs beyond them.
+        scrollView.wantsLayer = true
+        fadeMask.startPoint = CGPoint(x: 0, y: 0.5)
+        fadeMask.endPoint = CGPoint(x: 1, y: 0.5)
+        scrollView.layer?.mask = fadeMask
+        scrollView.contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(updateEdgeFade),
+            name: NSView.boundsDidChangeNotification, object: scrollView.contentView
+        )
         setAccessibilityElement(true)
         setAccessibilityRole(.tabGroup)
         setAccessibilityLabel("Tabs")
@@ -71,7 +84,8 @@ final class TabBarView: NSView {
         needsLayout = true
         layoutSubtreeIfNeeded()
         if activeChanged, let active = tabViews.first(where: { $0.item.isActive }) {
-            strip.scrollToVisible(active.frame)
+            // Keep part of the neighboring tabs visible, so it's clear there are more.
+            strip.scrollToVisible(active.frame.insetBy(dx: -Self.edgeFadeWidth, dy: 0))
         }
     }
 
@@ -92,6 +106,21 @@ final class TabBarView: NSView {
             x += width
         }
         strip.frame = NSRect(x: 0, y: 0, width: max(x, available), height: bounds.height)
+        updateEdgeFade()
+    }
+
+    @objc private func updateEdgeFade() {
+        let visible = scrollView.contentView.bounds
+        let width = max(visible.width, 1)
+        let fade = Self.edgeFadeWidth / width
+        let hasLeft = visible.minX > 1
+        let hasRight = visible.maxX < strip.frame.width - 1
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        fadeMask.frame = scrollView.bounds
+        fadeMask.colors = [hasLeft ? NSColor.clear.cgColor : NSColor.black.cgColor, NSColor.black.cgColor, NSColor.black.cgColor, hasRight ? NSColor.clear.cgColor : NSColor.black.cgColor]
+        fadeMask.locations = [0, NSNumber(value: fade), NSNumber(value: 1 - fade), 1]
+        CATransaction.commit()
     }
 
     /// Reorders by dropping `id` where the pointer (x in strip coordinates) ends up.
@@ -99,6 +128,21 @@ final class TabBarView: NSView {
         let target = tabViews.filter { $0.item.id != id }.filter { $0.frame.midX < x }.count
         onMove?(id, target)
         needsLayout = true
+    }
+}
+
+/// Lets a regular mouse wheel scroll the tabs sideways (trackpads already can).
+@MainActor
+private final class TabScrollView: NSScrollView {
+    override func scrollWheel(with event: NSEvent) {
+        guard abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX), let documentView else {
+            return super.scrollWheel(with: event)
+        }
+        let step = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12
+        var origin = contentView.bounds.origin
+        origin.x = min(max(origin.x - step, 0), max(documentView.frame.width - contentView.bounds.width, 0))
+        contentView.scroll(to: origin)
+        reflectScrolledClipView(contentView)
     }
 }
 

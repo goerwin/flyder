@@ -82,7 +82,8 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10, F12 and F15
 
 ### F13 - Tab bar
 - [ ] A custom tab bar shows one tab per open file.
-- [ ] With many tabs, tabs shrink to a minimum width, then the bar scrolls.
+- [ ] With many tabs, tabs shrink to a readable minimum width (120pt), then the bar scrolls (trackpad or mouse wheel).
+- [ ] Edges with more tabs beyond them fade out, and the active tab is always scrolled into view with part of its neighbors showing.
 - [ ] Unsaved tabs show an indicator.
 - [ ] Tabs never change size or position when the selection changes or a preview becomes permanent. The active tab is shown by color and background only (no font weight, no borders).
 - [ ] Tabs are accessible: a tab group of selectable tab buttons with their titles.
