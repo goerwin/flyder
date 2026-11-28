@@ -1,0 +1,67 @@
+import XCTest
+import FlyderCore
+
+final class MarkdownTests: XCTestCase {
+    /// The styled pieces of a line, as (text, style), in order of position.
+    private func styles(_ text: String, fence: String? = nil) -> [String] {
+        let line = Markdown.line(text, fence: fence)
+        return line.spans
+            .sorted { ($0.range.location, -$0.range.length) < ($1.range.location, -$1.range.length) }
+            .map { "\((text as NSString).substring(with: $0.range)):\($0.style)" }
+    }
+
+    func testHeadings() {
+        XCTAssertEqual(styles("## Title\n"), ["## Title:heading", "##:syntax"])
+        XCTAssertEqual(styles("#hashtag\n"), [], "needs a space after #")
+    }
+
+    func testBoldItalicAndCode() {
+        XCTAssertEqual(styles("a **b** c"), ["**b**:strong", "**:syntax", "**:syntax"])
+        XCTAssertEqual(styles("a *b* _c_"), ["*b*:emphasis", "*:syntax", "*:syntax", "_c_:emphasis", "_:syntax", "_:syntax"])
+        XCTAssertEqual(styles("run `ls *.md*` now"), ["`ls *.md*`:code", "`:syntax", "`:syntax"], "nothing inside code is styled")
+    }
+
+    func testUnderscoresInsideWordsAreNotItalic() {
+        XCTAssertEqual(styles("snake_case_name"), [])
+    }
+
+    func testLinks() {
+        XCTAssertEqual(styles("see [docs](https://x.io)"), ["[docs](https://x.io):syntax", "docs:link"])
+        XCTAssertEqual(styles("<https://x.io>"), ["<https://x.io>:link"])
+    }
+
+    func testListsAndQuotes() {
+        XCTAssertEqual(styles("  - item"), ["-:listMarker"])
+        XCTAssertEqual(styles("12. item"), ["12.:listMarker"])
+        XCTAssertEqual(styles("> said"), ["> said:quote", ">:syntax"])
+        XCTAssertEqual(styles("---"), ["---:syntax"], "a rule, not a list")
+    }
+
+    func testCodeFencesCarryOverLines() {
+        let open = Markdown.line("```swift\n", fence: nil)
+        XCTAssertEqual(open.fence, "```")
+        XCTAssertEqual(styles("# not a heading\n", fence: "```"), ["# not a heading:code"])
+        XCTAssertEqual(Markdown.line("~~~\n", fence: "```").fence, "```", "a different fence doesn't close it")
+        XCTAssertEqual(Markdown.line("````\n", fence: "```").fence, nil, "a longer one does")
+        XCTAssertEqual(Markdown.line("``\n", fence: "```").fence, "```", "a shorter one doesn't")
+    }
+
+    func testDocumentStylesEveryLineWithTheFenceState() {
+        let lines = Markdown.document("# A\n```\n*x*\n```\n*y*")
+        XCTAssertEqual(lines.map(\.range.location), [0, 4, 8, 12, 16])
+        XCTAssertEqual(lines[2].line.spans.map(\.style), [.code])
+        XCTAssertEqual(lines[4].line.spans.first?.style, .emphasis)
+    }
+
+    func testDocumentCanStartMidwayInsideAFence() {
+        let lines = Markdown.document("# A\n*x*\n```\n*y*", from: 4, fence: "```")
+        XCTAssertEqual(lines.map(\.range.location), [4, 8, 12])
+        XCTAssertEqual(lines[0].line.spans.map(\.style), [.code])
+        XCTAssertNil(lines[1].line.fence, "the fence closes")
+        XCTAssertEqual(lines[2].line.spans.first?.style, .emphasis)
+    }
+
+    func testRangesAreUTF16() {
+        XCTAssertEqual(styles("😀 **b**"), ["**b**:strong", "**:syntax", "**:syntax"])
+    }
+}

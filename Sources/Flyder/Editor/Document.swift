@@ -20,6 +20,7 @@ final class Document {
         self.file = file
         engine.text = (unsaved ?? file).text
         isDirty = unsaved != nil
+        updateHighlighting()
         engine.onTextChange = { [weak self] in
             self?.isDirty = true
             self?.onChange?()
@@ -32,9 +33,17 @@ final class Document {
 
     var title: String { url?.lastPathComponent ?? "Untitled" }
 
+    static let markdownExtensions: Set<String> = ["md", "markdown", "mdown", "mkd"]
+
+    /// Markdown files are highlighted (F19), other files are plain text.
+    private func updateHighlighting() {
+        engine.highlightsMarkdown = url.map { Self.markdownExtensions.contains($0.pathExtension.lowercased()) } ?? false
+    }
+
     /// The file was renamed or moved on disk.
     func fileDidMove(to url: URL) {
         self.url = url
+        updateHighlighting()
         onChange?()
     }
 
@@ -59,6 +68,7 @@ final class Document {
         file.text = engine.text
         try file.encoded().write(to: target, options: .atomic)
         self.url = target
+        updateHighlighting()
         isDirty = false
     }
 

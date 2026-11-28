@@ -13,6 +13,8 @@ protocol EditorEngine: AnyObject {
     var scrollY: Double { get set }
     /// The selected text, or "" when nothing is selected.
     var selectedText: String { get }
+    /// Colors Markdown (F19). Off: plain monospaced text.
+    var highlightsMarkdown: Bool { get set }
     func focus()
     /// Selects `range` (UTF-16), scrolls it into view and briefly highlights it.
     func reveal(_ range: NSRange)

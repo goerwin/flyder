@@ -23,7 +23,7 @@ A very fast, lean macOS text editor (mainly markdown/txt). Open a file from Alfr
 | Content search | bundled `rg --json` | The best tool for searching file contents. |
 | File watching | own FSEvents wrapper | About 50 lines, no dependency needed. |
 | Following moved files | file number + `fsgetpath` | Finds a file or folder after any rename or move on the same disk (Finder, git, Terminal). `NSURL` file references cache the old path, so they don't work for this. |
-| Markdown highlighting | own regex highlighter | Marklight is outdated, and tree-sitter is overkill for markdown only. |
+| Markdown highlighting | own regex highlighter, line by line | Marklight is outdated, and tree-sitter is overkill for markdown only. The only state between lines is the open code fence, stored on the text, so typing restyles just the edited lines. Opening a file styles it in the background, in ~10ms chunks. |
 | Tab bar | custom | Bonsplit includes split panes we don't want, MMTabBarView is old Objective-C, and neither supports preview tabs. |
 
 - `fd` and `fzf --filter` remain as swappable alternatives behind the file-listing and matching interfaces, benchmarked against the defaults. `fzf` can't be embedded and costs a process start per query.

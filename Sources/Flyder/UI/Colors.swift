@@ -29,6 +29,20 @@ enum Colors {
         return (isDark ? NSColor.white : NSColor.black).withAlphaComponent(0.05)
     }
 
+    /// Markdown code (F19): warm, and at least 4.5:1 on the window background.
+    static let code = NSColor(name: "FlyderCode") { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? NSColor(srgbRed: 0.98, green: 0.68, blue: 0.48, alpha: 1)
+            : NSColor(srgbRed: 0.6, green: 0.22, blue: 0.05, alpha: 1)
+    }
+
+    /// Markdown link text (F19).
+    static let link = NSColor(name: "FlyderLink") { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? NSColor(srgbRed: 0.5, green: 0.72, blue: 1, alpha: 1)
+            : NSColor(srgbRed: 0, green: 0.35, blue: 0.75, alpha: 1)
+    }
+
     /// Behind matched letters in search results. The letters keep the normal text color:
     /// accent-colored text on gray only reaches about 2-3:1.
     static let matchHighlight = NSColor(name: "FlyderMatchHighlight") { _ in

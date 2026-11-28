@@ -11,6 +11,9 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
     private let scrollView: NSScrollView
     private let textView: NSTextView
     var onTextChange: (() -> Void)?
+    /// Plain text attributes, set in `configure`.
+    private var baseAttributes: [NSAttributedString.Key: Any] = [:]
+    private var styler: MarkdownStyler?
 
     override init() {
         scrollView = EditorTextView.scrollableTextView()
@@ -31,10 +34,15 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
     var text: String {
         get { textView.string }
         set {
+            // The whole text is styled later, in the background (first-frame rule).
+            styler?.isPaused = true
             textView.string = newValue
-            textView.textStorage?.setAttributes(textView.typingAttributes, range: NSRange(location: 0, length: (newValue as NSString).length))
+            textView.textStorage?.setAttributes(baseAttributes, range: NSRange(location: 0, length: (newValue as NSString).length))
+            styler?.isPaused = false
+            textView.typingAttributes = baseAttributes
             textView.setSelectedRange(NSRange(location: 0, length: 0))
             textView.undoManager?.removeAllActions()
+            styler?.styleAll()
         }
     }
 
@@ -57,6 +65,20 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
 
     func focus() {
         textView.window?.makeFirstResponder(textView)
+    }
+
+    var highlightsMarkdown: Bool {
+        get { styler != nil }
+        set {
+            guard newValue != (styler != nil), let storage = textView.textStorage else { return }
+            if newValue {
+                styler = MarkdownStyler(storage: storage, base: baseAttributes)
+                styler?.styleAll()
+            } else {
+                styler?.stop()
+                styler = nil
+            }
+        }
     }
 
     var selectedText: String {
@@ -97,7 +119,8 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         paragraph.lineHeightMultiple = 1.4
         textView.font = font
         textView.defaultParagraphStyle = paragraph
-        textView.typingAttributes = [.font: font, .paragraphStyle: paragraph, .foregroundColor: NSColor.labelColor]
+        baseAttributes = [.font: font, .paragraphStyle: paragraph, .foregroundColor: NSColor.labelColor]
+        textView.typingAttributes = baseAttributes
         textView.textColor = .labelColor
         textView.insertionPointColor = .controlAccentColor
         // No spellcheck or substitutions: they cost typing speed and alter plain text.
