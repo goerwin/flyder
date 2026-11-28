@@ -116,8 +116,16 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         let size = CGFloat(config.fontSize)
         let font = config.fontFamily.flatMap { NSFont(name: $0, size: size) } ?? .monospacedSystemFont(ofSize: size, weight: .regular)
         let space = (" " as NSString).size(withAttributes: [.font: font]).width
+        // Every line, empty or not, gets the same height. TextKit puts the extra space above
+        // the text, so the text view draws the text raised to the middle of its line, where
+        // the caret and selection are. (`lineSpacing` would instead lay out empty lines
+        // differently.)
+        let naturalHeight = NSLayoutManager().defaultLineHeight(for: font)
+        let lineHeight = (naturalHeight * 1.4).rounded()
         let paragraph = NSMutableParagraphStyle()
-        paragraph.lineHeightMultiple = 1.4
+        paragraph.minimumLineHeight = lineHeight
+        paragraph.maximumLineHeight = lineHeight
+        textView.textLift = ((lineHeight - naturalHeight) / 2).rounded()
         paragraph.tabStops = []
         paragraph.defaultTabInterval = space * CGFloat(config.tabWidth ?? 4)
         baseAttributes = [.font: font, .paragraphStyle: paragraph, .foregroundColor: NSColor.labelColor]

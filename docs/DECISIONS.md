@@ -113,3 +113,5 @@ Every decision worth remembering, including the ones we rejected or postponed, w
 | 2026-11-28 | File listing with `fd` instead of `rg --files` | ~2.5x faster on 20,000 files; same ignore rules. | done |
 | 2026-11-28 | Search backends swappable in code, not a setting | User's call: for implementation swaps only. | done |
 | 2026-11-28 | Tabs in the title bar row (custom views, or a Safari-style toolbar item), path in the status bar | Saves a row, but the title bar loses the folder name and file path. Custom views also fought macOS: dragging a tab moved the window. Kept the title bar. | rejected |
+| 2026-11-28 | Tab style: quiet pills (sized to names, 6pt radius, line under the bar) over flat VS Code-style segments | User's pick from screenshots: cleaner and softer. | done |
+| 2026-11-28 | Center text in its line with a custom TextKit 2 layout fragment that draws the text raised | `lineHeightMultiple` puts the extra space above the text; `baselineOffset` cut the selection short; `lineSpacing` laid out empty lines differently. The fragment only moves drawing, so caret, selection and clicks keep TextKit's layout. | done |

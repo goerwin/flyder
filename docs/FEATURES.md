@@ -240,7 +240,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] The title shows the active file's path relative to the folder, then the folder name ("docs/a.md - notes"). Files outside the folder, and files in loose windows, show their full path ("~/x.md").
 - [ ] The title bar drags the window, and double-clicking it follows the system setting (zoom or minimize).
 - [ ] Translucent background (dark: HUD glass, light: frosted popover material) that turns nearly solid when the window isn't focused.
-- [ ] Default text: SF Mono 15, 1.4 line height. Text fills the editor's width (wrapping at its edge), like VS Code.
+- [ ] Default text: SF Mono 15, 1.4 line height, with the text centered in its line, so the caret and selections are centered on it. Text fills the editor's width (wrapping at its edge), like VS Code.
 
 ## Default shortcuts
 

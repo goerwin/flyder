@@ -111,6 +111,15 @@ final class EditorTextView: NSTextView {
     var lineNumberFont = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular) {
         didSet { updateGutter() }
     }
+    /// How far each line's text is drawn above where TextKit places it: TextKit puts a line's
+    /// extra height above the text, and this moves the text to the middle of its line.
+    var textLift: CGFloat = 0 {
+        didSet {
+            guard textLift != oldValue, let layout = textLayoutManager else { return }
+            layout.delegate = self
+            layout.invalidateLayout(for: layout.documentRange)
+        }
+    }
     /// Called when the space the numbers need changes (e.g. from 99 to 100 lines).
     var onGutterWidthChange: (() -> Void)?
     /// Room the numbers need left of the text, including the gap. 0 when hidden.
@@ -178,7 +187,7 @@ final class EditorTextView: NSTextView {
             let color: NSColor = line == currentLine ? .secondaryLabelColor : .tertiaryLabelColor
             let number = NSAttributedString(string: String(line), attributes: [.font: lineNumberFont, .foregroundColor: color])
             let x = origin.x - Self.gutterGap - number.size().width
-            number.draw(at: NSPoint(x: x, y: origin.y + baseline - ascender))
+            number.draw(at: NSPoint(x: x, y: origin.y + baseline - textLift - ascender))
         }
 
         // Starts at the line at the top of `rect`; only laid-out (visible) lines are drawn.
@@ -194,7 +203,7 @@ final class EditorTextView: NSTextView {
             let lines = fragment.textLineFragments
             if lines.count > 1, let last = lines.last, last.characterRange.length == 0, line + 1 == lineIndex.lineCount {
                 let above = lines[lines.count - 2]
-                draw(line + 1, baseline: frame.minY + above.typographicBounds.maxY + last.glyphOrigin.y)
+                draw(line + 1, baseline: frame.minY + above.typographicBounds.maxY + above.glyphOrigin.y)
             }
             return true
         }
@@ -308,5 +317,28 @@ private final class LineNumberGutter: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         textView.drawLineNumbers(in: dirtyRect)
+    }
+}
+
+extension EditorTextView: @MainActor NSTextLayoutManagerDelegate {
+    func textLayoutManager(_ textLayoutManager: NSTextLayoutManager, textLayoutFragmentFor location: NSTextLocation, in textElement: NSTextElement) -> NSTextLayoutFragment {
+        let fragment = LiftedTextLayoutFragment(textElement: textElement, range: textElement.elementRange)
+        fragment.lift = textLift
+        return fragment
+    }
+}
+
+/// Draws its text `lift` points higher, leaving its layout (and so the caret, selection and
+/// clicks) unchanged.
+private final class LiftedTextLayoutFragment: NSTextLayoutFragment {
+    var lift: CGFloat = 0
+
+    override var renderingSurfaceBounds: CGRect {
+        let bounds = super.renderingSurfaceBounds
+        return bounds.union(bounds.offsetBy(dx: 0, dy: -lift))
+    }
+
+    override func draw(at point: CGPoint, in context: CGContext) {
+        super.draw(at: CGPoint(x: point.x, y: point.y - lift), in: context)
     }
 }
