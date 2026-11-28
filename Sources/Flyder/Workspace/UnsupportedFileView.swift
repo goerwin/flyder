@@ -49,10 +49,15 @@ final class UnsupportedFileView: NSView {
         NSWorkspace.shared.open(URL(fileURLWithPath: path))
     }
 
-    /// Whether `path` is a file Flyder can't edit as text. Memory-mapped, so a big binary
-    /// is only read as far as the check needs.
+    /// Whether `path` is a file Flyder can't edit as text. A binary file is caught from its
+    /// start, without reading all of it. (Not memory-mapped: mapping a file in iCloud Drive
+    /// can block for a second.)
     static func isUnsupported(_ path: String) -> Bool {
-        guard let data = try? Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe) else { return false }
+        guard let handle = FileHandle(forReadingAtPath: path) else { return false }
+        defer { try? handle.close() }
+        guard let start = try? handle.read(upToCount: TextFile.binaryProbeLength) else { return false }
+        if start.contains(0) { return true }
+        guard let data = try? Data(contentsOf: URL(fileURLWithPath: path)) else { return false }
         do {
             _ = try TextFile(decoding: data)
             return false

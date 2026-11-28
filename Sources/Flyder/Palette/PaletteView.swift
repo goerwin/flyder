@@ -13,6 +13,8 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
         var detail = ""
         /// Shown on the right, like "⇧⌘S".
         var shortcut = ""
+        /// Shown on hover, like a file's full path.
+        var toolTip: String?
         let run: @MainActor () -> Void
     }
 
@@ -209,7 +211,8 @@ private final class RowCell: NSTableCellView {
     init() {
         super.init(frame: .zero)
         identifier = Self.identifier
-        label.lineBreakMode = .byTruncatingMiddle
+        // One line: a long name and folder end in "…" (the full path is in the tooltip).
+        label.maximumNumberOfLines = 1
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         shortcut.font = .systemFont(ofSize: 12)
         shortcut.textColor = Colors.secondaryText
@@ -243,7 +246,14 @@ private final class RowCell: NSTableCellView {
         if !row.detail.isEmpty {
             text.append(NSAttributedString(string: "   " + row.detail, attributes: [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: Colors.secondaryText]))
         }
+        // An attributed string's own paragraph style wins over the label's line break mode.
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineBreakMode = .byTruncatingTail
+        text.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: text.length))
         label.attributedStringValue = text
+        // On the row and its text, so it shows anywhere on the row.
+        toolTip = row.toolTip
+        label.toolTip = row.toolTip
         shortcut.stringValue = row.shortcut
         setAccessibilityLabel([row.title, row.detail, row.shortcut].filter { !$0.isEmpty }.joined(separator: ", "))
     }

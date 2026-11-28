@@ -347,9 +347,23 @@ private final class SidebarOutlineView: NSOutlineView {
         } else if [123, 124].contains(event.keyCode), event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
                   moveLikeVSCode(right: event.keyCode == 124) {
             // Handled: Left (123) / Right (124) moved to the parent / first child.
+        } else if event.keyCode == 121 || event.keyCode == 116 {
+            movePage(down: event.keyCode == 121)
         } else {
             super.keyDown(with: event)
         }
+    }
+
+    /// Page Down (121) / Page Up (116) move the selection by a page, like VS Code (macOS
+    /// only scrolls).
+    private func movePage(down: Bool) {
+        guard numberOfRows > 0, let visible = enclosingScrollView?.contentView.bounds else { return }
+        // A screenful of rows, less one so the old row stays in view.
+        let rows = max(Int(visible.height / rowHeight) - 1, 1)
+        let start = selectedRow >= 0 ? selectedRow : (down ? 0 : numberOfRows - 1)
+        let row = min(max(start + (down ? rows : -rows), 0), numberOfRows - 1)
+        selectRowIndexes([row], byExtendingSelection: false)
+        scrollRowToVisible(row)
     }
 
     /// Like VS Code: Left on a file or collapsed folder selects its parent folder (a second

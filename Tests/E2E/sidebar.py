@@ -54,6 +54,14 @@ check("F25 Cmd+B hides the sidebar", "Show Sidebar" in sidebar_menu() and ui(f"e
 def focused_role(): return ui('get role of (value of attribute "AXFocusedUIElement")')
 keys("e", "command down, shift down")
 check("Cmd+Shift+E shows the hidden sidebar and focuses it", ui(f"exists {OUTLINE}") == "true" and focused_role() == "AXOutline", focused_role())
+def page(code): ui("set frontmost to true"); osa(f'tell application "System Events" to key code {code}'); time.sleep(0.4)
+page(115)  # Home: the first row
+first_row = rows()[0]
+osa(f'tell application "System Events" to tell process "Flyder" to select row 1 of {OUTLINE}'); time.sleep(0.3)
+page(121)
+check("Page Down in the sidebar moves the selection a page down", selected() == rows()[-1], selected())
+page(116)
+check("Page Up moves it back up", selected() == first_row, selected())
 keys("e", "command down")
 check("Cmd+E focuses the editor", focused_role() == "AXTextArea", focused_role())
 keys("b", "command down")

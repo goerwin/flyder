@@ -76,6 +76,40 @@ keys("p", "command down"); keys("fresh"); time.sleep(0.5)
 check("F27 ...and drops it once it's deleted", "fresh-from-outside.md" not in results(), results())
 key_code(53)
 
+for name in ["alpha.md", "beta.md"]: open(f"{P}/{name}", "w").write(name)
+LONG = "a-really-long-folder-name-for-wrapping/another-quite-long-folder-name/yet-another-long-folder"
+os.makedirs(f"{P}/{LONG}", exist_ok=True); open(f"{P}/{LONG}/a-long-file-name-that-should-not-wrap.md", "w").write("x")
+time.sleep(0.5)
+keys("p", "command down"); keys("alpha"); key_code(36)
+keys("p", "command down"); keys("beta"); key_code(36)
+check("Cmd+P opens a regular tab, not a preview the next pick replaces", "alpha.md" in tabs() and "beta.md" in tabs(), tabs())
+
+def row_ui(i): return f"UI element 1 of row {i} of table 1 of last scroll area of front window"
+keys("p", "command down"); keys("should-not-wrap")
+height = osa(f'tell application "System Events" to tell process "Flyder" to get size of static text 1 of {row_ui(1)}').split(", ")[-1]
+check("a long name and folder stay on one line", height.isdigit() and int(height) < 22, height)
+tip = osa(f'tell application "System Events" to tell process "Flyder" to get help of static text 1 of {row_ui(1)}')
+check("hovering a result shows its full path", tip.endswith(f"{LONG}/a-long-file-name-that-should-not-wrap.md"), tip)
+key_code(53)
+
+def new_file(row_down, name):
+    keys("n", "command down, option down")
+    picked = results().split(", ")
+    for _ in range(row_down): key_code(125)
+    key_code(36); time.sleep(0.4)
+    keys("a", "command down"); keys(name); key_code(36); time.sleep(0.8)
+    return picked
+keys("p", "command down"); keys("meet"); key_code(36)
+first = new_file(1, "at-root.md")
+check("New File offers the current file's folder, then the root, then every folder",
+      first[0].startswith("docs/notes") and "current" in first[0] and first[1].startswith("proj") and "root" in first[1]
+      and [r for r in first[2:] if r][:3] == ["a-really-long-folder-name-for-wrapping", "a-really-long-folder-name-for-wrapping/another-quite-long-folder-name", f"{LONG}"], first)
+check("it creates the file in the picked folder and opens it", os.path.exists(f"{P}/at-root.md") and title().startswith("at-root.md"), title())
+keys("p", "command down"); keys("meet"); key_code(36)
+second = new_file(0, "in-notes.md")
+check("the folder used last time comes second", second[1].startswith("proj") and "last used" in second[1], second[:3])
+check("Enter on the first choice uses the current file's folder", os.path.exists(f"{P}/docs/notes/in-notes.md"), title())
+
 def selected_row():
     flags = osa('tell application "System Events" to tell process "Flyder" to get selected of every row of table 1 of last scroll area of front window').split(", ")
     return flags.index("true") if "true" in flags else -1

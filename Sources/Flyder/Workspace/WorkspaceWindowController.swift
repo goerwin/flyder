@@ -33,6 +33,8 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     /// Folder windows only.
     private let folderIndex: FolderIndex?
     private let sidebar: SidebarView?
+    /// The folder "New File..." used last (relative; "" is the root).
+    private var lastNewFileFolder: String?
     /// Tabs showing a file that isn't text (an image, a PDF...).
     private var unsupported: [UUID: UnsupportedFileView] = [:]
     private var sidebarState: SidebarSession
@@ -130,6 +132,8 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         workspaceView.showSidebar(width: sidebarState.isVisible ? sidebarState.width : nil)
         sidebar.onOpen = { [weak self] path, preview in
             guard let self else { return }
+            let clickTime = SwitchBenchmark.eventTime
+            defer { SwitchBenchmark.markShown(since: clickTime) }
             do {
                 try open(path: folderIndex.absolutePath(of: path), preview: preview)
                 // A single click previews and keeps the keyboard in the tree, like VS Code.
@@ -171,11 +175,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         func absolute(_ relative: String) -> String { relative.isEmpty ? index.folder : index.absolutePath(of: relative) }
         switch action {
         case .newFile(let folder):
-            fileActions.newFile(in: absolute(folder), window: window) { [weak self] path in
-                guard let self else { return }
-                reloadSidebar()
-                do { try open(path: path) } catch { presentError(error) }
-            }
+            createFile(in: folder, index: index)
         case .newFolder(let folder):
             fileActions.newFolder(in: absolute(folder), window: window) { [weak self] _ in self?.reloadSidebar() }
         case .revealInFinder(let path):
@@ -465,6 +465,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             return tabs.active?.path != nil
         }
         if menuItem.action == #selector(focusSidebar(_:)) { return sidebar != nil }
+        if menuItem.action == #selector(newFileInFolder(_:)) { return folderIndex != nil }
         if menuItem.action == #selector(toggleFolderSidebar(_:)) {
             menuItem.title = sidebarState.isVisible && sidebar != nil ? "Hide Sidebar" : "Show Sidebar"
             return sidebar != nil
@@ -660,7 +661,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
 
     // MARK: Tab actions
 
-    /// Cmd+P (F27): picks a file and opens it as a preview tab. Typing ">" switches to commands.
+    /// Cmd+P (F27): picks a file and opens it as a regular (kept) tab. Typing ">" switches to commands.
     @objc func goToFile(_ sender: Any?) { showPalette(.files) }
 
     /// Cmd+Shift+P (F31): the palette in command mode.
@@ -674,7 +675,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             openPaths: tabs.tabs.compactMap(\.path),
             open: { [weak self] path, line in
                 guard let self else { return }
-                do { try open(path: path, preview: true) } catch { presentError(error); return }
+                do { try open(path: path) } catch { presentError(error); return }
                 if let line { reveal(line: line) }
             },
             goToLine: { [weak self] line in self?.reveal(line: line) },
@@ -683,6 +684,40 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
                 documents[tab.id]?.engine.focus()
             }
         )
+    }
+
+    /// Cmd+Option+N, like VS Code's "New File...": picks a folder (the active file's, the last
+    /// one used, the root, then any), then asks for the name.
+    @objc func newFileInFolder(_ sender: Any?) {
+        guard let folderIndex else { return }
+        let activeFile = tabs.active?.path.flatMap { folderIndex.relativePath(of: $0) }
+        let targets = NewFileTargets.targets(files: folderIndex.files, activeFile: activeFile, lastUsed: lastNewFileFolder)
+        let rootName = (folderIndex.folder as NSString).lastPathComponent
+        let rows = targets.map { target in
+            let detail = switch target.kind {
+            case .activeFileFolder: "current file's folder"
+            case .lastUsed: "last used"
+            case .root: "root folder"
+            case .folder: ""
+            }
+            return PaletteView.Row(title: target.folder.isEmpty ? rootName : target.folder, detail: detail) { [weak self] in
+                self?.createFile(in: target.folder, index: folderIndex)
+            }
+        }
+        palette.choose(
+            rows, searchable: rows.filter { $0.detail.isEmpty }, placeholder: "New file in folder...", over: workspaceView,
+            didClose: { [weak self] in self?.focusEditor(nil) }
+        )
+    }
+
+    private func createFile(in folder: String, index: FolderIndex) {
+        guard let window else { return }
+        lastNewFileFolder = folder
+        fileActions.newFile(in: folder.isEmpty ? index.folder : index.absolutePath(of: folder), window: window) { [weak self] path in
+            guard let self else { return }
+            reloadSidebar()
+            do { try open(path: path) } catch { presentError(error) }
+        }
     }
 
     @objc func selectNextTab(_ sender: Any?) { tabs.activate(offset: 1); showActive() }

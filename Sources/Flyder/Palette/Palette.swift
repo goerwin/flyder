@@ -21,6 +21,8 @@ final class Palette {
     private var commands: [MenuCommand] = []
 
     var isShown: Bool { view != nil }
+    /// The open palette is a `choose` list, not files and commands.
+    private var isChoosing = false
 
     init(fileMatcher: FileMatcher) {
         self.fileMatcher = fileMatcher
@@ -37,23 +39,15 @@ final class Palette {
         open: @escaping (String, Int?) -> Void, goToLine: @escaping (Int) -> Void, didClose: @escaping () -> Void
     ) {
         let query = mode == .commands ? Self.commandPrefix : ""
+        if isChoosing { view?.onClose?() }
         if let view { return view.setQuery(query) }
         commands = MenuCommands.available(in: NSApp.mainMenu, excluding: [
             #selector(WorkspaceWindowController.goToFile(_:)),
             #selector(WorkspaceWindowController.showCommandPalette(_:))
         ])
-        let view = PaletteView(placeholder: index == nil
+        let view = present(placeholder: index == nil
             ? "Search open files (> for commands, : to go to a line)"
-            : "Search files by name (> for commands, : to go to a line)")
-        view.translatesAutoresizingMaskIntoConstraints = false
-        host.addSubview(view)
-        NSLayoutConstraint.activate([
-            view.topAnchor.constraint(equalTo: host.topAnchor),
-            view.bottomAnchor.constraint(equalTo: host.bottomAnchor),
-            view.leadingAnchor.constraint(equalTo: host.leadingAnchor),
-            view.trailingAnchor.constraint(equalTo: host.trailingAnchor)
-        ])
-        self.view = view
+            : "Search files by name (> for commands, : to go to a line)", over: host, didClose: didClose)
 
         view.search = { [weak self] query in
             guard let self else { return [] }
@@ -67,12 +61,6 @@ final class Palette {
                 return await fileRows(text, line: line, index: index, openPaths: openPaths, open: open)
             }
         }
-        view.onChoose = { [weak self] row in
-            self?.close(then: didClose)
-            row.run()
-        }
-        view.onClose = { [weak self] in self?.close(then: didClose) }
-        view.focus()
         view.setQuery(query)
 
         if let index {
@@ -81,6 +69,53 @@ final class Palette {
                 self?.view?.refresh()
             }
         }
+    }
+
+    /// A list to pick from, like VS Code's quick pick. With an empty query it shows `rows` in
+    /// order; typing filters the `searchable` ones by fuzzy match.
+    func choose(
+        _ rows: [PaletteView.Row], searchable: [PaletteView.Row], placeholder: String,
+        over host: NSView, didClose: @escaping () -> Void
+    ) {
+        view?.onClose?()
+        let view = present(placeholder: placeholder, over: host, didClose: didClose)
+        isChoosing = true
+        let finder = finder
+        view.search = { query in
+            guard !query.isEmpty else { return rows }
+            let titles = searchable.map(\.title)
+            let matches = await Task.detached { finder.search(query, in: titles, limit: titles.count) }.value
+            let byTitle = Dictionary(searchable.map { ($0.title, $0) }, uniquingKeysWith: { first, _ in first })
+            return matches.compactMap { match in
+                byTitle[match.path].map { row in
+                    var row = row
+                    row.highlights = match.highlights
+                    return row
+                }
+            }
+        }
+        view.setQuery("")
+    }
+
+    /// Adds a palette over `host` that closes itself after a choice or Escape.
+    private func present(placeholder: String, over host: NSView, didClose: @escaping () -> Void) -> PaletteView {
+        let view = PaletteView(placeholder: placeholder)
+        view.translatesAutoresizingMaskIntoConstraints = false
+        host.addSubview(view)
+        NSLayoutConstraint.activate([
+            view.topAnchor.constraint(equalTo: host.topAnchor),
+            view.bottomAnchor.constraint(equalTo: host.bottomAnchor),
+            view.leadingAnchor.constraint(equalTo: host.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo: host.trailingAnchor)
+        ])
+        self.view = view
+        view.onChoose = { [weak self] row in
+            self?.close(then: didClose)
+            row.run()
+        }
+        view.onClose = { [weak self] in self?.close(then: didClose) }
+        view.focus()
+        return view
     }
 
     private func commandRows(_ query: String) async -> [PaletteView.Row] {
@@ -117,8 +152,12 @@ final class Palette {
             let folder = index == nil
                 ? DisplayPath.string(for: path.deletingLastPathComponent, folder: nil)
                 : path.deletingLastPathComponent
-            return PaletteView.Row(title: name, highlights: highlights, detail: folder, shortcut: line.map { "line \($0)" } ?? "") {
-                open(index?.absolutePath(of: match.path) ?? match.path, line)
+            let absolutePath = index?.absolutePath(of: match.path) ?? match.path
+            return PaletteView.Row(
+                title: name, highlights: highlights, detail: folder, shortcut: line.map { "line \($0)" } ?? "",
+                toolTip: DisplayPath.string(for: absolutePath, folder: nil)
+            ) {
+                open(absolutePath, line)
             }
         }
     }
@@ -126,6 +165,7 @@ final class Palette {
     private func close(then didClose: () -> Void) {
         view?.removeFromSuperview()
         view = nil
+        isChoosing = false
         commands = []
         didClose()
     }

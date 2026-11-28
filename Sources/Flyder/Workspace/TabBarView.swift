@@ -83,21 +83,29 @@ final class TabBarView: NSView {
         // Views are reused by tab, so a drag that started on a tab survives it becoming active.
         let existing = Dictionary(tabViews.map { ($0.item.id, $0) }, uniquingKeysWith: { first, _ in first })
         let ids = Set(items.map(\.id))
-        tabViews.filter { !ids.contains($0.item.id) }.forEach { $0.removeFromSuperview() }
+        // Views of closed tabs show new ones (like a preview replaced by the next file), which
+        // is cheaper than making new views.
+        var unused = tabViews.filter { !ids.contains($0.item.id) }
         tabViews = items.map { item in
             if let view = existing[item.id] {
                 view.item = item
                 return view
             }
+            if !unused.isEmpty {
+                let view = unused.removeFirst()
+                view.item = item
+                return view
+            }
             let view = TabItemView(item: item)
-            view.onSelect = { [weak self] in self?.onSelect?(item.id) }
-            view.onClose = { [weak self] in self?.onClose?(item.id) }
-            view.onPromote = { [weak self] in self?.onPromote?(item.id) }
-            view.onDragMove = { [weak self] x in self?.layoutTabs(animated: true, dragging: (item.id, x)) }
-            view.onDragEnd = { [weak self] x in self?.drop(item.id, at: x) }
+            view.onSelect = { [weak self, unowned view] in self?.onSelect?(view.item.id) }
+            view.onClose = { [weak self, unowned view] in self?.onClose?(view.item.id) }
+            view.onPromote = { [weak self, unowned view] in self?.onPromote?(view.item.id) }
+            view.onDragMove = { [weak self, unowned view] x in self?.layoutTabs(animated: true, dragging: (view.item.id, x)) }
+            view.onDragEnd = { [weak self, unowned view] x in self?.drop(view.item.id, at: x) }
             strip.addSubview(view)
             return view
         }
+        unused.forEach { $0.removeFromSuperview() }
         needsLayout = true
         layoutSubtreeIfNeeded()
         if activeChanged, let active = tabViews.first(where: { $0.item.isActive }) {

@@ -11,6 +11,7 @@ Targets are relative to an empty AppKit app measured on the same Mac (`BenchBase
 - [ ] Opening a file while Flyder is running (visible or hidden) is within 20ms of the empty app (~35ms on a 2026 Mac).
 - [ ] Cold launch (first open after login or Quit Completely) is within 100ms of the empty app (~240ms).
 - [ ] Cmd+P results update within 16ms per keystroke on a 50k-file repo.
+- [ ] Clicking a file in the sidebar shows it within 33ms of the click (p90, real clicks).
 - [ ] `make bench` measures all of these and fails when a target is missed.
 
 End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including drag and drop), F12, F14-F17, F25-F29, F31 and F33.
@@ -96,7 +97,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] Tabs are accessible: a tab group of selectable tab buttons with their titles.
 
 ### F14 - Preview tab
-- [ ] A single click in the sidebar or opening from Cmd+P opens a preview tab with an italic title.
+- [ ] A single click in the sidebar opens a preview tab with an italic title. Opening from Cmd+P opens a regular tab.
 - [ ] Each window has at most one preview tab, and the next preview replaces it.
 - [ ] A double-click in the sidebar, an edit, or a save makes it a permanent tab.
 - [ ] Files opened via the CLI, Alfred or Finder are permanent tabs.
@@ -174,7 +175,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 ### F25 - Sidebar
 - [ ] Cmd+B toggles the sidebar in folder windows. It is disabled in loose-file windows.
 - [ ] Files that aren't text (images, PDFs, non-UTF-8) open in a tab saying "No preview available", with "Open in Default App". They are never saved or reloaded.
-- [ ] Page Up / Page Down move the caret by a page in the editor (Shift selects), and the selection by a page in the palette, like VS Code.
+- [ ] Page Up / Page Down move the caret by a page in the editor (Shift selects), and the selection by a page in the palette and the sidebar, like VS Code.
 - [ ] Cmd+Shift+E focuses the sidebar (showing it if hidden), like VS Code; Cmd+E focuses the editor.
 - [ ] Each window has one root folder, whose name is shown as a plain label at the top of the sidebar.
 - [ ] Expanded folders are remembered per window.
@@ -190,14 +191,15 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] The File menu (and the command palette) has Reveal in Finder (Opt+Cmd+R), Copy Path (Opt+Cmd+C) and Copy Relative Path (Opt+Shift+Cmd+C) for the active file, like VS Code. They're off for untitled tabs.
 - [ ] Duplicate copies a file or folder next to itself, named like Finder ("notes copy.md", "notes copy 2.md"), and opens a copied file.
 - [ ] New File asks for a name, creates an empty file in the clicked folder (never overwriting) and opens it.
+- [ ] File > New File... (Cmd+Option+N, folder windows) first picks the folder from a list: the current file's folder, the folder used last time, the root, then every folder A-Z (typing filters them).
 - [ ] Rename starts with the name before the extension selected. Open tabs follow a renamed file, or files inside a renamed folder.
 - [ ] Move to Trash asks no confirmation (it can be put back). Tabs of trashed files close, unless they have unsaved changes: those stay, marked "(deleted)", and saving recreates the file.
 
 ### F27 - Cmd+P file picker
 - [ ] In folder windows, it fuzzy-searches the folder's files, including ones created or deleted outside Flyder since the window opened.
 - [ ] In loose-file windows, it searches only that window's open tabs.
-- [ ] Enter opens the selection as a preview tab (F14).
-- [ ] Results show the file name, then its folder.
+- [ ] Enter opens the selection as a regular tab (not a preview).
+- [ ] Results show the file name, then its folder, on one line (cut with "..."). Hovering shows the full path.
 
 ### F28 - Cmd+Shift+F folder search
 - [ ] Opens a search panel on the right (folder windows only).
@@ -256,6 +258,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 | Action | Shortcut |
 |---|---|
 | New window | Cmd+N |
+| New file in a folder | Cmd+Option+N |
 | Open | Cmd+O |
 | Save | Cmd+S |
 | Close tab | Cmd+W |

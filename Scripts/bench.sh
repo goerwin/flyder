@@ -9,6 +9,7 @@ FLYDER_BUILD_BIN_DIR="$(swift build --package-path "$FLYDER_ROOT_DIR" --configur
 swift build --package-path "$FLYDER_ROOT_DIR" --configuration release --product BenchBaseline
 swift build --package-path "$FLYDER_ROOT_DIR" --configuration release --product FlyderBench
 swift build --package-path "$FLYDER_ROOT_DIR" --configuration release --product SearchBench
+swift build --package-path "$FLYDER_ROOT_DIR" --configuration release --product SwitchBench
 
 rm -rf "$FLYDER_BASELINE_APP"
 mkdir -p "$FLYDER_BASELINE_APP/Contents/MacOS"
@@ -23,3 +24,4 @@ cp "$FLYDER_BUILD_BIN_DIR/BenchBaseline" "$FLYDER_BASELINE_APP/Contents/MacOS/"
 
 "$FLYDER_BUILD_BIN_DIR/FlyderBench" "$FLYDER_ROOT_DIR/build/Flyder.app" "$FLYDER_BASELINE_APP"
 "$FLYDER_BUILD_BIN_DIR/SearchBench" "$FLYDER_ROOT_DIR/build/Flyder.app/Contents/MacOS"
+"$FLYDER_BUILD_BIN_DIR/SwitchBench" "$FLYDER_ROOT_DIR/build/Flyder.app"

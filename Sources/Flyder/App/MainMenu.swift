@@ -27,6 +27,7 @@ enum MainMenu {
         menu.addSubmenu("File", [
             item("New Window", #selector(AppDelegate.newWindow(_:)), "n"),
             item("New Tab", #selector(AppDelegate.newTab(_:)), "t"),
+            item("New File...", #selector(WorkspaceWindowController.newFileInFolder(_:)), "n", [.command, .option]),
             item("Open...", #selector(AppDelegate.openDocument(_:)), "o"),
             item("Go to File...", #selector(WorkspaceWindowController.goToFile(_:)), "p"),
             openRecent,

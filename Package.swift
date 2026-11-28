@@ -18,7 +18,8 @@ let package = Package(
         .testTarget(name: "FlyderCoreTests", dependencies: ["FlyderCore"]),
         .executableTarget(name: "FlyderBench", path: "Benchmarks/FlyderBench"),
         .executableTarget(name: "BenchBaseline", path: "Benchmarks/BenchBaseline"),
-        .executableTarget(name: "SearchBench", dependencies: ["FlyderCore"], path: "Benchmarks/SearchBench")
+        .executableTarget(name: "SearchBench", dependencies: ["FlyderCore"], path: "Benchmarks/SearchBench"),
+        .executableTarget(name: "SwitchBench", path: "Benchmarks/SwitchBench")
     ],
     swiftLanguageModes: [.v6]
 )
