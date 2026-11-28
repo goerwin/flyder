@@ -26,6 +26,9 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
     private var roots: [Item] = []
     private var itemsByPath: [String: Item] = [:]
     private var revealedPath: String?
+    /// The active file changed but wasn't in the tree yet (e.g. before the first listing),
+    /// so the next `show` must expand its folders and scroll to it.
+    private var needsReveal = false
     /// Expansion changes made by code (restoring, revealing) aren't the user's choice.
     private var isRestoring = false
 
@@ -97,23 +100,28 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
         }
         isRestoring = false
         expanded = expanded.filter { itemsByPath[$0] != nil }
+        // Re-select the active file. Folders the user collapsed stay collapsed, unless the
+        // active file changed since it was last shown in the tree.
         let revealed = revealedPath
+        let isNew = needsReveal
         revealedPath = nil
-        reveal(revealed, scroll: false)
         scrollView.contentView.scroll(to: scroll)
         scrollView.reflectScrolledClipView(scrollView.contentView)
+        reveal(revealed, scroll: isNew, expand: isNew)
     }
 
     /// Highlights the active file: expands its folders and scrolls it into view.
-    func reveal(_ path: String?, scroll: Bool = true) {
+    func reveal(_ path: String?, scroll: Bool = true, expand: Bool = true) {
         guard path != revealedPath else { return }
         revealedPath = path
         guard let path, let item = itemsByPath[path] else {
+            needsReveal = path != nil
             outline.deselectAll(nil)
             return
         }
+        needsReveal = false
         isRestoring = true
-        for folder in FileTree.ancestors(of: path) {
+        for folder in FileTree.ancestors(of: path) where expand {
             if let parent = itemsByPath[folder] {
                 outline.expandItem(parent)
                 expanded.insert(folder)
@@ -121,6 +129,7 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
         }
         isRestoring = false
         let row = outline.row(forItem: item)
+        guard row >= 0 else { return outline.deselectAll(nil) } // inside a collapsed folder
         outline.selectRowIndexes([row], byExtendingSelection: false)
         if scroll { outline.scrollRowToVisible(row) }
         onExpandedChange?()

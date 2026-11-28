@@ -6,6 +6,8 @@ final class TabBarView: NSView {
     struct Item: Equatable {
         let id: UUID
         let title: String
+        /// Shown on hover: the file's full path ("~/notes/a.md"), or nil for untitled tabs.
+        var toolTip: String?
         let isPreview: Bool
         let isDirty: Bool
         let isActive: Bool
@@ -13,6 +15,10 @@ final class TabBarView: NSView {
 
     /// Tabs shrink to this (still readable) width before the strip starts scrolling.
     static let minTabWidth: CGFloat = 120
+    /// Space between the bar's left edge and the first tab, same as above and below tabs.
+    static let edgeInset: CGFloat = 6
+    /// Space before a tab's title, so titles start 16pt from the edge, like sidebar text.
+    static let textInset: CGFloat = 10
     static let edgeFadeWidth: CGFloat = 44
     static let maxTabWidth: CGFloat = 220
     /// Every tab uses this font. The active tab differs only by color and background,
@@ -86,7 +92,7 @@ final class TabBarView: NSView {
 
     override func layout() {
         super.layout()
-        let leading: CGFloat = 8
+        let leading = Self.edgeInset
         scrollView.frame = NSRect(x: leading, y: 0, width: max(bounds.width - leading - 8, 0), height: bounds.height)
         let widths = tabViews.map { min(max($0.fittingWidth, Self.minTabWidth), Self.maxTabWidth) }
         let total = widths.reduce(0, +)
@@ -96,7 +102,7 @@ final class TabBarView: NSView {
         var x: CGFloat = 0
         for (view, width) in zip(tabViews, widths) {
             let width = max(width * scale, Self.minTabWidth)
-            view.frame = NSRect(x: x, y: 6, width: width - 4, height: bounds.height - 12)
+            view.frame = NSRect(x: x, y: Self.edgeInset, width: width - 4, height: bounds.height - 2 * Self.edgeInset)
             x += width
         }
         strip.frame = NSRect(x: 0, y: 0, width: max(x, available), height: bounds.height)
@@ -171,6 +177,7 @@ private final class TabItemView: NSView {
             ? NSFontManager.shared.convert(TabBarView.font, toHaveTrait: .italicFontMask)
             : TabBarView.font
         label.stringValue = item.title
+        toolTip = item.toolTip
         label.lineBreakMode = .byTruncatingMiddle
         label.textColor = item.isActive ? .labelColor : Colors.secondaryText
 
@@ -189,7 +196,7 @@ private final class TabItemView: NSView {
             addSubview(view)
         }
         NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: TabBarView.textInset),
             label.centerYAnchor.constraint(equalTo: centerYAnchor),
             closeButton.leadingAnchor.constraint(greaterThanOrEqualTo: label.trailingAnchor, constant: 4),
             closeButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
@@ -207,7 +214,10 @@ private final class TabItemView: NSView {
         setAccessibilityRole(.radioButton)
         setAccessibilityLabel(item.title)
         setAccessibilityValue(item.isActive ? 1 : 0)
-        setAccessibilityHelp(item.isPreview ? "Preview" : (item.isDirty ? "Unsaved changes" : nil))
+        // The full path (also the hover tooltip), then the tab's state.
+        let state = item.isPreview ? "Preview" : (item.isDirty ? "Unsaved changes" : nil)
+        let help = [item.toolTip, state].compactMap { $0 }.joined(separator: ", ")
+        setAccessibilityHelp(help.isEmpty ? nil : help)
         updateState()
     }
 
@@ -217,7 +227,7 @@ private final class TabItemView: NSView {
     /// Measured with the regular font, so italic preview tabs take the same width.
     var fittingWidth: CGFloat {
         let titleWidth = (item.title as NSString).size(withAttributes: [.font: TabBarView.font]).width
-        return ceil(titleWidth) + 12 + 4 + 16 + 6 + 4
+        return ceil(titleWidth) + TabBarView.textInset + 4 + 16 + 6 + 4
     }
 
     override func accessibilityPerformPress() -> Bool {

@@ -88,6 +88,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] With many tabs, tabs shrink to a readable minimum width (120pt), then the bar scrolls (trackpad or mouse wheel).
 - [ ] Edges with more tabs beyond them fade out, and the active tab is always scrolled into view with part of its neighbors showing.
 - [ ] Unsaved tabs show an indicator.
+- [ ] Long names are shortened in the middle ("my-lon…tes.md"), and hovering a tab shows the file's full path.
 - [ ] Tabs never change size or position when the selection changes or a preview becomes permanent. The active tab is shown by color and background only (no font weight, no borders).
 - [ ] Tabs are accessible: a tab group of selectable tab buttons with their titles.
 
@@ -261,4 +262,6 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - **Drag to move in the sidebar:** drop files or folders onto a folder row.
 - **More file actions:** New Folder, Duplicate, Reveal in Finder, Copy Path / Copy Relative Path.
 - **Status bar:** line:column, unsaved dot (F24).
+- **Line numbers:** a gutter drawn after the first frame (secondary, like highlighting).
+- **Website** and making the repository public.
 - **UI polish pass** (after the main features): tab bar separator and tighter spacing, shown as design options first.
