@@ -202,7 +202,7 @@ final class WorkspaceView: NSVisualEffectView {
 @MainActor
 final class TitleBarView: NSView {
     private let label = NSTextField(labelWithString: "")
-    private let separator = NSBox()
+    private let separator = HairlineView()
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -211,7 +211,6 @@ final class TitleBarView: NSView {
         label.alignment = .center
         label.lineBreakMode = .byTruncatingMiddle
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        separator.boxType = .separator
         for view in [label, separator] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)

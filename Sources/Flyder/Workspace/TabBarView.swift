@@ -19,7 +19,8 @@ final class TabBarView: NSView {
     static let minTabWidth: CGFloat = 120
     /// Space between the bar's left edge and the first tab.
     static let edgeInset: CGFloat = 6
-    /// Space above and below tabs.
+    /// Space between a tab and the lines above and below the bar (the line above belongs to
+    /// the title bar; the one below is the bar's last point).
     static let tabInset: CGFloat = 5
     static let gap: CGFloat = 4
     /// Space before a tab's title, so titles start 16pt from the edge, like sidebar text.
@@ -40,7 +41,7 @@ final class TabBarView: NSView {
     private let strip = FlippedView()
     private var tabViews: [TabItemView] = []
     private var items: [Item] = []
-    private let separator = NSBox()
+    private let separator = HairlineView()
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -52,7 +53,6 @@ final class TabBarView: NSView {
         scrollView.verticalScrollElasticity = .none
         scrollView.documentView = strip
         addSubview(scrollView)
-        separator.boxType = .separator
         addSubview(separator)
         // Fades the edges that have more tabs beyond them.
         scrollView.wantsLayer = true
@@ -151,7 +151,7 @@ final class TabBarView: NSView {
             context.duration = animated ? 0.15 : 0
             for index in order {
                 let view = tabViews[index]
-                let frame = NSRect(x: x, y: Self.tabInset, width: widths[index] - Self.gap, height: bounds.height - 2 * Self.tabInset)
+                let frame = NSRect(x: x, y: Self.tabInset, width: widths[index] - Self.gap, height: bounds.height - 1 - 2 * Self.tabInset)
                 x += widths[index]
                 if view.item.id == dragging?.id {
                     view.frame.size = frame.size
@@ -228,6 +228,27 @@ private final class TabItemView: NSView {
     private var frameStartX: CGFloat = 0
     private var isDragging = false
 
+    /// An ✕ drawn as two strokes, so it sits exactly in the middle of the button. (The SF
+    /// Symbol's image has extra space below it, which put the ✕ half a point low.)
+    private static let closeImage: NSImage = {
+        let image = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
+            let arm: CGFloat = 3.5
+            let path = NSBezierPath()
+            path.move(to: NSPoint(x: rect.midX - arm, y: rect.midY - arm))
+            path.line(to: NSPoint(x: rect.midX + arm, y: rect.midY + arm))
+            path.move(to: NSPoint(x: rect.midX - arm, y: rect.midY + arm))
+            path.line(to: NSPoint(x: rect.midX + arm, y: rect.midY - arm))
+            path.lineWidth = 1.5
+            path.lineCapStyle = .round
+            NSColor.black.setStroke()
+            path.stroke()
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "Close Tab"
+        return image
+    }()
+
     init(item: TabBarView.Item) {
         self.item = item
         super.init(frame: .zero)
@@ -236,8 +257,7 @@ private final class TabItemView: NSView {
 
         label.lineBreakMode = .byTruncatingMiddle
 
-        closeButton.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: "Close Tab")?
-            .withSymbolConfiguration(.init(pointSize: 9, weight: .semibold))
+        closeButton.image = Self.closeImage
         closeButton.isBordered = false
         closeButton.contentTintColor = Colors.secondaryText
         closeButton.target = self
@@ -254,7 +274,8 @@ private final class TabItemView: NSView {
             label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: TabBarView.textInset),
             label.centerYAnchor.constraint(equalTo: centerYAnchor),
             closeButton.leadingAnchor.constraint(greaterThanOrEqualTo: label.trailingAnchor, constant: 4),
-            closeButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
+            // The ✕ ends as far from the right edge as the title's first letter starts from the left.
+            closeButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -7),
             closeButton.centerYAnchor.constraint(equalTo: centerYAnchor),
             closeButton.widthAnchor.constraint(equalToConstant: 16),
             closeButton.heightAnchor.constraint(equalToConstant: 16),
@@ -297,7 +318,7 @@ private final class TabItemView: NSView {
     /// Measured with the regular font, so italic preview tabs take the same width.
     var fittingWidth: CGFloat {
         let titleWidth = (item.title + (item.hint.map { "  " + $0 } ?? "") as NSString).size(withAttributes: [.font: TabBarView.font]).width
-        return ceil(titleWidth) + TabBarView.textInset + 4 + 16 + 6
+        return ceil(titleWidth) + TabBarView.textInset + 4 + 16 + 7
     }
 
     override func accessibilityPerformPress() -> Bool {

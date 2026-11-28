@@ -27,7 +27,7 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
 
     private let panel = NSVisualEffectView()
     private let field = NSTextField()
-    private let separator = NSBox()
+    private let separator = HairlineView()
     private let scrollView = NSScrollView()
     private let table = NSTableView()
     private var heightConstraint: NSLayoutConstraint!
@@ -58,7 +58,6 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
         field.focusRingType = .none
         field.delegate = self
         field.setAccessibilityLabel(placeholder)
-        separator.boxType = .separator
 
         let column = NSTableColumn(identifier: .init("file"))
         table.addTableColumn(column)
@@ -93,13 +92,16 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
             field.topAnchor.constraint(equalTo: panel.topAnchor, constant: 12),
             field.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 16),
             field.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -16),
-            separator.topAnchor.constraint(equalTo: field.bottomAnchor, constant: 10),
+            // Centers the search text between the panel's top and the line.
+            separator.topAnchor.constraint(equalTo: field.bottomAnchor, constant: 11),
             separator.leadingAnchor.constraint(equalTo: panel.leadingAnchor),
             separator.trailingAnchor.constraint(equalTo: panel.trailingAnchor),
-            scrollView.topAnchor.constraint(equalTo: separator.bottomAnchor, constant: 4),
-            scrollView.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 6),
-            scrollView.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -6),
-            scrollView.bottomAnchor.constraint(equalTo: panel.bottomAnchor, constant: -6),
+            // Row highlights (inset 8 sideways, 1 up and down, in their rows) end up 8pt from
+            // the line and the panel's edges on every side.
+            scrollView.topAnchor.constraint(equalTo: separator.bottomAnchor, constant: 7),
+            scrollView.leadingAnchor.constraint(equalTo: panel.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: panel.trailingAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: panel.bottomAnchor, constant: -7),
             heightConstraint
         ])
     }
@@ -209,10 +211,11 @@ private final class RowCell: NSTableCellView {
             addSubview(view)
         }
         NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
+            // Lines up with the search text (16pt from the panel's edge), 8pt inside the highlight.
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
             label.trailingAnchor.constraint(lessThanOrEqualTo: shortcut.leadingAnchor, constant: -12),
             label.centerYAnchor.constraint(equalTo: centerYAnchor),
-            shortcut.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
+            shortcut.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
             shortcut.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
     }

@@ -57,8 +57,7 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
 
         let options = NSStackView(views: [caseButton, wordButton, regexButton, summary])
         options.spacing = 4
-        let separator = NSBox()
-        separator.boxType = .separator
+        let separator = HairlineView(.vertical)
         for view in [field, options, scrollView, separator] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
@@ -67,7 +66,6 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
             separator.topAnchor.constraint(equalTo: topAnchor),
             separator.bottomAnchor.constraint(equalTo: bottomAnchor),
             separator.leadingAnchor.constraint(equalTo: leadingAnchor),
-            separator.widthAnchor.constraint(equalToConstant: 1),
             field.topAnchor.constraint(equalTo: topAnchor, constant: 10),
             field.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
             field.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
