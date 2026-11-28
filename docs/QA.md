@@ -12,7 +12,7 @@ Found by testing the app like a user, compared with VS Code. Checked items are f
 
 - [x] **Text layout:** wrapped text stays in a centered ~80-character column, so maximizing or full screen leaves wide empty margins, and line numbers float next to the column. Decided: text fills the editor width, and line numbers sit at the editor's left edge.
 - [x] **Word jumps (Option+Left/Right):** they skip punctuation, so `[link](url)` jumps straight between words. VS Code also stops at runs of punctuation (`](`, `(`), and Option+Delete deletes the same way.
-- [ ] **Sidebar Left arrow:** on a file (or a collapsed folder), it does nothing. VS Code selects the parent folder, so a second Left collapses it.
+- [x] **Sidebar Left arrow:** on a file (or a collapsed folder), it does nothing. VS Code selects the parent folder, so a second Left collapses it.
 - [x] **Home / End** only scroll (macOS default). VS Code moves the cursor to the line start / end.
 - [x] **Missing line commands:** Cmd+] / Cmd+[ (indent / outdent), Cmd+Shift+K (delete line), Option+Shift+Up/Down (copy line up/down), Cmd+L (select line), Cmd+Enter / Cmd+Shift+Enter (insert line below / above).
 

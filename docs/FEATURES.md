@@ -174,6 +174,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] A click opens a file as a preview tab; a double-click or Return opens it for good.
 - [ ] Dragging the sidebar's edge resizes it, and the width and visibility are remembered per window.
 - [ ] The tree updates live when files change on disk (F23), ignoring changes inside `.git`.
+- [ ] Arrow keys work like VS Code: Left on a file or collapsed folder selects its parent folder (a second Left collapses it), and Right on an open folder selects its first child.
 
 ### F26 - File operations
 - [ ] The sidebar's right-click menu offers New File, New Folder, Reveal in Finder, Copy Path, Copy Relative Path, Rename, Duplicate and Move to Trash. Cmd+Delete trashes the selected item, like Finder.

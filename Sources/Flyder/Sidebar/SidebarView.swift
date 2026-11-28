@@ -312,9 +312,33 @@ private final class SidebarOutlineView: NSOutlineView {
             onReturn?()
         } else if event.keyCode == 51, event.modifierFlags.contains(.command) {
             onTrash?()
+        } else if [123, 124].contains(event.keyCode), event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
+                  moveLikeVSCode(right: event.keyCode == 124) {
+            // Handled: Left (123) / Right (124) moved to the parent / first child.
         } else {
             super.keyDown(with: event)
         }
+    }
+
+    /// Like VS Code: Left on a file or collapsed folder selects its parent folder (a second
+    /// Left collapses it); Right on an open folder selects its first child.
+    /// Returns false to let the outline do its usual expand / collapse.
+    private func moveLikeVSCode(right: Bool) -> Bool {
+        guard selectedRow >= 0, let item = item(atRow: selectedRow) else { return false }
+        let isOpenFolder = isExpandable(item) && isItemExpanded(item)
+        let target: Any?
+        if right {
+            guard isOpenFolder, numberOfChildren(ofItem: item) > 0 else { return false }
+            target = child(0, ofItem: item)
+        } else {
+            guard !isOpenFolder, let parent = parent(forItem: item) else { return false }
+            target = parent
+        }
+        let row = self.row(forItem: target)
+        guard row >= 0 else { return false }
+        selectRowIndexes([row], byExtendingSelection: false)
+        scrollRowToVisible(row)
+        return true
     }
 }
 
