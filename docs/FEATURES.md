@@ -84,6 +84,8 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10, F12 and F15
 - [ ] A custom tab bar shows one tab per open file.
 - [ ] With many tabs, tabs shrink to a minimum width, then the bar scrolls.
 - [ ] Unsaved tabs show an indicator.
+- [ ] Tabs never change size or position when the selection changes or a preview becomes permanent. The active tab is shown by color and background only (no font weight, no borders).
+- [ ] Tabs are accessible: a tab group of selectable tab buttons with their titles.
 
 ### F14 - Preview tab
 - [ ] A single click in the sidebar or opening from Cmd+P opens a preview tab with an italic title.

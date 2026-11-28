@@ -14,6 +14,9 @@ final class TabBarView: NSView {
 
     static let minTabWidth: CGFloat = 90
     static let maxTabWidth: CGFloat = 220
+    /// Every tab uses this font. The active tab differs only by color and background,
+    /// never by weight, so tabs keep their size when the selection changes.
+    static let font = NSFont.systemFont(ofSize: 12)
 
     var onSelect: ((UUID) -> Void)?
     var onClose: ((UUID) -> Void)?
@@ -35,7 +38,12 @@ final class TabBarView: NSView {
         scrollView.verticalScrollElasticity = .none
         scrollView.documentView = strip
         addSubview(scrollView)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.tabGroup)
+        setAccessibilityLabel("Tabs")
     }
+
+    override func accessibilityChildren() -> [Any]? { tabViews }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
@@ -121,11 +129,9 @@ private final class TabItemView: NSView {
         wantsLayer = true
         layer?.cornerRadius = 7
 
-        var font = NSFont.systemFont(ofSize: 12, weight: item.isActive ? .medium : .regular)
-        if item.isPreview {
-            font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask)
-        }
-        label.font = font
+        label.font = item.isPreview
+            ? NSFontManager.shared.convert(TabBarView.font, toHaveTrait: .italicFontMask)
+            : TabBarView.font
         label.stringValue = item.title
         label.lineBreakMode = .byTruncatingMiddle
         label.textColor = item.isActive ? .labelColor : .secondaryLabelColor
@@ -159,15 +165,27 @@ private final class TabItemView: NSView {
         ])
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
+        setAccessibilityElement(true)
         setAccessibilityRole(.radioButton)
         setAccessibilityLabel(item.title)
+        setAccessibilityValue(item.isActive ? 1 : 0)
+        setAccessibilityHelp(item.isPreview ? "Preview" : (item.isDirty ? "Unsaved changes" : nil))
         updateState()
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    var fittingWidth: CGFloat { label.intrinsicContentSize.width + 12 + 4 + 16 + 6 + 4 }
+    /// Measured with the regular font, so italic preview tabs take the same width.
+    var fittingWidth: CGFloat {
+        let titleWidth = (item.title as NSString).size(withAttributes: [.font: TabBarView.font]).width
+        return ceil(titleWidth) + 12 + 4 + 16 + 6 + 4
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        onSelect?()
+        return true
+    }
 
     override var mouseDownCanMoveWindow: Bool { false }
     override var wantsUpdateLayer: Bool { true }
