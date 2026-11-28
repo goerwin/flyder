@@ -86,6 +86,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 
 ### F13 - Tab bar
 - [ ] A custom tab bar shows one tab per open file.
+- [ ] Tabs are as wide as their names, with even gaps, and a thin line separates the bar from the editor. The active tab has a small, softly rounded background; hover is fainter.
 - [ ] With many tabs, tabs shrink to a readable minimum width (120pt), then the bar scrolls (trackpad or mouse wheel).
 - [ ] Edges with more tabs beyond them fade out, and the active tab is always scrolled into view with part of its neighbors showing.
 - [ ] Unsaved tabs show an indicator. Undoing back to the saved text removes it, and a save is an undo stop, like VS Code.

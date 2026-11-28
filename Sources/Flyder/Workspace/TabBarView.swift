@@ -17,8 +17,11 @@ final class TabBarView: NSView {
 
     /// Tabs shrink to this (still readable) width before the strip starts scrolling.
     static let minTabWidth: CGFloat = 120
-    /// Space between the bar's left edge and the first tab, same as above and below tabs.
+    /// Space between the bar's left edge and the first tab.
     static let edgeInset: CGFloat = 6
+    /// Space above and below tabs.
+    static let tabInset: CGFloat = 5
+    static let gap: CGFloat = 4
     /// Space before a tab's title, so titles start 16pt from the edge, like sidebar text.
     static let textInset: CGFloat = 10
     static let edgeFadeWidth: CGFloat = 44
@@ -37,6 +40,7 @@ final class TabBarView: NSView {
     private let strip = FlippedView()
     private var tabViews: [TabItemView] = []
     private var items: [Item] = []
+    private let separator = NSBox()
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -48,6 +52,8 @@ final class TabBarView: NSView {
         scrollView.verticalScrollElasticity = .none
         scrollView.documentView = strip
         addSubview(scrollView)
+        separator.boxType = .separator
+        addSubview(separator)
         // Fades the edges that have more tabs beyond them.
         scrollView.wantsLayer = true
         fadeMask.startPoint = CGPoint(x: 0, y: 0.5)
@@ -104,17 +110,19 @@ final class TabBarView: NSView {
         super.layout()
         let leading = Self.edgeInset
         scrollView.frame = NSRect(x: leading, y: 0, width: max(bounds.width - leading - 8, 0), height: bounds.height)
+        separator.frame = NSRect(x: 0, y: 0, width: bounds.width, height: 1)
         layoutTabs(animated: false)
         updateEdgeFade()
     }
 
     /// Each tab's slot width, shrunk to fit before the strip scrolls.
     private func slotWidths() -> [CGFloat] {
-        let widths = tabViews.map { min(max($0.fittingWidth, Self.minTabWidth), Self.maxTabWidth) }
+        // Sized to the name (plus the gap), so the space between titles is even.
+        let widths = tabViews.map { min($0.fittingWidth, Self.maxTabWidth) + Self.gap }
         let total = widths.reduce(0, +)
         let available = scrollView.frame.width
         let scale = total > available ? max(available / total, 0) : 1
-        return widths.map { max($0 * scale, Self.minTabWidth) }
+        return widths.map { max($0 * scale, min($0, Self.minTabWidth)) }
     }
 
     /// Where the dragged tab (`id`, centered at `midX`) would land among the others: past
@@ -143,7 +151,7 @@ final class TabBarView: NSView {
             context.duration = animated ? 0.15 : 0
             for index in order {
                 let view = tabViews[index]
-                let frame = NSRect(x: x, y: Self.edgeInset, width: widths[index] - 4, height: bounds.height - 2 * Self.edgeInset)
+                let frame = NSRect(x: x, y: Self.tabInset, width: widths[index] - Self.gap, height: bounds.height - 2 * Self.tabInset)
                 x += widths[index]
                 if view.item.id == dragging?.id {
                     view.frame.size = frame.size
@@ -224,7 +232,7 @@ private final class TabItemView: NSView {
         self.item = item
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.cornerRadius = 7
+        layer?.cornerRadius = 6
 
         label.lineBreakMode = .byTruncatingMiddle
 
@@ -289,7 +297,7 @@ private final class TabItemView: NSView {
     /// Measured with the regular font, so italic preview tabs take the same width.
     var fittingWidth: CGFloat {
         let titleWidth = (item.title + (item.hint.map { "  " + $0 } ?? "") as NSString).size(withAttributes: [.font: TabBarView.font]).width
-        return ceil(titleWidth) + TabBarView.textInset + 4 + 16 + 6 + 4
+        return ceil(titleWidth) + TabBarView.textInset + 4 + 16 + 6
     }
 
     override func accessibilityPerformPress() -> Bool {
@@ -301,7 +309,7 @@ private final class TabItemView: NSView {
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
-        layer?.backgroundColor = (item.isActive ? Colors.selection : isHovered ? Colors.hover : .clear).cgColor
+        layer?.backgroundColor = (item.isActive ? Colors.selection : isHovered ? Colors.subtleHover : .clear).cgColor
         dirtyDot.layer?.backgroundColor = Colors.secondaryText.cgColor
     }
 

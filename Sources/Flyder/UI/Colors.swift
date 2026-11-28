@@ -29,6 +29,13 @@ enum Colors {
         return (isDark ? NSColor.white : NSColor.black).withAlphaComponent(0.05)
     }
 
+    /// Hover on items that sit next to a selected one (tabs), fainter than `hover`
+    /// so the two never look alike.
+    static let subtleHover = NSColor(name: "FlyderSubtleHover") { appearance in
+        let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        return (isDark ? NSColor.white : NSColor.black).withAlphaComponent(0.035)
+    }
+
     /// Markdown code (F19): warm, and at least 4.5:1 on the window background.
     static let code = NSColor(name: "FlyderCode") { appearance in
         appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
