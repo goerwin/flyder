@@ -5,6 +5,7 @@ APP = os.path.abspath(sys.argv[1]); E = sys.argv[2]; CLI = f"{APP}/Contents/MacO
 def sh(*a): return subprocess.run(a, capture_output=True, text=True).stdout.strip()
 def osa(s): return sh("osascript", "-e", s)
 def keys(k, mods=""):
+    osa('tell application "System Events" to tell process "Flyder" to set frontmost to true')
     osa(f'tell application "System Events" to keystroke "{k}"' + (f" using {{{mods}}}" if mods else "")); time.sleep(0.4)
 # Titles show full paths for files outside a folder (F33); these checks only care about the file name.
 def short(t): f, sep, rest = t.partition(" - "); return os.path.basename(f) + sep + rest
@@ -18,6 +19,7 @@ def check(name, cond, detail=""):
 
 os.makedirs(f"{E}/notes", exist_ok=True)
 for f in ["one", "two"]: open(f"{E}/notes/{f}.md", "w").write(f"# {f}\n")
+for f in ["alpha", "beta"]: open(f"{E}/{f}.md", "w").write(f"# {f}\n")  # don't rely on other tests' files
 sh("killall", "Flyder"); time.sleep(0.5)
 if os.path.exists(SESSION): os.remove(SESSION)
 
@@ -33,7 +35,7 @@ sh(CLI, f"{E}/notes/two.md"); time.sleep(0.6)
 check("F8 a file inside an open folder goes to that folder's window", title() == "two.md - notes" and len(titles()) == 2, titles())
 sh(CLI, f"{E}/beta.md"); time.sleep(0.6)
 check("F8 a file outside any folder goes to the last active window", title() == "beta.md - notes", title())
-check("F33 a file outside the window's folder shows its full path", raw_title() == os.path.normpath(f"{E}/beta.md") + " - notes", raw_title())
+check("F33 a file outside the window's folder shows its full path", os.path.realpath(raw_title().removesuffix(" - notes")) == os.path.realpath(f"{E}/beta.md"), raw_title())
 sh(CLI, f"{E}/alpha.md"); time.sleep(0.6)
 check("F9 CLI focuses a file already open in another window", title() == "alpha.md", title())
 

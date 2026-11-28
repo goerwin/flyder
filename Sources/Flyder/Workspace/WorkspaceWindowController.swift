@@ -183,6 +183,14 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         showActive()
     }
 
+    /// Selects `characters` on `line` of the active file (past the end: the last line).
+    private func reveal(line: Int, characters: Range<Int> = 0..<0) {
+        guard let engine = tabs.active.flatMap({ documents[$0.id] })?.engine else { return }
+        let text = engine.text
+        let line = min(line, TextPosition.lineCount(in: text))
+        if let range = TextPosition.range(line: line, characters: characters, in: text) { engine.reveal(range) }
+    }
+
     /// Cmd+Shift+F (F28): opens the search panel, starting with the selected text.
     @objc func findInFolder(_ sender: Any?) {
         guard let folderIndex else { return }
@@ -202,10 +210,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
                 presentError(error)
                 return
             }
-            guard let engine = tabs.active.flatMap({ documents[$0.id] })?.engine,
-                  let range = TextPosition.range(line: match.line, characters: match.ranges.first ?? 0..<0, in: engine.text)
-            else { return }
-            engine.reveal(range)
+            reveal(line: match.line, characters: match.ranges.first ?? 0..<0)
         }
         search.view.onClose = { [weak self] in
             guard let self else { return }
@@ -384,9 +389,12 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             over: workspaceView,
             index: folderIndex,
             openPaths: tabs.tabs.compactMap(\.path),
-            open: { [weak self] path in
-                do { try self?.open(path: path, preview: true) } catch { self?.presentError(error) }
+            open: { [weak self] path, line in
+                guard let self else { return }
+                do { try open(path: path, preview: true) } catch { presentError(error); return }
+                if let line { reveal(line: line) }
             },
+            goToLine: { [weak self] line in self?.reveal(line: line) },
             didClose: { [weak self] in
                 guard let self, let tab = tabs.active else { return }
                 documents[tab.id]?.engine.focus()

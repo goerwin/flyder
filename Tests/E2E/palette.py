@@ -8,6 +8,12 @@ def keys(k, mods=""):
     osa('tell application "System Events" to tell process "Flyder" to set frontmost to true')
     osa(f'tell application "System Events" to keystroke "{k}"' + (f" using {{{mods}}}" if mods else "")); time.sleep(0.5)
 def key_code(c): osa(f'tell application "System Events" to key code {c}'); time.sleep(0.5)
+def cursor_line():
+    # The editor's scroll area position depends on whether the sidebar is shown.
+    for i in range(1, 5):
+        value = osa(f'tell application "System Events" to tell process "Flyder" to get value of attribute "AXInsertionPointLineNumber" of text area 1 of scroll area {i} of front window')
+        if value.isdigit(): return int(value) + 1
+    return None
 def title(): return osa('tell application "System Events" to tell process "Flyder" to get name of front window')
 def tabs(): return osa('tell application "System Events" to tell process "Flyder" to get description of every radio button of tab group 1 of front window').split(", ")
 def results(): return osa('tell application "System Events" to tell process "Flyder" to get value of static text 1 of every UI element of every row of table 1 of last scroll area of front window')
@@ -16,7 +22,7 @@ def check(name, cond, detail=""):
     global ok; ok &= bool(cond); print(("PASS " if cond else "FAIL ") + name + (f"  [{detail}]" if detail else ""))
 
 P = f"{E}/proj"
-for path, text in {"README.md": "# readme", "docs/notes/meeting.md": "# meeting", "build/out.md": "junk", ".gitignore": "build/\n"}.items():
+for path, text in {"README.md": "# readme", "docs/notes/meeting.md": "# meeting", "build/out.md": "junk", "lines.md": "one\ntwo\nthree\nfour\nfive", ".gitignore": "build/\n"}.items():
     os.makedirs(os.path.dirname(f"{P}/{path}"), exist_ok=True); open(f"{P}/{path}", "w").write(text)
 sh("killall", "Flyder"); time.sleep(0.5)
 if os.path.exists(SESSION): os.remove(SESSION)
@@ -52,6 +58,13 @@ check("F31 Cmd+Shift+P fuzzy-filters commands", results().split(", ")[0] == "Vie
 key_code(36)
 menu = osa('tell application "System Events" to tell process "Flyder" to get name of menu item 2 of menu "View" of menu bar 1')
 check("F31 Enter runs the command", menu == "Show Sidebar", menu)
+
+keys("p", "command down"); keys("lines:4"); key_code(36)
+check("F27 name:line opens the file at that line", title() == "lines.md - proj" and cursor_line() == 4, (title(), cursor_line()))
+keys("p", "command down"); keys(":2"); key_code(36)
+check("F21 :line goes to that line of the current file", cursor_line() == 2, cursor_line())
+keys("p", "command down"); keys(":99"); key_code(36)
+check("F21 a line past the end goes to the last line", cursor_line() == 5, cursor_line())
 
 sh(CLI, "--quit"); time.sleep(0.8)
 print("ALL PASS" if ok else "SOME FAILED")

@@ -128,7 +128,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 
 ### F21 - Find & go to line
 - [ ] Cmd+F opens the native find bar. Cmd+G / Cmd+Shift+G go to the next/previous match, and Cmd+E uses the selection for find.
-- [ ] Cmd+L asks for a line number and jumps to it.
+- [ ] Go to line works like VS Code, with no shortcut of its own: in Cmd+P, ":42" goes to line 42 of the current file, and "notes:42" opens the file matching "notes" at line 42. A line past the end goes to the last line.
 
 ### F22 - File handling
 - [ ] Files are read and written as UTF-8.
@@ -237,7 +237,6 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 | Find | Cmd+F |
 | Folder search | Cmd+Shift+F |
 | Move line up / down | Option+K / Option+J |
-| Go to line | Cmd+L |
 | Settings | Cmd+, |
 
 ## Project

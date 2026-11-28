@@ -1,9 +1,9 @@
 import AppKit
 import FlyderCore
 
-/// The palette over one window, like VS Code's: Cmd+P searches files (F27), and a
-/// leading ">" (or Cmd+Shift+P) switches it to commands (F31). Removing the ">" goes
-/// back to files.
+/// The palette over one window, like VS Code's (see `PaletteQuery`): Cmd+P searches
+/// files (F27), "name:12" opens a file at a line, a leading ">" (or Cmd+Shift+P)
+/// switches to commands (F31), and ":12" goes to a line of the current file (F21).
 @MainActor
 final class Palette {
     enum Mode {
@@ -23,11 +23,12 @@ final class Palette {
     /// - Parameters:
     ///   - index: the window's folder files, or nil for a loose-file window (searches `openPaths` only).
     ///   - openPaths: absolute paths of the open tabs, shown first.
-    ///   - open: called with the chosen file's absolute path.
+    ///   - open: called with the chosen file's absolute path, and a line to go to.
+    ///   - goToLine: goes to a line of the current file.
     ///   - didClose: called after the palette closes, to give focus back.
     func show(
         _ mode: Mode, over host: NSView, index: FolderIndex?, openPaths: [String],
-        open: @escaping (String) -> Void, didClose: @escaping () -> Void
+        open: @escaping (String, Int?) -> Void, goToLine: @escaping (Int) -> Void, didClose: @escaping () -> Void
     ) {
         let query = mode == .commands ? Self.commandPrefix : ""
         if let view { return view.setQuery(query) }
@@ -36,8 +37,8 @@ final class Palette {
             #selector(WorkspaceWindowController.showCommandPalette(_:))
         ])
         let view = PaletteView(placeholder: index == nil
-            ? "Search open files (type > for commands)"
-            : "Search files by name (type > for commands)")
+            ? "Search open files (> for commands, : to go to a line)"
+            : "Search files by name (> for commands, : to go to a line)")
         view.translatesAutoresizingMaskIntoConstraints = false
         host.addSubview(view)
         NSLayoutConstraint.activate([
@@ -50,10 +51,15 @@ final class Palette {
 
         view.search = { [weak self] query in
             guard let self else { return [] }
-            if query.hasPrefix(Self.commandPrefix) {
-                return await commandRows(String(query.dropFirst(Self.commandPrefix.count)))
+            switch PaletteQuery(query) {
+            case .commands(let text):
+                return await commandRows(text)
+            case .line(let line):
+                guard let line else { return [PaletteView.Row(title: "Type a line number to go to") {}] }
+                return [PaletteView.Row(title: "Go to line \(line)") { goToLine(line) }]
+            case .files(let text, let line):
+                return await fileRows(text, line: line, index: index, openPaths: openPaths, open: open)
             }
-            return await fileRows(query, index: index, openPaths: openPaths, open: open)
         }
         view.onChoose = { [weak self] row in
             self?.close(then: didClose)
@@ -85,7 +91,9 @@ final class Palette {
         }
     }
 
-    private func fileRows(_ query: String, index: FolderIndex?, openPaths: [String], open: @escaping (String) -> Void) async -> [PaletteView.Row] {
+    private func fileRows(
+        _ query: String, line: Int?, index: FolderIndex?, openPaths: [String], open: @escaping (String, Int?) -> Void
+    ) async -> [PaletteView.Row] {
         // Uses the last listing right away; `refresh` reruns the query when a fresh one lands.
         let files = index?.files ?? openPaths
         let pinned = openPaths.map { index?.relativePath(of: $0) ?? $0 }
@@ -103,8 +111,8 @@ final class Palette {
             let folder = index == nil
                 ? DisplayPath.string(for: path.deletingLastPathComponent, folder: nil)
                 : path.deletingLastPathComponent
-            return PaletteView.Row(title: name, highlights: highlights, detail: folder) {
-                open(index?.absolutePath(of: match.path) ?? match.path)
+            return PaletteView.Row(title: name, highlights: highlights, detail: folder, shortcut: line.map { "line \($0)" } ?? "") {
+                open(index?.absolutePath(of: match.path) ?? match.path, line)
             }
         }
     }
