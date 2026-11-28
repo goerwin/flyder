@@ -6,7 +6,7 @@ Found by testing the app like a user, compared with VS Code. Checked items are f
 
 - [x] **Closing the last tab leaves a broken window.** Cmd+W on the last tab hides the window (it's the last one), with no tabs but the old file still showing. Reopening Flyder shows that window. Expected (VS Code): the window stays open and empty; Cmd+W again closes the window. Cmd+Shift+T then works too (today it does nothing once all tabs are closed).
 - [ ] **Tab dragging isn't live.** Only the dragged tab moves; the others jump into place on release. Expected: the other tabs make room while dragging.
-- [ ] **Tab with several lines selected deletes them**, replacing the selection with one tab. Expected: indent the lines. Shift+Tab does nothing (expected: outdent).
+- [x] **Tab with several lines selected deletes them**, replacing the selection with one tab. Expected: indent the lines. Shift+Tab does nothing (expected: outdent).
 
 ## VS Code behaviors that differ
 
@@ -14,7 +14,7 @@ Found by testing the app like a user, compared with VS Code. Checked items are f
 - [x] **Word jumps (Option+Left/Right):** they skip punctuation, so `[link](url)` jumps straight between words. VS Code also stops at runs of punctuation (`](`, `(`), and Option+Delete deletes the same way.
 - [ ] **Sidebar Left arrow:** on a file (or a collapsed folder), it does nothing. VS Code selects the parent folder, so a second Left collapses it.
 - [x] **Home / End** only scroll (macOS default). VS Code moves the cursor to the line start / end.
-- [ ] **Missing line commands:** Cmd+] / Cmd+[ (indent / outdent), Cmd+Shift+K (delete line), Option+Shift+Up/Down (copy line up/down), Cmd+L (select line), Cmd+Enter / Cmd+Shift+Enter (insert line below / above).
+- [x] **Missing line commands:** Cmd+] / Cmd+[ (indent / outdent), Cmd+Shift+K (delete line), Option+Shift+Up/Down (copy line up/down), Cmd+L (select line), Cmd+Enter / Cmd+Shift+Enter (insert line below / above).
 
 ## Checked and working
 

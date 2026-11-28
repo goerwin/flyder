@@ -44,6 +44,10 @@ final class EditorTextView: NSTextView {
             moveByWord(left: false, extend: true)
         case #selector(deleteWordBackward(_:)): deleteByWord(left: true)
         case #selector(deleteWordForward(_:)): deleteByWord(left: false)
+        // Tab indents when the selection spans lines, and inserts one indentation level otherwise.
+        case #selector(insertTab(_:)) where (selectedText as NSString).contains("\n"): indentLines(nil)
+        case #selector(insertTab(_:)): insertText(indentUnit, replacementRange: selectedRange())
+        case #selector(insertBacktab(_:)): outdentLines(nil)
         default:
             let before = selectedRange()
             super.doCommand(by: selector)
@@ -54,6 +58,8 @@ final class EditorTextView: NSTextView {
             }
         }
     }
+
+    private var selectedText: String { (string as NSString).substring(with: selectedRange()) }
 
     private func head(movingLeft: Bool) -> Int {
         let range = selectedRange()
@@ -196,8 +202,34 @@ final class EditorTextView: NSTextView {
     @objc func moveLineDown(_ sender: Any?) { moveLines(.down) }
 
     private func moveLines(_ direction: LineMove.Direction) {
-        guard isEditable, let edit = LineMove.edit(moving: direction, selection: selectedRange(), in: string) else { return }
-        // One undo step that restores the old selection.
+        apply(LineMove.edit(moving: direction, selection: selectedRange(), in: string))
+    }
+
+    // MARK: Line commands (F35)
+
+    /// Spaces per indentation level, from the config.
+    var tabWidth = 4
+
+    private var indentUnit: String { LineEdits.indentUnit(in: string, tabWidth: tabWidth) }
+
+    @objc func indentLines(_ sender: Any?) { apply(LineEdits.indent(selectedRange(), in: string, unit: indentUnit)) }
+    @objc func outdentLines(_ sender: Any?) { apply(LineEdits.outdent(selectedRange(), in: string, tabWidth: tabWidth)) }
+    @objc func deleteLine(_ sender: Any?) { apply(LineEdits.delete(selectedRange(), in: string)) }
+    @objc func copyLineUp(_ sender: Any?) { apply(LineEdits.copy(selectedRange(), in: string, down: false)) }
+    @objc func copyLineDown(_ sender: Any?) { apply(LineEdits.copy(selectedRange(), in: string, down: true)) }
+    @objc func insertLineBelow(_ sender: Any?) { apply(LineEdits.insertLine(selectedRange(), in: string, below: true)) }
+    @objc func insertLineAbove(_ sender: Any?) { apply(LineEdits.insertLine(selectedRange(), in: string, below: false)) }
+
+    /// Cmd+L, like VS Code: selects the whole line, and the next one on each press.
+    override func selectLine(_ sender: Any?) {
+        let selection = LineEdits.selectLine(selectedRange(), in: string)
+        setSelectedRange(selection)
+        scrollRangeToVisible(selection)
+    }
+
+    /// Applies `edit` as one undo step that restores the old selection.
+    private func apply(_ edit: TextEdit?) {
+        guard isEditable, let edit else { return }
         breakUndoCoalescing()
         guard shouldChangeText(in: edit.range, replacementString: edit.text) else { return }
         textStorage?.replaceCharacters(in: edit.range, with: NSAttributedString(string: edit.text, attributes: typingAttributes))

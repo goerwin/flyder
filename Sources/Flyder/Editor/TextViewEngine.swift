@@ -123,6 +123,7 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         textView.font = font
         textView.lineNumberFont = .monospacedDigitSystemFont(ofSize: (size * 0.85).rounded(), weight: .regular)
         textView.showsLineNumbers = config.lineNumbers
+        textView.tabWidth = config.tabWidth
         textView.defaultParagraphStyle = paragraph
         textView.typingAttributes = baseAttributes
         applyWrap(config.wrap)

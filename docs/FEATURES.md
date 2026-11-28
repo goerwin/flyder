@@ -135,6 +135,8 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 ### F35 - Editing keys (like VS Code)
 - [ ] Option+Left/Right stop at word starts/ends, and runs of punctuation (`](`, `(`) count as words, using VS Code's word separators. Option+Shift selects by the same stops; Option+Delete deletes by them, one undo step each.
 - [ ] Home / End move to the line start / end (Shift selects).
+- [ ] Indentation follows the file: tabs if it's indented with tabs, else `tabWidth` spaces. Tab inserts one level; with several lines selected, Tab / Shift+Tab indent / outdent them (empty lines are skipped).
+- [ ] Line commands: Cmd+] / Cmd+[ indent / outdent, Cmd+Shift+K delete line, Option+Shift+Up/Down copy line up/down, Cmd+L select line (again: the next one too), Cmd+Enter / Cmd+Shift+Enter insert a line below / above with the same indentation. Each is one undo step.
 
 ### F22 - File handling
 - [ ] Files are read and written as UTF-8.
@@ -254,6 +256,11 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 | Find | Cmd+F |
 | Folder search | Cmd+Shift+F |
 | Move line up / down | Option+K / Option+J |
+| Copy line up / down | Option+Shift+Up / Down |
+| Delete line | Cmd+Shift+K |
+| Select line | Cmd+L |
+| Insert line below / above | Cmd+Enter / Cmd+Shift+Enter |
+| Indent / outdent | Cmd+] / Cmd+[ (Tab / Shift+Tab with lines selected) |
 | Settings | Cmd+, |
 
 ## Project
