@@ -49,6 +49,8 @@ A very fast, lean macOS text editor (mainly markdown/txt). Open a file from Alfr
 
 ## Speed
 
+Rule: only what's needed for the first frame (window, active tab's text) runs before it. Disk and text work runs after: folder listing, other tabs (loaded when activated), highlighting, file watching. Small views (tab bar, status bar) cost microseconds, so they aren't deferred. `make bench` checks every change.
+
 Measured on 2026-11-28 (cold start, open request -> first window on screen):
 
 | App | Stack | Cold start |

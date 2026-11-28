@@ -244,3 +244,11 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] Targets: `FlyderCore` (logic, unit tested), `Flyder` (app), `flyder` (CLI), plus tests and benchmarks.
 - [ ] The Makefile provides `build`, `run`, `install`, `test` and `bench`.
 - [ ] `rg` is bundled in the app.
+
+## Backlog (ideas, not scheduled yet)
+
+- **Move by path:** Rename becomes "Rename / Move", showing the full path to edit. Moving outside the folder removes the file from the sidebar; its tab follows it. Missing parent folders are created; existing files are never overwritten.
+- **Drag to move in the sidebar:** drop files or folders onto a folder row.
+- **More file actions:** New Folder, Duplicate, Reveal in Finder, Copy Path / Copy Relative Path.
+- **Status bar:** line:column, unsaved dot (F24).
+- **UI polish pass** (after the main features): tab bar separator and tighter spacing, shown as design options first.
