@@ -10,6 +10,7 @@ trap 'rm -rf "$FLYDER_E2E_DIR"; /usr/bin/killall Flyder >/dev/null 2>&1 || true'
 swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/click.swift" -o "$FLYDER_E2E_DIR/click"
 swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/drag.swift" -o "$FLYDER_E2E_DIR/drag"
 swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/text_styles.swift" -o "$FLYDER_E2E_DIR/text_styles"
+swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/mouse.swift" -o "$FLYDER_E2E_DIR/mouse"
 /usr/bin/killall Flyder >/dev/null 2>&1 || true
 status=0
 for test in "$FLYDER_ROOT_DIR"/Tests/E2E/*.py; do

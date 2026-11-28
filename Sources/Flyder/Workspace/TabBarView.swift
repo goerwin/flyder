@@ -72,13 +72,21 @@ final class TabBarView: NSView {
         guard items != self.items else { return }
         let activeChanged = items.first(where: \.isActive)?.id != self.items.first(where: \.isActive)?.id
         self.items = items
-        tabViews.forEach { $0.removeFromSuperview() }
+        // Views are reused by tab, so a drag that started on a tab survives it becoming active.
+        let existing = Dictionary(tabViews.map { ($0.item.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let ids = Set(items.map(\.id))
+        tabViews.filter { !ids.contains($0.item.id) }.forEach { $0.removeFromSuperview() }
         tabViews = items.map { item in
+            if let view = existing[item.id] {
+                view.item = item
+                return view
+            }
             let view = TabItemView(item: item)
             view.onSelect = { [weak self] in self?.onSelect?(item.id) }
             view.onClose = { [weak self] in self?.onClose?(item.id) }
             view.onPromote = { [weak self] in self?.onPromote?(item.id) }
-            view.onDrag = { [weak self] x in self?.drag(item.id, to: x) }
+            view.onDragMove = { [weak self] x in self?.layoutTabs(animated: true, dragging: (item.id, x)) }
+            view.onDragEnd = { [weak self] x in self?.drop(item.id, at: x) }
             strip.addSubview(view)
             return view
         }
@@ -94,19 +102,57 @@ final class TabBarView: NSView {
         super.layout()
         let leading = Self.edgeInset
         scrollView.frame = NSRect(x: leading, y: 0, width: max(bounds.width - leading - 8, 0), height: bounds.height)
+        layoutTabs(animated: false)
+        updateEdgeFade()
+    }
+
+    /// Each tab's slot width, shrunk to fit before the strip scrolls.
+    private func slotWidths() -> [CGFloat] {
         let widths = tabViews.map { min(max($0.fittingWidth, Self.minTabWidth), Self.maxTabWidth) }
         let total = widths.reduce(0, +)
         let available = scrollView.frame.width
-        // Shrink tabs to fit before scrolling.
         let scale = total > available ? max(available / total, 0) : 1
+        return widths.map { max($0 * scale, Self.minTabWidth) }
+    }
+
+    /// Where the dragged tab (`id`, centered at `midX`) would land among the others: past
+    /// every tab whose center (in the order before the drag) it has crossed.
+    private func dropIndex(of id: UUID, at midX: CGFloat, widths: [CGFloat]) -> Int {
         var x: CGFloat = 0
+        var index = 0
         for (view, width) in zip(tabViews, widths) {
-            let width = max(width * scale, Self.minTabWidth)
-            view.frame = NSRect(x: x, y: Self.edgeInset, width: width - 4, height: bounds.height - 2 * Self.edgeInset)
+            if view.item.id != id, x + width / 2 < midX { index += 1 }
             x += width
         }
-        strip.frame = NSRect(x: 0, y: 0, width: max(x, available), height: bounds.height)
-        updateEdgeFade()
+        return index
+    }
+
+    /// Places the tabs in order. While a tab is dragged, it follows the pointer and the
+    /// others slide to make room where it would land.
+    private func layoutTabs(animated: Bool, dragging: (id: UUID, midX: CGFloat)? = nil) {
+        let widths = slotWidths()
+        var order = Array(tabViews.indices)
+        if let dragging, let index = tabViews.firstIndex(where: { $0.item.id == dragging.id }) {
+            order.remove(at: index)
+            order.insert(index, at: dropIndex(of: dragging.id, at: dragging.midX, widths: widths))
+        }
+        var x: CGFloat = 0
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = animated ? 0.15 : 0
+            for index in order {
+                let view = tabViews[index]
+                let frame = NSRect(x: x, y: Self.edgeInset, width: widths[index] - 4, height: bounds.height - 2 * Self.edgeInset)
+                x += widths[index]
+                if view.item.id == dragging?.id {
+                    view.frame.size = frame.size
+                } else if animated {
+                    view.animator().frame = frame
+                } else {
+                    view.frame = frame
+                }
+            }
+        }
+        strip.frame = NSRect(x: 0, y: 0, width: max(x, scrollView.frame.width), height: bounds.height)
     }
 
     @objc private func updateEdgeFade() {
@@ -123,10 +169,9 @@ final class TabBarView: NSView {
         CATransaction.commit()
     }
 
-    /// Reorders by dropping `id` where the pointer (x in strip coordinates) ends up.
-    private func drag(_ id: UUID, to x: CGFloat) {
-        let target = tabViews.filter { $0.item.id != id }.filter { $0.frame.midX < x }.count
-        onMove?(id, target)
+    /// Reorders by dropping `id` where its center (x in strip coordinates) ended up.
+    private func drop(_ id: UUID, at midX: CGFloat) {
+        onMove?(id, dropIndex(of: id, at: midX, widths: slotWidths()))
         needsLayout = true
     }
 }
@@ -154,17 +199,23 @@ private final class FlippedView: NSView {
 
 @MainActor
 private final class TabItemView: NSView {
-    let item: TabBarView.Item
+    /// Updating it restyles the tab in place, so a drag that started on it keeps going.
+    var item: TabBarView.Item {
+        didSet { if item != oldValue { show(item) } }
+    }
     var onSelect: (() -> Void)?
     var onClose: (() -> Void)?
     var onPromote: (() -> Void)?
-    var onDrag: ((CGFloat) -> Void)?
+    /// While dragging, and on release: the tab's center x in the strip.
+    var onDragMove: ((CGFloat) -> Void)?
+    var onDragEnd: ((CGFloat) -> Void)?
 
     private let label = NSTextField(labelWithString: "")
     private let closeButton = NSButton()
     private let dirtyDot = NSView()
     private var isHovered = false { didSet { updateState() } }
     private var dragStart: NSPoint?
+    private var frameStartX: CGFloat = 0
     private var isDragging = false
 
     init(item: TabBarView.Item) {
@@ -173,13 +224,7 @@ private final class TabItemView: NSView {
         wantsLayer = true
         layer?.cornerRadius = 7
 
-        label.font = item.isPreview
-            ? NSFontManager.shared.convert(TabBarView.font, toHaveTrait: .italicFontMask)
-            : TabBarView.font
-        label.stringValue = item.title
-        toolTip = item.toolTip
         label.lineBreakMode = .byTruncatingMiddle
-        label.textColor = item.isActive ? .labelColor : Colors.secondaryText
 
         closeButton.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: "Close Tab")?
             .withSymbolConfiguration(.init(pointSize: 9, weight: .semibold))
@@ -212,6 +257,16 @@ private final class TabItemView: NSView {
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
         setAccessibilityElement(true)
         setAccessibilityRole(.radioButton)
+        show(item)
+    }
+
+    private func show(_ item: TabBarView.Item) {
+        label.font = item.isPreview
+            ? NSFontManager.shared.convert(TabBarView.font, toHaveTrait: .italicFontMask)
+            : TabBarView.font
+        label.stringValue = item.title
+        label.textColor = item.isActive ? .labelColor : Colors.secondaryText
+        toolTip = item.toolTip
         setAccessibilityLabel(item.title)
         setAccessibilityValue(item.isActive ? 1 : 0)
         // The full path (also the hover tooltip), then the tab's state.
@@ -255,6 +310,7 @@ private final class TabItemView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         dragStart = event.locationInWindow
+        frameStartX = frame.origin.x
         isDragging = false
         if event.clickCount == 2 { onPromote?() } else { onSelect?() }
     }
@@ -264,12 +320,16 @@ private final class TabItemView: NSView {
         let dx = event.locationInWindow.x - dragStart.x
         if !isDragging && abs(dx) < 4 { return }
         isDragging = true
-        frame.origin.x += event.deltaX
+        // Stays inside the strip.
+        let maxX = (superview?.bounds.width ?? frame.maxX) - frame.width
+        frame.origin.x = min(max(frameStartX + dx, 0), max(maxX, 0))
         layer?.zPosition = 1
+        onDragMove?(frame.midX)
     }
 
     override func mouseUp(with event: NSEvent) {
-        if isDragging { onDrag?(frame.midX) }
+        layer?.zPosition = 0
+        if isDragging { onDragEnd?(frame.midX) }
         dragStart = nil
         isDragging = false
     }

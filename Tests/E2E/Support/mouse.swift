@@ -1,0 +1,28 @@
+// mouse down|drag|up <x> <y>: one step of a real mouse drag at screen point x,y (top-left
+// origin), so a test can check the screen between steps. `drag` moves there gradually.
+import CoreGraphics
+import Foundation
+
+let arguments = CommandLine.arguments
+let point = CGPoint(x: Double(arguments[2])!, y: Double(arguments[3])!)
+
+func post(_ type: CGEventType, _ point: CGPoint) {
+    CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)!.post(tap: .cghidEventTap)
+    usleep(50_000)
+}
+
+switch arguments[1] {
+case "down":
+    post(.mouseMoved, point)
+    post(.leftMouseDown, point)
+case "drag":
+    let start = CGEvent(source: nil)!.location
+    for step in 1...15 {
+        let t = Double(step) / 15
+        post(.leftMouseDragged, CGPoint(x: start.x + (point.x - start.x) * t, y: start.y + (point.y - start.y) * t))
+    }
+case "up":
+    post(.leftMouseUp, point)
+default:
+    exit(1)
+}

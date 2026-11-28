@@ -5,7 +5,7 @@ Found by testing the app like a user, compared with VS Code. Checked items are f
 ## Bugs
 
 - [x] **Closing the last tab leaves a broken window.** Cmd+W on the last tab hides the window (it's the last one), with no tabs but the old file still showing. Reopening Flyder shows that window. Expected (VS Code): the window stays open and empty; Cmd+W again closes the window. Cmd+Shift+T then works too (today it does nothing once all tabs are closed).
-- [ ] **Tab dragging isn't live.** Only the dragged tab moves; the others jump into place on release. Expected: the other tabs make room while dragging.
+- [x] **Tab dragging isn't live.** Only the dragged tab moves; the others jump into place on release. Expected: the other tabs make room while dragging. Also found: dragging a tab that wasn't active did nothing at all (activating it rebuilt the tab views mid-drag).
 - [x] **Tab with several lines selected deletes them**, replacing the selection with one tab. Expected: indent the lines. Shift+Tab does nothing (expected: outdent).
 
 ## VS Code behaviors that differ

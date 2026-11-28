@@ -38,7 +38,8 @@ i = rows().index("zdeep") + 1
 # The disclosure arrow, pressed through accessibility: the row may be scrolled out of view.
 ui(f"click (first UI element of UI element 1 of row {i} of {OUTLINE} whose role is \"AXDisclosureTriangle\")"); time.sleep(0.6)
 check("the folder collapsed", "last.md" not in rows(), rows()[:3])
-keys("n", "command down"); keys("w", "command down"); time.sleep(0.6)  # focus another window and back: the sidebar reloads
+# Focus another window and back: the sidebar reloads. Cmd+W twice: the new window's tab, then the window (F17).
+keys("n", "command down"); keys("w", "command down"); keys("w", "command down"); time.sleep(0.6)
 check("F25 a folder the user collapsed stays collapsed after the sidebar reloads", "last.md" not in rows(), rows()[:3])
 keys("1", "command down"); keys("2", "command down")
 check("F25 switching back to a file in a collapsed folder expands it", selected_visible() == ("last.md", True), selected_visible())

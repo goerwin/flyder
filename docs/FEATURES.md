@@ -106,6 +106,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] Cmd+Option+Shift+Left/Right moves the active tab left/right.
 - [ ] Palette commands "Move Tab to First" / "Move Tab to Last" work.
 - [ ] Tabs can be reordered by drag-and-drop within the window.
+- [ ] While a tab is dragged, the other tabs slide to make room, live. It lands past every tab whose center it crossed.
 
 ### F17 - Closing tabs
 - [ ] Cmd+W closes the active tab and asks Save / Don't Save / Cancel if it has unsaved changes.
