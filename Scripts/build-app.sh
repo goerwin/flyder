@@ -25,6 +25,7 @@ mkdir -p "$FLYDER_APP_BUNDLE/Contents/MacOS" "$FLYDER_APP_BUNDLE/Contents/Resour
 cp "$FLYDER_BUILD_BIN_DIR/Flyder" "$FLYDER_APP_BUNDLE/Contents/MacOS/Flyder"
 cp "$FLYDER_BUILD_BIN_DIR/FlyderCLI" "$FLYDER_APP_BUNDLE/Contents/MacOS/flyder-cli"
 cp "$FLYDER_ROOT_DIR/Resources/Info.plist" "$FLYDER_APP_BUNDLE/Contents/Info.plist"
+cp "$FLYDER_ROOT_DIR/Resources/Icon/AppIcon.icns" "$FLYDER_ROOT_DIR/Resources/Icon/MenuBarIcon.svg" "$FLYDER_APP_BUNDLE/Contents/Resources/"
 cp "$("$FLYDER_ROOT_DIR/Scripts/fetch-tool.sh" rg)" "$FLYDER_APP_BUNDLE/Contents/MacOS/rg"
 cp "$("$FLYDER_ROOT_DIR/Scripts/fetch-tool.sh" fd)" "$FLYDER_APP_BUNDLE/Contents/MacOS/fd"
 printf 'APPL????' > "$FLYDER_APP_BUNDLE/Contents/PkgInfo"

@@ -182,7 +182,8 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
 
         apply(config)
         textView.textColor = .labelColor
-        textView.insertionPointColor = .controlAccentColor
+        textView.insertionPointColor = Colors.accent
+        textView.selectedTextAttributes = [.backgroundColor: Colors.textSelection]
         // No spellcheck or substitutions: they cost typing speed and alter plain text.
         textView.isContinuousSpellCheckingEnabled = false
         textView.isGrammarCheckingEnabled = false

@@ -6,9 +6,18 @@ final class MenuBarItem {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let recentMenu: RecentMenu
 
+    /// The caret icon from the app bundle, tinted by macOS like a symbol.
+    private static var icon: NSImage? {
+        let image = Bundle.main.url(forResource: "MenuBarIcon", withExtension: "svg").flatMap(NSImage.init(contentsOf:))
+            ?? NSImage(systemSymbolName: "text.page", accessibilityDescription: nil)
+        image?.isTemplate = true
+        image?.accessibilityDescription = "Flyder"
+        return image
+    }
+
     init(delegate: AppDelegate) {
         recentMenu = RecentMenu(delegate: delegate)
-        item.button?.image = NSImage(systemSymbolName: "text.page", accessibilityDescription: "Flyder")
+        item.button?.image = Self.icon
         let menu = NSMenu()
         menu.addItem(NSMenuItem(title: "Show Flyder", action: #selector(AppDelegate.showFlyder(_:)), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "New Window", action: #selector(AppDelegate.newWindow(_:)), keyEquivalent: ""))

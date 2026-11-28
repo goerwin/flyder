@@ -4,6 +4,19 @@ import AppKit
 /// colors keep at least WCAG AA contrast (4.5:1) on the translucent window background.
 @MainActor
 enum Colors {
+    /// Flyder's accent (the caret in the app icon, Resources/Icon/AppIcon.svg): indigo.
+    /// Light mode uses a darker shade so it keeps 4.5:1 on white.
+    static let accent = NSColor(name: "FlyderAccent") { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? NSColor(srgbRed: 0x7C / 255, green: 0x83 / 255, blue: 1, alpha: 1)
+            : NSColor(srgbRed: 0x4F / 255, green: 0x56 / 255, blue: 0xD9 / 255, alpha: 1)
+    }
+
+    /// Selected text in the editor: the accent, faint enough to read the text on it.
+    static let textSelection = NSColor(name: "FlyderTextSelection") { appearance in
+        accent.resolved(for: appearance).withAlphaComponent(0.35)
+    }
+
     /// Muted text and icons (inactive tabs, folder paths, the title).
     /// The system's `secondaryLabelColor` drops to about 2.3:1 over our translucent
     /// background, so this one is a bit stronger.
@@ -74,7 +87,16 @@ enum Colors {
 
     /// Behind matched letters in search results. The letters keep the normal text color:
     /// accent-colored text on gray only reaches about 2-3:1.
-    static let matchHighlight = NSColor(name: "FlyderMatchHighlight") { _ in
-        NSColor.controlAccentColor.withAlphaComponent(0.3)
+    static let matchHighlight = NSColor(name: "FlyderMatchHighlight") { appearance in
+        accent.resolved(for: appearance).withAlphaComponent(0.3)
+    }
+}
+
+private extension NSColor {
+    /// This dynamic color as it looks in `appearance`.
+    func resolved(for appearance: NSAppearance) -> NSColor {
+        var color = self
+        appearance.performAsCurrentDrawingAppearance { color = self.usingColorSpace(.sRGB) ?? self }
+        return color
     }
 }
