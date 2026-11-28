@@ -7,13 +7,14 @@ Design rationale lives in [DECISIONS.md](DECISIONS.md).
 ## Launch & session
 
 ### F1 - Speed budget
-- [ ] Cold launch to an editable window takes < 200ms.
-- [ ] Opening a file while the app is running takes < 50ms.
+Targets are relative to an empty AppKit app measured on the same Mac (`BenchBaseline`), opened the way Alfred opens files (`NSWorkspace`):
+- [ ] Opening a file while Flyder is running (visible or hidden) is within 20ms of the empty app (~35ms on a 2026 Mac).
+- [ ] Cold launch (first open after login or Quit Completely) is within 100ms of the empty app (~240ms).
 - [ ] Cmd+P results update within 16ms per keystroke on a 50k-file repo.
-- [ ] All three are measured by `make bench`.
+- [ ] `make bench` measures all of these and fails when a target is missed.
 
 ### F2 - Quit saves everything (hot exit)
-- [ ] Cmd+Q never prompts, even with unsaved changes.
+- [ ] Cmd+Q and Quit Completely never prompt, even with unsaved changes.
 - [ ] Saved state includes windows, frames, tabs (order, active, preview), cursor, scroll, expanded folders, sidebar visibility and unsaved buffers.
 
 ### F3 - Restore on launch
@@ -22,9 +23,13 @@ Design rationale lives in [DECISIONS.md](DECISIONS.md).
 - [ ] Undo history starts empty after relaunch (by design).
 - [ ] If a file changed on disk while the app was closed, F23 rules apply.
 
-### F4 - Closing the last window
-- [ ] Closing the last window (Cmd+Shift+W or the close button) behaves like Cmd+Q: the state is saved and the app quits.
-- [ ] No Dock icon remains after closing the last window.
+### F4 - Hidden mode
+- [ ] Cmd+Q and closing the last window (Cmd+Shift+W or the close button) save the session, close all windows, and keep Flyder running hidden.
+- [ ] While hidden: no Dock icon and not in Cmd+Tab. A menu bar icon shows Flyder is running.
+- [ ] The menu bar icon offers New Window, Open Recent and Quit Completely.
+- [ ] While hidden, Flyder does no work: no timers, file watchers stopped, ~0% CPU and 0 idle wakeups.
+- [ ] Opening a file (Alfred, Finder, CLI) or New Window from the menu bar icon restores the session and shows the windows.
+- [ ] Quit Completely (Cmd+Option+Q, menu bar icon, palette, `flyder --quit`) saves the session and exits the process.
 
 ### F5 - Closing a non-last window
 - [ ] With 2+ windows, Cmd+Shift+W closes the window permanently (not restored next launch).
@@ -55,11 +60,16 @@ Design rationale lives in [DECISIONS.md](DECISIONS.md).
 - [ ] `flyder <folder>` focuses that folder's window, or opens a new one.
 - [ ] `flyder <folder> <file...>` focuses or opens the folder window, then opens the files as tabs in it.
 - [ ] `flyder <file...>` follows F8.
+- [ ] `flyder --quit` quits Flyder completely.
+- [ ] The CLI opens paths through `NSWorkspace` directly, not by running `/usr/bin/open` (which adds ~110ms).
 - [ ] Already-open files are focused, not reopened (F9).
 - [ ] Files opened via the CLI are permanent tabs, never preview tabs.
 
 ### F11 - Finder integration
 - [ ] Flyder appears in Finder's "Open With" for `.md` and `.txt`.
+
+### F12a - Launch at login
+- [ ] A "Launch at Login" setting starts Flyder hidden at login. Off by default.
 
 ### F12 - Recent history
 - [ ] Keeps the last 10 opened files and folders, newest first, without duplicates.
@@ -172,7 +182,7 @@ Design rationale lives in [DECISIONS.md](DECISIONS.md).
 - [ ] Saving it applies changes immediately, without a restart.
 - [ ] It contains only overrides, and missing keys use defaults.
 - [ ] Invalid JSON shows an error and keeps the last valid config.
-- [ ] Settings: font family/size, wrap (default on), tab width, show hidden/ignored files, line numbers, status bar, search backends, shortcuts.
+- [ ] Settings: font family/size, wrap (default on), tab width, show hidden/ignored files, line numbers, status bar, search backends, launch at login, shortcuts.
 
 ### F33 - Appearance
 - [ ] Light/dark follow the system appearance, with no themes.
@@ -186,7 +196,8 @@ Design rationale lives in [DECISIONS.md](DECISIONS.md).
 | Save | Cmd+S |
 | Close tab | Cmd+W |
 | Close window | Cmd+Shift+W |
-| Quit | Cmd+Q |
+| Quit (hide and keep running) | Cmd+Q |
+| Quit Completely | Cmd+Option+Q |
 | Next / previous tab | Ctrl+Tab / Ctrl+Shift+Tab |
 | Jump to tab | Cmd+1...9 |
 | Move tab left / right | Cmd+Option+Shift+Left / Right |
