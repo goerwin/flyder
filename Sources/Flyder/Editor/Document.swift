@@ -38,6 +38,22 @@ final class Document {
         onChange?()
     }
 
+    /// Replaces the text with the file's current contents (it changed on disk, F23),
+    /// keeping the cursor and scroll position.
+    func reload() throws {
+        guard let url else { return }
+        let file = try TextFile(decoding: Data(contentsOf: url))
+        self.file = file
+        if file.text != engine.text {
+            let (selection, scrollY) = (engine.selection, engine.scrollY)
+            engine.text = file.text
+            engine.selection = selection
+            engine.scrollY = scrollY
+        }
+        isDirty = false
+        onChange?()
+    }
+
     func save(to url: URL? = nil) throws {
         guard let target = url ?? self.url else { return }
         file.text = engine.text

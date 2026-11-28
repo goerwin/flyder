@@ -21,6 +21,8 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
     /// Expanded folders, relative to the window's folder.
     private(set) var expanded: Set<String>
     private let header = NSTextField(labelWithString: "")
+    /// Shown instead of the tree when the folder is gone (F23).
+    private let message = NSTextField(wrappingLabelWithString: "")
     private let outline = SidebarOutlineView()
     private let scrollView = NSScrollView()
     private var roots: [Item] = []
@@ -36,12 +38,14 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
     init(title: String, expanded: Set<String>) {
         self.expanded = expanded
         super.init(frame: .zero)
-        header.stringValue = title
         header.font = .systemFont(ofSize: 12, weight: .semibold)
         header.textColor = Colors.secondaryText
         header.lineBreakMode = .byTruncatingMiddle
         header.setAccessibilityRole(.staticText)
-        header.setAccessibilityLabel("Folder \(title)")
+        self.title = title
+        message.font = .systemFont(ofSize: 12)
+        message.textColor = Colors.secondaryText
+        message.isHidden = true
         let column = NSTableColumn(identifier: .init("name"))
         outline.addTableColumn(column)
         outline.outlineTableColumn = column
@@ -70,7 +74,7 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
         scrollView.scrollerStyle = .overlay
         scrollView.automaticallyAdjustsContentInsets = false
         scrollView.contentInsets = NSEdgeInsets(top: 6, left: 0, bottom: 6, right: 0)
-        for view in [header, scrollView] {
+        for view in [header, scrollView, message] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -81,12 +85,31 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
             scrollView.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 4),
             scrollView.bottomAnchor.constraint(equalTo: bottomAnchor),
             scrollView.leadingAnchor.constraint(equalTo: leadingAnchor),
-            scrollView.trailingAnchor.constraint(equalTo: trailingAnchor)
+            scrollView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            message.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 12),
+            message.leadingAnchor.constraint(equalTo: header.leadingAnchor),
+            message.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16)
         ])
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    /// The root folder's name, shown above the tree.
+    var title: String {
+        get { header.stringValue }
+        set {
+            header.stringValue = newValue
+            header.setAccessibilityLabel("Folder \(newValue)")
+        }
+    }
+
+    /// Shows `text` instead of the tree (e.g. the folder is gone), or the tree again when nil.
+    func showMessage(_ text: String?) {
+        message.stringValue = text ?? ""
+        message.isHidden = text == nil
+        scrollView.isHidden = text != nil
+    }
 
     /// Replaces the tree, keeping expanded folders, the highlighted file and the scroll position.
     func show(_ tree: [FileNode]) {

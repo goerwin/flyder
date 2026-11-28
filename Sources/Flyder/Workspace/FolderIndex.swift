@@ -4,7 +4,8 @@ import FlyderCore
 /// folder is listed once.
 @MainActor
 final class FolderIndex {
-    let folder: String
+    /// Changes when the folder is renamed or moved outside Flyder (F23).
+    var folder: String
     private let lister: FileLister
     /// Paths relative to `folder`, sorted, from the last listing.
     private(set) var files: [String] = []

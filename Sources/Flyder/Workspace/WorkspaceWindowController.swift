@@ -22,7 +22,8 @@ protocol WorkspaceWindowDelegate: AnyObject {
 @MainActor
 final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
     let id: UUID
-    let folder: String?
+    /// Changes when the folder is renamed or moved outside Flyder (F23).
+    private(set) var folder: String?
     private(set) var tabs: TabList
     private var documents: [UUID: Document] = [:]
     /// Session state of tabs not loaded yet. Tabs load lazily when activated (F3, speed).
@@ -34,6 +35,14 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     private let sidebar: SidebarView?
     private var sidebarState: SidebarSession
     private let fileActions: FileActions
+    private let fileSystem: FileSystem
+    /// What each tab's file looked like on disk when last loaded, saved or checked (F23).
+    private var stamps: [UUID: FileStamp] = [:]
+    private var folderStamp: FileStamp?
+    private var isFolderGone = false
+    /// Tabs with unsaved changes whose file changed on disk: they show "Reload / Keep Mine".
+    private var conflicts: Set<UUID> = []
+    private var barTabID: UUID?
     private let searcher: ContentSearcher
     /// Created on first use, so it costs nothing at launch.
     private var folderSearch: FolderSearch?
@@ -45,6 +54,8 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
 
     init(session: WindowSession, fileLister: FileLister, fileSystem: FileSystem, searcher: ContentSearcher) {
         fileActions = FileActions(fileSystem: fileSystem)
+        self.fileSystem = fileSystem
+        folderStamp = session.folder.flatMap(fileSystem.stamp)
         self.searcher = searcher
         folderIndex = session.folder.map { FolderIndex(folder: $0, lister: fileLister) }
         sidebarState = session.sidebar ?? SidebarSession()
@@ -87,6 +98,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             self?.refresh()
         }
         setUpSidebar()
+        if folder != nil, folderStamp == nil { setFolderGone(true) }
         if let active = tabs.active { activate(active.id) }
         refresh()
     }
@@ -119,10 +131,10 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         if sidebarState.isVisible { reloadSidebar() }
     }
 
-    /// Lists the folder again and redraws the tree. There's no file watching yet (F23),
-    /// so this runs when the window becomes active or the sidebar is shown.
+    /// Lists the folder again and redraws the tree: when something changes on disk,
+    /// the window becomes active, or the sidebar is shown.
     private func reloadSidebar() {
-        guard let sidebar, let folderIndex, sidebarState.isVisible else { return }
+        guard let sidebar, let folderIndex, sidebarState.isVisible, !isFolderGone else { return }
         Task {
             let files = await folderIndex.refresh()
             let tree = await Task.detached { FileTree.build(from: files) }.value
@@ -153,6 +165,137 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
                 reloadSidebar()
             }
         }
+    }
+
+    // MARK: Changes on disk (F23)
+
+    /// Folders to watch: the window's folder, and the folders of files open outside it.
+    var watchedPaths: Set<String> {
+        var paths = Set(folder.map { [$0] } ?? [])
+        for path in tabs.tabs.compactMap(\.path) where folder.flatMap({ DisplayPath.relative(path, to: $0) }) == nil {
+            paths.insert((path as NSString).deletingLastPathComponent)
+        }
+        return paths
+    }
+
+    /// Something changed inside the given folders (from the file watcher).
+    func diskDidChange(in changed: [String]) {
+        checkDisk()
+        guard let folder else { return }
+        let real = URL(fileURLWithPath: folder).resolvingSymlinksInPath().path
+        // Git's own bookkeeping changes all the time and never shows in the tree.
+        if changed.contains(where: { DisplayPath.relative($0, to: real) != nil && !$0.contains("/.git/") && !$0.hasSuffix("/.git") }) {
+            reloadSidebar()
+        }
+    }
+
+    /// Catches up with changes made outside Flyder: files edited, renamed, moved or
+    /// deleted, and the window's folder renamed, moved or deleted.
+    func checkDisk() {
+        checkFolder()
+        for tab in tabs.tabs {
+            if let path = tab.path { checkFile(of: tab, at: path) }
+        }
+        refresh()
+    }
+
+    private func checkFolder() {
+        guard let folder else { return }
+        guard let known = folderStamp else {
+            folderStamp = fileSystem.stamp(of: folder)
+            return setFolderGone(folderStamp == nil)
+        }
+        switch DiskCheck.change(of: folder, known: known, in: fileSystem) {
+        case .unchanged:
+            setFolderGone(false)
+        case .modified(let stamp):
+            folderStamp = stamp
+            setFolderGone(false)
+        case .moved(let destination):
+            folderDidMove(to: destination)
+        case .deleted:
+            setFolderGone(true)
+        }
+    }
+
+    /// The window follows its folder: title, sidebar, tabs and session.
+    private func folderDidMove(to destination: String) {
+        guard let source = folder else { return }
+        folder = destination
+        folderIndex?.folder = destination
+        folderSearch?.folder = destination
+        sidebar?.title = (destination as NSString).lastPathComponent
+        folderStamp = fileSystem.stamp(of: destination)
+        setFolderGone(false)
+        pathDidMove(from: source, to: destination)
+        reloadSidebar()
+    }
+
+    private func setFolderGone(_ gone: Bool) {
+        guard gone != isFolderGone else { return }
+        isFolderGone = gone
+        sidebar?.showMessage(gone ? "This folder was deleted or moved to the Trash. Unsaved changes are kept." : nil)
+        if !gone { reloadSidebar() }
+    }
+
+    private func checkFile(of tab: Tab, at path: String) {
+        guard let known = stamps[tab.id] else {
+            // Restored tabs are stamped on the first check, after launch.
+            stamps[tab.id] = fileSystem.stamp(of: path)
+            return
+        }
+        switch DiskCheck.change(of: path, known: known, in: fileSystem) {
+        case .unchanged:
+            break
+        case .moved(let destination):
+            tabs.setPath(destination, for: tab.id)
+            documents[tab.id]?.fileDidMove(to: URL(fileURLWithPath: destination))
+            deletedPaths.remove(path)
+        case .deleted:
+            deletedPaths.insert(path)
+        case .modified(let stamp):
+            stamps[tab.id] = stamp
+            deletedPaths.remove(path)
+            // Tabs not loaded yet read the file when shown.
+            guard let document = documents[tab.id] else { return }
+            if document.isDirty {
+                conflicts.insert(tab.id)
+            } else {
+                try? document.reload()
+            }
+        }
+    }
+
+    /// The "Changed on disk" bar, when the active tab has a conflict.
+    private func updateChangedBar() {
+        guard let tab = tabs.active, conflicts.contains(tab.id), let document = documents[tab.id] else {
+            barTabID = nil
+            return workspaceView.showBar(nil)
+        }
+        guard barTabID != tab.id else { return }
+        barTabID = tab.id
+        let bar = ChangedOnDiskBar(fileName: document.title)
+        bar.onReload = { [weak self] in
+            guard let self else { return }
+            do { try document.reload() } catch { presentError(error) }
+            resolveConflict(tab.id)
+        }
+        bar.onKeepMine = { [weak self] in self?.resolveConflict(tab.id) }
+        workspaceView.showBar(bar)
+    }
+
+    private func resolveConflict(_ id: UUID) {
+        conflicts.remove(id)
+        refresh()
+        documents[id]?.engine.focus()
+    }
+
+    /// The tab showing `path`, also when it's opened through a symlink or with
+    /// different letter case (F9).
+    private func tab(showing path: String) -> Tab? {
+        if let tab = tabs.tab(withPath: path) { return tab }
+        guard let stamp = fileSystem.stamp(of: path) else { return nil }
+        return tabs.tabs.first { stamps[$0.id]?.isSameFile(as: stamp) == true }
     }
 
     /// Tabs follow a renamed file, or files inside a renamed folder.
@@ -262,15 +405,20 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
 
     /// Opens `path` as a tab (or focuses its tab). Throws if the file can't be read.
     func open(path: String, preview: Bool = false) throws {
-        if tabs.tab(withPath: path) == nil {
+        if let existing = tab(showing: path), let existingPath = existing.path {
+            tabs.open(path: existingPath, preview: preview)
+        } else {
+            // Stamped before reading, so a change made meanwhile is caught by the next check.
+            let stamp = fileSystem.stamp(of: path)
             let document = try Document(contentsOf: URL(fileURLWithPath: path))
             let tab = tabs.open(path: path, preview: preview)
             add(document, for: tab.id)
+            stamps[tab.id] = stamp
             if preview, let replaced = documents.keys.first(where: { id in !tabs.tabs.contains { $0.id == id } }) {
                 documents[replaced] = nil
+                stamps[replaced] = nil
+                conflicts.remove(replaced)
             }
-        } else {
-            tabs.open(path: path, preview: preview)
         }
         delegate?.workspace(self, didOpen: path)
         showActive()
@@ -287,7 +435,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         showActive()
     }
 
-    func contains(path: String) -> Bool { tabs.tab(withPath: path) != nil }
+    func contains(path: String) -> Bool { tab(showing: path) != nil }
 
     // MARK: Showing
 
@@ -315,6 +463,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         let document: Document
         if let path = tab.path {
             let url = URL(fileURLWithPath: path)
+            stamps[tab.id] = fileSystem.stamp(of: path)
             if let loaded = try? Document(contentsOf: url, unsaved: state?.unsaved) {
                 document = loaded
             } else if let unsaved = state?.unsaved {
@@ -368,6 +517,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         workspaceView.titleBar.title = title
         window?.isDocumentEdited = isDirty
         sidebar?.reveal(tabs.active?.path.flatMap { folderIndex?.relativePath(of: $0) })
+        updateChangedBar()
         delegate?.workspaceDidChange(self)
     }
 
@@ -431,6 +581,8 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         tabs.close(id)
         documents[id] = nil
         pendingStates[id] = nil
+        stamps[id] = nil
+        conflicts.remove(id)
         if tabs.isEmpty {
             window?.performClose(nil)
         } else {
@@ -454,13 +606,35 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         guard document.url != nil else { return chooseLocation(for: document, id: id, completion: completion) }
         do {
             try document.save()
-            if let path = document.url?.path { deletedPaths.remove(path) }
+            if let path = document.url?.path {
+                deletedPaths.remove(path)
+                stamps[id] = fileSystem.stamp(of: path)
+            }
+            conflicts.remove(id)
             tabs.promote(id)
             refresh()
             completion?(true)
         } catch {
+            saveFailed(document, id: id, error: error, completion: completion)
+        }
+    }
+
+    /// Explains a failed save. When the file's folder is gone, offers Save As.
+    private func saveFailed(_ document: Document, id: UUID, error: Error, completion: ((Bool) -> Void)?) {
+        guard let window, let folder = document.url?.deletingLastPathComponent().path,
+              !FileManager.default.fileExists(atPath: folder) else {
             presentError(error)
             completion?(false)
+            return
+        }
+        let alert = NSAlert()
+        alert.messageText = "Can't save \"\(document.title)\""
+        alert.informativeText = "Its folder no longer exists. It may have been renamed, moved or deleted outside Flyder. Your changes are kept."
+        alert.addButton(withTitle: "Save As...")
+        alert.addButton(withTitle: "Cancel")
+        alert.beginSheetModal(for: window) { [weak self] response in
+            guard response == .alertFirstButtonReturn else { return completion?(false) ?? () }
+            self?.chooseLocation(for: document, id: id, completion: completion)
         }
     }
 
@@ -476,7 +650,10 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             }
             do {
                 try document.save(to: url)
+                if let path = tabs.tabs.first(where: { $0.id == id })?.path { deletedPaths.remove(path) }
                 tabs.setPath(url.path, for: id)
+                stamps[id] = fileSystem.stamp(of: url.path)
+                conflicts.remove(id)
                 reloadSidebar()
                 delegate?.workspace(self, didOpen: url.path)
                 refresh()
@@ -544,6 +721,9 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     }
 
     func windowDidResize(_ notification: Notification) { delegate?.workspaceDidChange(self) }
-    func windowDidBecomeKey(_ notification: Notification) { reloadSidebar() }
+    func windowDidBecomeKey(_ notification: Notification) {
+        checkDisk()
+        reloadSidebar()
+    }
     func windowDidMove(_ notification: Notification) { delegate?.workspaceDidChange(self) }
 }

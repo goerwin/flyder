@@ -10,7 +10,8 @@ final class FolderSearch {
 
     let view = SearchPanelView()
     private let searcher: ContentSearcher
-    private let folder: String
+    /// Changes when the folder is renamed or moved outside Flyder (F23).
+    var folder: String
     private var task: Task<Void, Never>?
 
     init(searcher: ContentSearcher, folder: String) {

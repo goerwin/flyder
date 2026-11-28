@@ -6,6 +6,7 @@ def sh(*a): return subprocess.run(a, capture_output=True, text=True).stdout.stri
 def osa(script): return sh("osascript", "-e", script)
 def keys(k, mods=""):
     using = f" using {{{mods}}}" if mods else ""
+    osa('tell application "System Events" to tell process "Flyder" to set frontmost to true')
     osa(f'tell application "System Events" to keystroke "{k}"{using}'); time.sleep(0.35)
 def code(c, mods=""):
     using = f" using {{{mods}}}" if mods else ""

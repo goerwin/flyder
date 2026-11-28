@@ -26,6 +26,9 @@ final class WorkspaceView: NSVisualEffectView {
     /// Holds the tab bar and the editor, to the right of the sidebar.
     let mainColumn = NSView()
     private var editor: NSView?
+    /// Holds a bar above the editor, like "Changed on disk" (F23).
+    private let barSlot = NSView()
+    private var barHeight: NSLayoutConstraint!
 
     init() {
         super.init(frame: .zero)
@@ -36,8 +39,11 @@ final class WorkspaceView: NSVisualEffectView {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
-        tabBar.translatesAutoresizingMaskIntoConstraints = false
-        mainColumn.addSubview(tabBar)
+        for view in [tabBar, barSlot] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            mainColumn.addSubview(view)
+        }
+        barHeight = barSlot.heightAnchor.constraint(equalToConstant: 0)
         sidebarWidth = sidebarSlot.widthAnchor.constraint(equalToConstant: 0)
         sidebarSlot.isHidden = true
         rightWidth = rightSlot.widthAnchor.constraint(equalToConstant: 0)
@@ -74,7 +80,11 @@ final class WorkspaceView: NSVisualEffectView {
             tabBar.topAnchor.constraint(equalTo: mainColumn.topAnchor),
             tabBar.leadingAnchor.constraint(equalTo: mainColumn.leadingAnchor),
             tabBar.trailingAnchor.constraint(equalTo: mainColumn.trailingAnchor),
-            tabBar.heightAnchor.constraint(equalToConstant: Self.tabBarHeight)
+            tabBar.heightAnchor.constraint(equalToConstant: Self.tabBarHeight),
+            barSlot.topAnchor.constraint(equalTo: tabBar.bottomAnchor),
+            barSlot.leadingAnchor.constraint(equalTo: mainColumn.leadingAnchor),
+            barSlot.trailingAnchor.constraint(equalTo: mainColumn.trailingAnchor),
+            barHeight
         ])
     }
 
@@ -116,6 +126,22 @@ final class WorkspaceView: NSVisualEffectView {
         ])
     }
 
+    /// Shows `bar` above the editor, or removes it when nil.
+    func showBar(_ bar: NSView?) {
+        guard bar !== barSlot.subviews.first else { return }
+        barSlot.subviews.forEach { $0.removeFromSuperview() }
+        barHeight.constant = bar == nil ? 0 : bar!.fittingSize.height
+        guard let bar else { return }
+        bar.translatesAutoresizingMaskIntoConstraints = false
+        barSlot.addSubview(bar)
+        NSLayoutConstraint.activate([
+            bar.topAnchor.constraint(equalTo: barSlot.topAnchor),
+            bar.bottomAnchor.constraint(equalTo: barSlot.bottomAnchor),
+            bar.leadingAnchor.constraint(equalTo: barSlot.leadingAnchor),
+            bar.trailingAnchor.constraint(equalTo: barSlot.trailingAnchor)
+        ])
+    }
+
     /// Shows `view` as the editor, replacing the previous one.
     func showEditor(_ view: NSView?) {
         guard view !== editor else { return }
@@ -125,7 +151,7 @@ final class WorkspaceView: NSVisualEffectView {
         view.translatesAutoresizingMaskIntoConstraints = false
         mainColumn.addSubview(view)
         NSLayoutConstraint.activate([
-            view.topAnchor.constraint(equalTo: tabBar.bottomAnchor),
+            view.topAnchor.constraint(equalTo: barSlot.bottomAnchor),
             view.leadingAnchor.constraint(equalTo: mainColumn.leadingAnchor),
             view.trailingAnchor.constraint(equalTo: mainColumn.trailingAnchor),
             view.bottomAnchor.constraint(equalTo: mainColumn.bottomAnchor)

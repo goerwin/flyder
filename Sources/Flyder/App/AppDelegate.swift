@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
     private var isHidden = false
     /// Files and untitled windows opened during launch arrive before didFinishLaunching.
     private var isLaunched = false
+    private let watcher: FileWatcher = FSEventsWatcher()
 
     // MARK: Launch
 
@@ -42,6 +43,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
         }
         isLaunched = true
         LaunchBenchmark.markWindowReady()
+        // Not needed for the first frame.
+        DispatchQueue.main.async { [weak self] in self?.catchUpWithDisk() }
     }
 
     func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool { windows.isEmpty }
@@ -150,6 +153,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
         saveSession()
         windows.forEach { $0.window?.orderOut(nil) }
         isHidden = true
+        // Watching costs nothing while hidden; showing again catches up (F23).
+        watcher.watch([]) { _ in }
         NSApp.setActivationPolicy(.accessory)
     }
 
@@ -201,6 +206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
         if isHidden {
             isHidden = false
             NSApp.setActivationPolicy(.regular)
+            catchUpWithDisk()
         }
         if windows.isEmpty {
             if createIfEmpty { newWindow(nil) }
@@ -220,6 +226,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
         case nil: alert.informativeText = error.localizedDescription
         }
         alert.runModal()
+    }
+
+    // MARK: Changes on disk (F23)
+
+    /// Checks every window against the disk, then watches what they show.
+    private func catchUpWithDisk() {
+        windows.forEach { $0.checkDisk() }
+        updateWatching()
+    }
+
+    private func updateWatching() {
+        guard isLaunched, !isHidden else { return }
+        let paths = windows.reduce(into: Set<String>()) { $0.formUnion($1.watchedPaths) }
+        watcher.watch(paths) { [weak self] changed in
+            self?.windows.forEach { $0.diskDidChange(in: changed) }
+        }
     }
 
     // MARK: Session (F2, F3, F6)
@@ -255,7 +277,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
 
     // MARK: WorkspaceWindowDelegate
 
-    func workspaceDidChange(_ workspace: WorkspaceWindowController) { scheduleSave() }
+    func workspaceDidChange(_ workspace: WorkspaceWindowController) {
+        scheduleSave()
+        updateWatching()
+    }
 
     func workspaceShouldHideInsteadOfClosing(_ workspace: WorkspaceWindowController) -> Bool {
         windows.filter { $0.window?.isVisible == true }.count <= 1
@@ -265,6 +290,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
 
     func workspaceDidClose(_ workspace: WorkspaceWindowController) {
         windows.removeAll { $0 === workspace }
+        updateWatching()
         NotificationCenter.default.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: workspace.window)
         scheduleSave()
     }

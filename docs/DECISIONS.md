@@ -22,6 +22,7 @@ A very fast, lean macOS text editor (mainly markdown/txt). Open a file from Alfr
 | File listing | bundled `rg --files` | Applies git's ignore rules exactly, so we don't write a gitignore parser. Uses the same `ignore` crate as `fd`. The official release build (system libraries only) is downloaded by `Scripts/fetch-rg.sh`, checked against a pinned SHA-256, and copied into the app. |
 | Content search | bundled `rg --json` | The best tool for searching file contents. |
 | File watching | own FSEvents wrapper | About 50 lines, no dependency needed. |
+| Following moved files | file number + `fsgetpath` | Finds a file or folder after any rename or move on the same disk (Finder, git, Terminal). `NSURL` file references cache the old path, so they don't work for this. |
 | Markdown highlighting | own regex highlighter | Marklight is outdated, and tree-sitter is overkill for markdown only. |
 | Tab bar | custom | Bonsplit includes split panes we don't want, MMTabBarView is old Objective-C, and neither supports preview tabs. |
 

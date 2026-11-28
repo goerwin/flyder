@@ -166,7 +166,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] Folders come first, names sort like Finder, and gitignored and hidden files are left out (F29).
 - [ ] A click opens a file as a preview tab; a double-click or Return opens it for good.
 - [ ] Dragging the sidebar's edge resizes it, and the width and visibility are remembered per window.
-- [ ] The tree refreshes when the window becomes active (live updates come with file watching, F23).
+- [ ] The tree updates live when files change on disk (F23), ignoring changes inside `.git`.
 
 ### F26 - File operations
 - [ ] The sidebar's right-click menu offers New File, Rename and Move to Trash. Cmd+Delete trashes the selected item, like Finder.

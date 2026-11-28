@@ -1,7 +1,11 @@
 import Foundation
 
-/// File operations from the sidebar (F26), as a port so tests can use a fake.
+/// File operations from the sidebar (F26) and change tracking (F23), as a port so tests can use a fake.
 public protocol FileSystem: Sendable {
+    /// Nil if nothing is at `path`.
+    func stamp(of path: String) -> FileStamp?
+    /// Where the stamped file or folder is now, even after a rename or move. Nil if it's gone.
+    func currentPath(of stamp: FileStamp) -> String?
     /// Creates an empty file. Fails if something already exists there.
     func createFile(at path: String) throws
     /// Renames or moves. Fails if the destination already exists.
@@ -12,6 +16,20 @@ public protocol FileSystem: Sendable {
 
 public struct LocalFileSystem: FileSystem {
     public init() {}
+
+    public func stamp(of path: String) -> FileStamp? {
+        var info = stat()
+        guard stat(path, &info) == 0 else { return nil }
+        let modified = Int64(info.st_mtimespec.tv_sec) * 1_000_000_000 + Int64(info.st_mtimespec.tv_nsec)
+        return FileStamp(device: info.st_dev, fileNumber: info.st_ino, modified: modified, size: info.st_size)
+    }
+
+    public func currentPath(of stamp: FileStamp) -> String? {
+        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        var volume = fsid_t(val: (stamp.device, 0))
+        guard fsgetpath(&buffer, buffer.count, &volume, stamp.fileNumber) >= 0 else { return nil }
+        return String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+    }
 
     public func createFile(at path: String) throws {
         try Data().write(to: URL(fileURLWithPath: path), options: .withoutOverwriting)
