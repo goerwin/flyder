@@ -1,12 +1,21 @@
 import XCTest
 
-/// The `rg` downloaded by `Scripts/fetch-rg.sh` (run by every app build). Skips the test if missing.
+/// The `rg` downloaded by `Scripts/fetch-tool.sh` (run by every app build). Skips the test if missing.
 func vendoredRipgrep() throws -> URL {
+    try vendoredTool("ripgrep-16.0.0-aarch64-apple-darwin/rg")
+}
+
+/// The `fd` downloaded by `Scripts/fetch-tool.sh`. Skips the test if missing.
+func vendoredFd() throws -> URL {
+    try vendoredTool("fd-v10.5.2-aarch64-apple-darwin/fd")
+}
+
+private func vendoredTool(_ path: String) throws -> URL {
     let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
-    let rg = root.appending(path: ".build/vendor/ripgrep-16.0.0-aarch64-apple-darwin/rg")
-    try XCTSkipUnless(FileManager.default.isExecutableFile(atPath: rg.path), "run Scripts/fetch-rg.sh first")
-    return rg
+    let tool = root.appending(path: ".build/vendor/\(path)")
+    try XCTSkipUnless(FileManager.default.isExecutableFile(atPath: tool.path), "run Scripts/fetch-tool.sh first")
+    return tool
 }
 
 /// Writes `files` (relative path -> contents) into a new temporary folder.

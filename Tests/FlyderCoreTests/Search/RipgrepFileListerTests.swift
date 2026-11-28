@@ -25,8 +25,7 @@ final class RipgrepFileListerTests: XCTestCase {
     }
 
     func testFdListsTheSameFilesAsRipgrep() async throws {
-        guard let fd = ExternalTool.find("fd") else { throw XCTSkip("fd isn't installed") }
-        let fdLister = FdFileLister(executable: fd)
+        let fdLister = FdFileLister(executable: try vendoredFd())
         for includeIgnored in [false, true] {
             let expected = try await lister.files(in: folder.path, includeIgnored: includeIgnored)
             let listed = try await fdLister.files(in: folder.path, includeIgnored: includeIgnored)

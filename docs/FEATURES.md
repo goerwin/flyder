@@ -195,7 +195,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] Dotfiles that aren't ignored (`.gitignore`, `.env.example`) show and are searchable. `.git` and `.DS_Store` never show.
 
 ### F30 - Swappable search backends
-- [ ] File listing defaults to `rg --files`, with `fd` as an alternative.
+- [ ] File listing uses `fd` (bundled), with `rg --files` as an alternative.
 - [ ] Fuzzy matching defaults to FuzzyMatch, with `fzf --filter` as an alternative.
 - [ ] Backends sit behind small interfaces (`FileLister`, `FileMatcher`, `ContentSearcher`), picked in one place in code (`AppDelegate`), not in the user config. `make bench` compares them.
 

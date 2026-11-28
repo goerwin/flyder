@@ -3,7 +3,7 @@ import Foundation
 
 /// Compares the swappable search backends (F30) on a generated folder: file listing
 /// (`rg --files` vs `fd`) and Cmd+P matching (built-in vs `fzf --filter`).
-/// Usage: SearchBench <rg executable>
+/// Usage: SearchBench <folder with the bundled rg and fd>
 @main
 @MainActor
 struct SearchBench {
@@ -12,13 +12,15 @@ struct SearchBench {
     static let queries = ["notes", "srcmod42", "docs/readme", "zzzz"]
 
     static func main() async throws {
-        let rg = URL(fileURLWithPath: CommandLine.arguments[1])
+        let tools = URL(fileURLWithPath: CommandLine.arguments[1])
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
 
         print("Search backends, \(files) files (median of \(runs) runs):")
-        var listers: [(String, FileLister)] = [("rg --files", RipgrepFileLister(executable: rg))]
-        if let fd = ExternalTool.find("fd") { listers.append(("fd", FdFileLister(executable: fd))) } else { print("  fd isn't installed, skipped") }
+        let listers: [(String, FileLister)] = [
+            ("fd", FdFileLister(executable: tools.appending(path: "fd"))),
+            ("rg --files", RipgrepFileLister(executable: tools.appending(path: "rg")))
+        ]
         var paths: [String] = []
         for (name, lister) in listers {
             let (time, listed) = try await median { try await lister.files(in: folder.path, includeIgnored: false) }

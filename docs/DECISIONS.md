@@ -19,21 +19,21 @@ A very fast, lean macOS text editor (mainly markdown/txt). Open a file from Alfr
 |---|---|---|
 | Text engine | `NSTextView` (TextKit 2) | Undo, find bar, IME for free. STTextView can be added later as a second engine. |
 | Fuzzy matching | [ordo-one/FuzzyMatch](https://forums.swift.org/t/very-fast-fuzzy-string-matching-in-swift-for-interactive-searches/84707) | Pure Swift, no dependencies, uses an fzf-style algorithm (Smith-Waterman mode) and runs inside the app. 50,000 paths search in under 16ms (release). |
-| File listing | bundled `rg --files` | Applies git's ignore rules exactly, so we don't write a gitignore parser. Uses the same `ignore` crate as `fd`. The official release build (system libraries only) is downloaded by `Scripts/fetch-rg.sh`, checked against a pinned SHA-256, and copied into the app. |
+| File listing | bundled `fd` | Applies git's ignore rules exactly (the same `ignore` crate as `rg`), so we don't write a gitignore parser. About 2.5x faster than `rg --files` on 20,000 files. The official release builds of `fd` and `rg` (system libraries only) are downloaded by `Scripts/fetch-tool.sh`, checked against a pinned SHA-256, and copied into the app. `rg` does content search. |
 | Content search | bundled `rg --json` | The best tool for searching file contents. |
 | File watching | own FSEvents wrapper | About 50 lines, no dependency needed. |
 | Following moved files | file number + `fsgetpath` | Finds a file or folder after any rename or move on the same disk (Finder, git, Terminal). `NSURL` file references cache the old path, so they don't work for this. |
 | Markdown highlighting | own regex highlighter, line by line | Marklight is outdated, and tree-sitter is overkill for markdown only. The only state between lines is the open code fence, stored on the text, so typing restyles just the edited lines. Opening a file styles it in the background, in ~10ms chunks. |
 | Tab bar | custom | Bonsplit includes split panes we don't want, MMTabBarView is old Objective-C, and neither supports preview tabs. |
 
-- `fd` and `fzf --filter` remain as swappable alternatives behind the file-listing and matching interfaces, benchmarked against the defaults. `fzf` can't be embedded and costs a process start per query.
+- `rg --files` and `fzf --filter` remain as swappable alternatives behind the file-listing and matching interfaces, benchmarked against the defaults. `fzf` can't be embedded and costs a process start per query.
 - Reference codebase: [CotEditor](https://github.com/coteditor/CotEditor) (native Swift, `NSTextView`, highlighting performance).
 
 ## Architecture
 
 - **Swappable engines:** a thin `EditorEngine` interface (text load/get, selection, move line, go to line, find, highlighting, font/wrap, change notifications). Grow it only when a second engine needs more. Tab text lives in Flyder's document model, not in the engine.
 - **macOS 26 gotcha:** reading `NSTextView.layoutManager` quietly falls back to TextKit 1. Never touch it.
-- **Search backends** (file listing, fuzzy matching, content search) sit behind small interfaces and are picked in one place in code (`AppDelegate`). It's not a user setting. On 20,000 files, `fd` lists in about 40ms vs about 100ms for `rg --files`. The built-in matcher takes about 7ms per query vs about 30ms for `fzf` (a process per query).
+- **Search backends** (file listing, fuzzy matching, content search) sit behind small interfaces and are picked in one place in code (`AppDelegate`). It's not a user setting. File listing switched from `rg --files` to `fd` after this comparison: on 20,000 files, `fd` lists in about 40ms vs about 100ms for `rg --files`. The built-in matcher takes about 7ms per query vs about 30ms for `fzf` (a process per query).
 - **One command list** drives menus, shortcuts and the palette. Shortcut config only remaps keys to commands.
 
 ## Windows, tabs, session

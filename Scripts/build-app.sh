@@ -25,10 +25,12 @@ mkdir -p "$FLYDER_APP_BUNDLE/Contents/MacOS" "$FLYDER_APP_BUNDLE/Contents/Resour
 cp "$FLYDER_BUILD_BIN_DIR/Flyder" "$FLYDER_APP_BUNDLE/Contents/MacOS/Flyder"
 cp "$FLYDER_BUILD_BIN_DIR/FlyderCLI" "$FLYDER_APP_BUNDLE/Contents/MacOS/flyder-cli"
 cp "$FLYDER_ROOT_DIR/Resources/Info.plist" "$FLYDER_APP_BUNDLE/Contents/Info.plist"
-cp "$("$FLYDER_ROOT_DIR/Scripts/fetch-rg.sh")" "$FLYDER_APP_BUNDLE/Contents/MacOS/rg"
+cp "$("$FLYDER_ROOT_DIR/Scripts/fetch-tool.sh" rg)" "$FLYDER_APP_BUNDLE/Contents/MacOS/rg"
+cp "$("$FLYDER_ROOT_DIR/Scripts/fetch-tool.sh" fd)" "$FLYDER_APP_BUNDLE/Contents/MacOS/fd"
 printf 'APPL????' > "$FLYDER_APP_BUNDLE/Contents/PkgInfo"
 
 /usr/bin/codesign --force --sign - "$FLYDER_APP_BUNDLE/Contents/MacOS/flyder-cli"
 /usr/bin/codesign --force --sign - "$FLYDER_APP_BUNDLE/Contents/MacOS/rg"
+/usr/bin/codesign --force --sign - "$FLYDER_APP_BUNDLE/Contents/MacOS/fd"
 /usr/bin/codesign --force --sign - "$FLYDER_APP_BUNDLE"
 printf 'Built %s\n' "$FLYDER_APP_BUNDLE"

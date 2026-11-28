@@ -191,10 +191,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
     // MARK: Windows
 
     // Search backends (F30): the one place that picks them. Alternatives behind the same
-    // interfaces: `FdFileLister`, `FzfMatcher` (`make bench` compares them).
-    /// `rg` ships inside the app bundle, next to the Flyder binary (see Scripts/build-app.sh).
+    // interfaces: `RipgrepFileLister`, `FzfMatcher` (`make bench` compares them).
+    /// `rg` and `fd` ship inside the app bundle, next to the Flyder binary (see Scripts/build-app.sh).
     private let ripgrep = Bundle.main.executableURL!.deletingLastPathComponent().appending(path: "rg")
-    private lazy var fileLister: FileLister = RipgrepFileLister(executable: ripgrep)
+    private let fd = Bundle.main.executableURL!.deletingLastPathComponent().appending(path: "fd")
+    private lazy var fileLister: FileLister = FdFileLister(executable: fd)
     private let fileMatcher: FileMatcher = FileFinder()
     private lazy var contentSearcher: ContentSearcher = RipgrepContentSearcher(executable: ripgrep)
 
