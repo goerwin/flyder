@@ -39,7 +39,7 @@ A very fast, lean macOS text editor (mainly markdown/txt). Open a file from Alfr
 ## Windows, tabs, session
 
 - One workspace per window (one folder or loose files), with in-app tabs. macOS's built-in window tabbing was rejected because it groups windows, not files, and conflicts with a per-window sidebar.
-- **Hot exit** instead of autosave: the file on disk only changes on an explicit save, and unsaved work is never lost.
+- **Hot exit** instead of autosave: the file on disk only changes on an explicit save, and unsaved work is never lost. Unsaved text lives in backup files next to the session (like VS Code), so the session file stays tiny and a big file costs nothing per keystroke.
 - Own state files in Application Support, because macOS state restoration is unreliable (e.g. with "Close windows when quitting an app").
 - Cmd+Shift+W on a non-last window discards it. Closing the **last** window acts like Cmd+Q.
 - **Hidden-resident mode:** Cmd+Q saves the session, closes all windows and keeps Flyder running hidden (no Dock icon, no Cmd+Tab, a menu bar icon so you know it's running). Quit Completely (Cmd+Option+Q) really exits. Launch at login is optional and off by default.
@@ -79,6 +79,32 @@ Measured on 2026-11-28 (cold start, open request -> first window on screen):
 - No replace in folder search.
 - No themes (follows system light/dark), no minimap, line numbers off by default.
 - No spellcheck or text substitutions, to keep typing fast.
-- Sidebar file operations limited to New File, Rename and Move to Trash.
+- Sidebar file operations: New File, New Folder, Rename, Duplicate, Move to Trash, Reveal in Finder, Copy Path. No move by path or drag to move yet.
 - UTF-8 only.
 - Config is a JSON file (`~/.config/flyder/config.json`), no settings window.
+
+## Decision log
+
+Every decision worth remembering, including the ones we rejected or postponed, with what it cost. Newest first. Status: **done**, **rejected**, **pending** (waiting for a go/no-go), **later**.
+
+| Date | Decision | Why / cost | Status |
+|---|---|---|---|
+| 2026-11-28 | Unsaved text in backup files, session written off the main thread | A 13 MB unsaved file made every session save re-encode 13 MB of JSON on the main thread (~100% CPU while typing). Now the session is <1 KB and only edited tabs are rewritten. Old sessions are migrated on load. | done |
+| 2026-11-28 | Writing Tools (Apple Intelligence) off in the editor | It rescans the whole selection on every selection change: ~3 s to select all in a 13 MB file. Same reason spellcheck is off. Cost: no Writing Tools menu in Flyder. | done |
+| 2026-11-28 | Status bar columns count UTF-16 units, like VS Code | Counting characters read the whole line on every cursor move. Cost: an emoji counts as 2 columns (same as VS Code). | done |
+| 2026-11-28 | Undo back to the saved text clears the unsaved dot; a save is an undo stop | VS Code behavior. Comparing text only when the length matches the saved length keeps typing free. | done |
+| 2026-11-28 | Same-name tabs show their parent folder | VS Code behavior; two "notes.md" tabs were impossible to tell apart. | done |
+| 2026-11-28 | Replace in file (Cmd+Option+F) | Free with the native find bar; it was just missing from the menu. | done |
+| 2026-11-28 | Select all in huge files (300,000 lines) takes ~0.75 s | Inside TextKit 2's own layout. Not worth a workaround; fine for normal files. | accepted |
+| 2026-11-28 | Text fills the window width, line numbers at the left edge | Asked by the user. Replaced the centered 80-column layout. | done |
+| 2026-11-28 | Tab inserts spaces (tabs if the file already uses tabs); Tab/Shift+Tab indent selected lines | VS Code behavior. Tab used to replace a multi-line selection with one tab character. | done |
+| 2026-11-28 | VS Code word moves, Home/End, line commands, sidebar arrows, live tab drag | Found in the QA pass ([QA.md](QA.md)). | done |
+| 2026-11-28 | Default indent of 2 spaces for Markdown | Matches Prettier and most Markdown tools for nested lists. | pending |
+| 2026-11-28 | Markdown list continuation on Enter | The most useful Markdown editing helper; small and testable. | pending |
+| 2026-11-28 | Font zoom (Cmd+= / Cmd+- / Cmd+0) and word wrap toggle (Option+Z) | VS Code shortcuts; both settings already exist in the config. | pending |
+| 2026-11-28 | Auto-closing brackets and quotes | In prose, auto-closed quotes and apostrophes get in the way more than they help. | pending (recommend no) |
+| 2026-11-28 | Multiple cursors (Cmd+D, Option+click) | `NSTextView` can't type at several cursors; it would need a custom layer (or another engine). | pending (recommend later) |
+| 2026-11-28 | Non-UTF-8 files (e.g. Latin-1) | Refused with a clear message; rare for notes. | rejected |
+| 2026-11-28 | Trim trailing whitespace / add final newline on save | Off by default in VS Code too. | rejected |
+| 2026-11-28 | File listing with `fd` instead of `rg --files` | ~2.5x faster on 20,000 files; same ignore rules. | done |
+| 2026-11-28 | Search backends swappable in code, not a setting | User's call: for implementation swaps only. | done |

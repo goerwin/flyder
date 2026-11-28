@@ -8,6 +8,15 @@ Found by testing the app like a user, compared with VS Code. Checked items are f
 - [x] **Tab dragging isn't live.** Only the dragged tab moves; the others jump into place on release. Expected: the other tabs make room while dragging. Also found: dragging a tab that wasn't active did nothing at all (activating it rebuilt the tab views mid-drag).
 - [x] **Tab with several lines selected deletes them**, replacing the selection with one tab. Expected: indent the lines. Shift+Tab does nothing (expected: outdent).
 
+## Round 2 (big files, undo, tabs, find)
+
+- [x] **Typing in a big unsaved file used ~100% CPU.** Each session save (1 s after any change) encoded the whole unsaved text as JSON on the main thread. Fixed with backup files and a background writer.
+- [x] **Select all in a 13 MB file froze for ~3 s.** Caused by macOS Writing Tools; turned off. What's left (~0.75 s) is TextKit 2 itself.
+- [x] **Undo back to the saved text kept the unsaved dot.** Also, typing before and after a save was one undo step. Both now match VS Code.
+- [x] **Two tabs with the same name looked identical.** They now show their parent folder.
+- [x] **No in-file Replace.** Cmd+Option+F now opens the find bar with replace.
+- Checked and working: rich text pastes as plain text; Cmd+G / Esc in the find bar; files of 3.5 MB and 13.5 MB open and type without lag.
+
 ## VS Code behaviors that differ
 
 - [x] **Text layout:** wrapped text stays in a centered ~80-character column, so maximizing or full screen leaves wide empty margins, and line numbers float next to the column. Decided: text fills the editor width, and line numbers sit at the editor's left edge.
