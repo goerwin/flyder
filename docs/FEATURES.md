@@ -140,6 +140,14 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] A clean tab reloads silently when the file changes on disk and keeps the cursor near its position.
 - [ ] A dirty tab shows a "Changed on disk - Reload / Keep mine" banner.
 - [ ] A deleted file keeps its tab, marked "deleted", and saving recreates it.
+- [ ] An open file renamed or moved outside Flyder (Finder, git, terminal): its tab follows it to the new path.
+- [ ] The root folder renamed or moved outside Flyder: the window follows it (title, sidebar label, tabs and session update).
+- [ ] The root folder deleted or moved to the Trash: the window stays open, the sidebar says the folder is gone, and tabs with unsaved changes keep their text. Saving explains why it can't and offers Save As.
+- [ ] Errors are plain: never "The folder "a.md" doesn't exist" for a missing parent folder.
+- [ ] On launch, a restored window whose folder no longer exists opens in the same "folder is gone" state instead of disappearing.
+- [ ] A file opened through a symlink, or with different letter case, is the same file: one tab, not two (F9).
+- [ ] Saving a read-only file, or onto a full disk, shows a clear error and keeps the text (it stays in the session).
+- [ ] File watching costs nothing while Flyder is hidden (F4): watchers pause and catch up when shown.
 
 ### F24 - Minimal chrome
 - [ ] Line numbers are off by default (configurable).
