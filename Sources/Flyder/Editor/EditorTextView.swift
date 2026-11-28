@@ -15,7 +15,82 @@ final class EditorTextView: NSTextView {
            NSApp.mainMenu?.performKeyEquivalent(with: event) == true {
             return
         }
+        // Home / End move to the line start / end, like VS Code (macOS only scrolls).
+        if modifiers.subtracting(.shift).isEmpty, event.keyCode == 115 || event.keyCode == 119 {
+            let extend = modifiers.contains(.shift)
+            if event.keyCode == 115 {
+                extend ? moveToBeginningOfLineAndModifySelection(nil) : moveToBeginningOfLine(nil)
+            } else {
+                extend ? moveToEndOfLineAndModifySelection(nil) : moveToEndOfLine(nil)
+            }
+            return
+        }
         super.keyDown(with: event)
+    }
+
+    // MARK: Word moves (Option+Left/Right), like VS Code
+
+    /// The moving end of the selection, remembered for the selection it belongs to.
+    /// AppKit doesn't expose it, so it's learned from keyboard selection changes.
+    private var selectionHead: (offset: Int, range: NSRange)?
+
+    override func doCommand(by selector: Selector) {
+        switch selector {
+        case #selector(moveWordLeft(_:)), #selector(moveWordBackward(_:)): moveByWord(left: true, extend: false)
+        case #selector(moveWordRight(_:)), #selector(moveWordForward(_:)): moveByWord(left: false, extend: false)
+        case #selector(moveWordLeftAndModifySelection(_:)), #selector(moveWordBackwardAndModifySelection(_:)):
+            moveByWord(left: true, extend: true)
+        case #selector(moveWordRightAndModifySelection(_:)), #selector(moveWordForwardAndModifySelection(_:)):
+            moveByWord(left: false, extend: true)
+        case #selector(deleteWordBackward(_:)): deleteByWord(left: true)
+        case #selector(deleteWordForward(_:)): deleteByWord(left: false)
+        default:
+            let before = selectedRange()
+            super.doCommand(by: selector)
+            let after = selectedRange()
+            if NSStringFromSelector(selector).hasSuffix("AndModifySelection:") {
+                // Whichever end moved is the head.
+                selectionHead = (after.location != before.location ? after.location : NSMaxRange(after), after)
+            }
+        }
+    }
+
+    private func head(movingLeft: Bool) -> Int {
+        let range = selectedRange()
+        if let selectionHead, selectionHead.range == range { return selectionHead.offset }
+        // Unknown (e.g. a mouse selection): assume the end in the direction of travel.
+        return movingLeft ? range.location : NSMaxRange(range)
+    }
+
+    private func moveByWord(left: Bool, extend: Bool) {
+        guard let text = textStorage?.mutableString else { return }
+        let range = selectedRange()
+        let head = head(movingLeft: left)
+        let target = left ? WordMove.left(from: head, in: text) : WordMove.right(from: head, in: text)
+        if extend {
+            let anchor = range.length == 0 ? range.location : (head == range.location ? NSMaxRange(range) : range.location)
+            let selection = NSRange(location: min(anchor, target), length: abs(target - anchor))
+            setSelectedRange(selection)
+            selectionHead = (target, selection)
+        } else {
+            setSelectedRange(NSRange(location: target, length: 0))
+        }
+        scrollRangeToVisible(NSRange(location: target, length: 0))
+    }
+
+    private func deleteByWord(left: Bool) {
+        guard let text = textStorage?.mutableString else { return }
+        let range = selectedRange()
+        guard range.length == 0 else { return left ? deleteBackward(nil) : deleteForward(nil) }
+        let target = left ? WordMove.left(from: range.location, in: text) : WordMove.right(from: range.location, in: text)
+        let deleted = NSRange(location: min(target, range.location), length: abs(target - range.location))
+        guard deleted.length > 0 else { return }
+        // Each word delete is its own undo step.
+        breakUndoCoalescing()
+        guard shouldChangeText(in: deleted, replacementString: "") else { return }
+        textStorage?.replaceCharacters(in: deleted, with: "")
+        didChangeText()
+        setSelectedRange(NSRange(location: deleted.location, length: 0))
     }
 
     // MARK: Line numbers (F24)

@@ -132,6 +132,10 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] Cmd+F opens the native find bar. Cmd+G / Cmd+Shift+G go to the next/previous match, and Cmd+E uses the selection for find.
 - [ ] Go to line works like VS Code, with no shortcut of its own: in Cmd+P, ":42" goes to line 42 of the current file, and "notes:42" opens the file matching "notes" at line 42. A line past the end goes to the last line.
 
+### F35 - Editing keys (like VS Code)
+- [ ] Option+Left/Right stop at word starts/ends, and runs of punctuation (`](`, `(`) count as words, using VS Code's word separators. Option+Shift selects by the same stops; Option+Delete deletes by them, one undo step each.
+- [ ] Home / End move to the line start / end (Shift selects).
+
 ### F22 - File handling
 - [ ] Files are read and written as UTF-8.
 - [ ] Existing line endings (LF / CRLF) are kept on save.

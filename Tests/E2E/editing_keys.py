@@ -1,0 +1,59 @@
+"""End-to-end check of editing keys that follow VS Code: word moves, word delete, Home / End.
+Usage: python3 <script> <Flyder.app> <work dir>."""
+import os, subprocess, sys, time
+APP = os.path.abspath(sys.argv[1]); E = sys.argv[2]; CLI = f"{APP}/Contents/MacOS/flyder-cli"; SESSION = f"{E}/session-keys.json"
+def sh(*a): return subprocess.run(a, capture_output=True, text=True).stdout.strip()
+def ui(s): return sh("osascript", "-e", f'tell application "System Events" to tell process "Flyder" to {s}')
+def front(): ui("set frontmost to true"); time.sleep(0.15)
+def keys(k, mods=""):
+    front(); sh("osascript", "-e", f'tell application "System Events" to keystroke "{k}"' + (f" using {{{mods}}}" if mods else "")); time.sleep(0.3)
+def code(c, mods=""):
+    front(); sh("osascript", "-e", f'tell application "System Events" to key code {c}' + (f" using {{{mods}}}" if mods else "")); time.sleep(0.25)
+EDITOR = "text area 1 of scroll area 1 of front window"
+PATH = f"{E}/keys.txt"
+def selection():
+    # AppleScript reports {start + 1, end}.
+    start, end = map(int, ui(f'get value of attribute "AXSelectedTextRange" of {EDITOR}').split(", "))
+    return (start - 1, end - start + 1)
+def text(): keys("s", "command down"); time.sleep(0.2); return open(PATH).read()
+def load(content):
+    open(PATH, "w").write(content); time.sleep(1.0)  # reloads from disk (F23)
+    code(125, "command down")  # end of the text
+LEFT, RIGHT, DELETE, HOME, END = 123, 124, 51, 115, 119
+ok = True
+def check(name, cond, detail=""):
+    global ok; ok &= bool(cond); print(("PASS " if cond else "FAIL ") + name + (f"  [{detail!r}]" if detail else ""))
+
+open(PATH, "w").write("")
+sh("killall", "Flyder"); time.sleep(0.5)
+if os.path.exists(SESSION): os.remove(SESSION)
+sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", PATH); time.sleep(1.5)
+
+load("see [link](url) x")
+stops = []
+for _ in range(7): code(LEFT, "option down"); stops.append(selection()[0])
+check("Option+Left stops at brackets too, like VS Code", stops == [16, 14, 11, 9, 5, 4, 0], stops)
+stops = []
+for _ in range(7): code(RIGHT, "option down"); stops.append(selection()[0])
+check("Option+Right stops at word and bracket ends", stops == [3, 5, 9, 11, 14, 15, 17], stops)
+
+code(LEFT, "option down, shift down"); code(LEFT, "option down, shift down")
+check("Option+Shift+Left selects by the same stops", selection() == (14, 3), selection())
+code(RIGHT, "option down, shift down")
+check("Option+Shift+Right shrinks the selection from its moving end", selection() == (15, 2), selection())
+
+load("foo(bar) baz")
+code(DELETE, "option down"); code(DELETE, "option down")
+check("Option+Delete deletes words and bracket runs", text() == "foo(bar", text())
+keys("z", "command down")
+check("each word delete is its own undo step", text() == "foo(bar) ", text())
+
+load("one\n    two three")
+code(HOME)
+check("Home goes to the line start", selection() == (4, 0), selection())
+code(END, "shift down")
+check("Shift+End selects to the line end", selection() == (4, 13), selection())
+
+sh(CLI, "--quit"); time.sleep(0.8)
+print("ALL PASS" if ok else "SOME FAILED")
+sys.exit(0 if ok else 1)
