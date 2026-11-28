@@ -1,0 +1,209 @@
+# Flyder v1 - Features
+
+The source of truth for what Flyder does. Each feature has an ID and pass/fail checks used by automated tests and manual QA. Update this file whenever a feature changes.
+
+Design rationale lives in [DECISIONS.md](DECISIONS.md).
+
+## Launch & session
+
+### F1 - Speed budget
+- [ ] Cold launch to an editable window takes < 200ms.
+- [ ] Opening a file while the app is running takes < 50ms.
+- [ ] Cmd+P results update within 16ms per keystroke on a 50k-file repo.
+- [ ] All three are measured by `make bench`.
+
+### F2 - Quit saves everything (hot exit)
+- [ ] Cmd+Q never prompts, even with unsaved changes.
+- [ ] Saved state includes windows, frames, tabs (order, active, preview), cursor, scroll, expanded folders, sidebar visibility and unsaved buffers.
+
+### F3 - Restore on launch
+- [ ] Relaunch restores the exact state from F2.
+- [ ] Unsaved buffers come back still marked unsaved, and the file on disk is unchanged.
+- [ ] Undo history starts empty after relaunch (by design).
+- [ ] If a file changed on disk while the app was closed, F23 rules apply.
+
+### F4 - Closing the last window
+- [ ] Closing the last window (Cmd+Shift+W or the close button) behaves like Cmd+Q: the state is saved and the app quits.
+- [ ] No Dock icon remains after closing the last window.
+
+### F5 - Closing a non-last window
+- [ ] With 2+ windows, Cmd+Shift+W closes the window permanently (not restored next launch).
+- [ ] If it has unsaved tabs, it asks Save / Don't Save / Cancel first.
+
+### F6 - State location
+- [ ] Session state is stored under `~/Library/Application Support/Flyder/`.
+- [ ] State is written on a debounce after changes and on quit.
+- [ ] A missing or corrupt state file starts the app with an empty window instead of crashing.
+
+## Windows & opening
+
+### F7 - Workspace per window
+- [ ] Each window shows either one folder or a set of loose files.
+- [ ] Cmd+N opens a new empty window.
+- [ ] The window title shows the folder name or the active file name.
+
+### F8 - Window routing for opened files
+- [ ] A file opened from Alfred, Finder or the CLI goes to the window whose folder contains it.
+- [ ] If no folder window contains it, it opens in the last active window.
+- [ ] If no window exists, a new one opens.
+
+### F9 - One tab per file
+- [ ] Opening a file that is already open anywhere focuses that window and tab.
+- [ ] This applies to all entry points: CLI, Alfred, Finder, Cmd+P, sidebar, recents.
+
+### F10 - CLI
+- [ ] `flyder <folder>` focuses that folder's window, or opens a new one.
+- [ ] `flyder <folder> <file...>` focuses or opens the folder window, then opens the files as tabs in it.
+- [ ] `flyder <file...>` follows F8.
+- [ ] Already-open files are focused, not reopened (F9).
+- [ ] Files opened via the CLI are permanent tabs, never preview tabs.
+
+### F11 - Finder integration
+- [ ] Flyder appears in Finder's "Open With" for `.md` and `.txt`.
+
+### F12 - Recent history
+- [ ] Keeps the last 10 opened files and folders, newest first, without duplicates.
+- [ ] Shown in File > Open Recent, the palette ("Open Recent..."), and empty windows.
+- [ ] Entries whose path no longer exists are hidden or marked missing.
+
+## Tabs
+
+### F13 - Tab bar
+- [ ] A custom tab bar shows one tab per open file.
+- [ ] With many tabs, tabs shrink to a minimum width, then the bar scrolls.
+- [ ] Unsaved tabs show an indicator.
+
+### F14 - Preview tab
+- [ ] A single click in the sidebar or opening from Cmd+P opens a preview tab with an italic title.
+- [ ] Each window has at most one preview tab, and the next preview replaces it.
+- [ ] A double-click in the sidebar, an edit, or a save makes it a permanent tab.
+- [ ] Files opened via the CLI, Alfred or Finder are permanent tabs.
+
+### F15 - Tab switching
+- [ ] Ctrl+Tab / Ctrl+Shift+Tab cycle to the next/previous tab (wrapping).
+- [ ] Cmd+1...9 jump to that tab (Cmd+9 = last tab).
+
+### F16 - Moving tabs
+- [ ] Cmd+Option+Shift+Left/Right moves the active tab left/right.
+- [ ] Palette commands "Move Tab to First" / "Move Tab to Last" work.
+- [ ] Tabs can be reordered by drag-and-drop within the window.
+
+### F17 - Closing tabs
+- [ ] Cmd+W closes the active tab and asks Save / Don't Save / Cancel if it has unsaved changes.
+- [ ] Cmd+Shift+T reopens the most recently closed tab.
+
+## Editor
+
+### F18 - Text engine
+- [ ] Editing uses `NSTextView` with TextKit 2 behind the `EditorEngine` abstraction.
+- [ ] No code accesses `.layoutManager` (which would fall back to TextKit 1).
+- [ ] Tab text lives in Flyder's document model, not in the engine.
+
+### F19 - Markdown highlighting
+- [ ] `.md` files highlight headings, emphasis, inline/fenced code, links, lists and quotes.
+- [ ] Editing only re-colors the affected paragraphs.
+- [ ] Other files are plain monospaced text.
+
+### F20 - Move line
+- [ ] Option+K / Option+J moves the current line or selected lines up/down.
+- [ ] The selection is preserved, and the move is a single undo step.
+
+### F21 - Find & go to line
+- [ ] Cmd+F opens the native find bar. Cmd+G / Cmd+Shift+G go to the next/previous match, and Cmd+E uses the selection for find.
+- [ ] Cmd+L asks for a line number and jumps to it.
+
+### F22 - File handling
+- [ ] Files are read and written as UTF-8.
+- [ ] Existing line endings (LF / CRLF) are kept on save.
+- [ ] Binary files are refused with a clear message.
+- [ ] Files > 20MB open with a warning and highlighting disabled.
+
+### F23 - External changes
+- [ ] A clean tab reloads silently when the file changes on disk and keeps the cursor near its position.
+- [ ] A dirty tab shows a "Changed on disk - Reload / Keep mine" banner.
+- [ ] A deleted file keeps its tab, marked "deleted", and saving recreates it.
+
+### F24 - Minimal chrome
+- [ ] Line numbers are off by default (configurable).
+- [ ] No minimap.
+- [ ] The status bar shows line:column and an unsaved dot, and can be hidden.
+- [ ] Spellcheck, autocorrect, smart quotes, smart dashes and other text substitutions are off.
+
+## Sidebar & search
+
+### F25 - Sidebar
+- [ ] Cmd+B toggles the sidebar in folder windows. It is disabled in loose-file windows.
+- [ ] Expanded folders are remembered per window.
+- [ ] The active file is highlighted in the tree, with its parents expanded and the row scrolled into view.
+
+### F26 - File operations
+- [ ] The sidebar's right-click menu offers New File, Rename and Move to Trash.
+- [ ] Renaming or trashing an open file updates or marks its tab.
+
+### F27 - Cmd+P file picker
+- [ ] In folder windows, it fuzzy-searches the folder's files.
+- [ ] In loose-file windows, it searches only that window's open tabs.
+- [ ] Enter opens the selection as a preview tab (F14).
+
+### F28 - Cmd+Shift+F folder search
+- [ ] Opens a search panel on the right (folder windows only).
+- [ ] Has case-sensitive, whole-word and regex toggles.
+- [ ] Results are grouped by file, and clicking a result opens the file at that line.
+- [ ] There is no replace.
+
+### F29 - Ignored and hidden files
+- [ ] Gitignored and hidden files are hidden by default.
+- [ ] One setting toggles them for the sidebar, Cmd+P and Cmd+Shift+F together.
+
+### F30 - Swappable search backends
+- [ ] File listing defaults to `rg --files`, with `fd` as an alternative.
+- [ ] Fuzzy matching defaults to FuzzyMatch, with `fzf --filter` as an alternative.
+- [ ] Backends are selectable in config, and `make bench` compares them.
+
+## Commands & config
+
+### F31 - Command list & palette
+- [ ] Every action is one command in a single list.
+- [ ] Menus, shortcuts and the Cmd+Shift+P palette all come from that list.
+- [ ] The palette fuzzy-filters commands and shows their shortcuts.
+
+### F32 - Config file
+- [ ] Cmd+, opens `~/.config/flyder/config.json` in Flyder.
+- [ ] Saving it applies changes immediately, without a restart.
+- [ ] It contains only overrides, and missing keys use defaults.
+- [ ] Invalid JSON shows an error and keeps the last valid config.
+- [ ] Settings: font family/size, wrap (default on), tab width, show hidden/ignored files, line numbers, status bar, search backends, shortcuts.
+
+### F33 - Appearance
+- [ ] Light/dark follow the system appearance, with no themes.
+
+## Default shortcuts
+
+| Action | Shortcut |
+|---|---|
+| New window | Cmd+N |
+| Open | Cmd+O |
+| Save | Cmd+S |
+| Close tab | Cmd+W |
+| Close window | Cmd+Shift+W |
+| Quit | Cmd+Q |
+| Next / previous tab | Ctrl+Tab / Ctrl+Shift+Tab |
+| Jump to tab | Cmd+1...9 |
+| Move tab left / right | Cmd+Option+Shift+Left / Right |
+| Reopen closed tab | Cmd+Shift+T |
+| File picker | Cmd+P |
+| Command palette | Cmd+Shift+P |
+| Toggle sidebar | Cmd+B |
+| Find | Cmd+F |
+| Folder search | Cmd+Shift+F |
+| Move line up / down | Option+K / Option+J |
+| Go to line | Cmd+L |
+| Settings | Cmd+, |
+
+## Project
+
+### F34 - Build & structure
+- [ ] SPM package targeting macOS 26 and Swift 6.
+- [ ] Targets: `FlyderCore` (logic, unit tested), `Flyder` (app), `flyder` (CLI), plus tests and benchmarks.
+- [ ] The Makefile provides `build`, `run`, `install`, `test` and `bench`.
+- [ ] `rg` is bundled in the app.
