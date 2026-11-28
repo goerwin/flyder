@@ -37,7 +37,7 @@ Cmd+, opens `~/.config/flyder/config.json`. Add only what you want to change; sa
 }
 ```
 
-Shortcut names are the ones in the command palette (Cmd+Shift+P).
+Without `tabWidth`, files that aren't indented yet use 2 spaces in Markdown and 4 elsewhere. Shortcut names are the ones in the command palette (Cmd+Shift+P).
 
 ## Development
 

@@ -20,11 +20,15 @@ public struct EditorConfig: Equatable, Sendable {
     public var fontFamily: String?
     public var fontSize: Double = 15
     public var wrap = true
-    public var tabWidth = 4
+    /// Spaces per indentation level (and a tab's width). Nil: 2 in Markdown, 4 elsewhere.
+    /// Files already indented follow their own indentation.
+    public var tabWidth: Int?
     /// Off by default (F24).
     public var lineNumbers = false
 
     public init() {}
+
+    public func tabWidth(markdown: Bool) -> Int { tabWidth ?? (markdown ? 2 : 4) }
 }
 
 public struct ConfigError: Error, Equatable, LocalizedError {

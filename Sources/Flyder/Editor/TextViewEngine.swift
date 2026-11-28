@@ -81,6 +81,8 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
                 styler?.stop()
                 styler = nil
             }
+            textView.tabWidth = config.tabWidth(markdown: newValue)
+            textView.isMarkdown = newValue
         }
     }
 
@@ -117,12 +119,12 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineHeightMultiple = 1.4
         paragraph.tabStops = []
-        paragraph.defaultTabInterval = space * CGFloat(config.tabWidth)
+        paragraph.defaultTabInterval = space * CGFloat(config.tabWidth ?? 4)
         baseAttributes = [.font: font, .paragraphStyle: paragraph, .foregroundColor: NSColor.labelColor]
         textView.font = font
         textView.lineNumberFont = .monospacedDigitSystemFont(ofSize: (size * 0.85).rounded(), weight: .regular)
         textView.showsLineNumbers = config.lineNumbers
-        textView.tabWidth = config.tabWidth
+        textView.tabWidth = config.tabWidth(markdown: styler != nil)
         textView.defaultParagraphStyle = paragraph
         textView.typingAttributes = baseAttributes
         applyWrap(config.wrap)

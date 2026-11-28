@@ -10,10 +10,25 @@ final class LineEditsTests: XCTestCase {
 
     private func range(_ location: Int, _ length: Int = 0) -> NSRange { NSRange(location: location, length: length) }
 
-    func testIndentUnitFollowsTheFile() {
-        XCTAssertEqual(LineEdits.indentUnit(in: "a\n\tb", tabWidth: 4), "\t")
-        XCTAssertEqual(LineEdits.indentUnit(in: "a\n  b\n\tc", tabWidth: 4), "    ")
-        XCTAssertEqual(LineEdits.indentUnit(in: "plain", tabWidth: 2), "  ")
+    private func indentation(_ text: String, defaultSize: Int = 2) -> Indentation {
+        LineEdits.indentation(in: text as NSString, defaultSize: defaultSize)
+    }
+
+    func testIndentationFollowsTheFile() {
+        XCTAssertEqual(indentation("a\n\tb\n\t\tc").unit, "\t")
+        XCTAssertEqual(indentation("- a\n    - b\n        - c\n    - d").unit, "    ", "4-space steps")
+        XCTAssertEqual(indentation("a\n  b\n    c\n\td").unit, "  ", "mostly spaces")
+        XCTAssertEqual(indentation("1. a\n   b\n").unit, "   ", "ordered list content")
+    }
+
+    func testIndentationOfAFlatFileUsesTheDefault() {
+        XCTAssertEqual(indentation("plain\n\nlines", defaultSize: 2).unit, "  ")
+        XCTAssertEqual(indentation("", defaultSize: 4).unit, "    ")
+    }
+
+    func testIndentationOnlyReadsTheFirstLines() {
+        let text = String(repeating: "x\n", count: 3) + "\ty\n"
+        XCTAssertEqual(LineEdits.indentation(in: text as NSString, defaultSize: 2, lineLimit: 3).unit, "  ")
     }
 
     func testIndentKeepsTheSelectionOnTheSameText() {

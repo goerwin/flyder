@@ -45,6 +45,16 @@ check("F19 typing # makes the line a heading", style("plain")[1] in BOLD, style(
 sh(CLI, f"{E}/notes.txt"); time.sleep(1.0)
 check("F19 other files are plain text", style("Title") == style("plain") and style("Title")[1] == "Regular", (style("Title"), style("plain")))
 
+# Enter continues lists and Enter on an empty item ends them; indenting uses 2 spaces (F35).
+open(f"{E}/lists.md", "w").write("")
+sh(CLI, f"{E}/lists.md"); time.sleep(1.0)
+for typed in ["- [x] one", "\n", "two", "\n", "\n", "1. a", "\n", "b", "\n", "\n", "x"]:
+    key_code(36) if typed == "\n" else keys(typed)
+keys("]", "command down"); keys("s", "command down"); time.sleep(0.3)
+result = open(f"{E}/lists.md").read()
+check("F35 Markdown lists continue on Enter, and an empty item ends them", result.startswith("- [x] one\n- [ ] two\n1. a\n2. b\n"), repr(result))
+check("F35 Markdown files indent with 2 spaces by default", result.endswith("\n  x"), repr(result))
+
 sh(CLI, "--quit"); time.sleep(0.8)
 print("ALL PASS" if ok else "SOME FAILED")
 sys.exit(0 if ok else 1)

@@ -11,13 +11,36 @@ public enum LineEdits {
         return text.lineRange(for: covered)
     }
 
-    /// One level of indentation: a tab if the text is indented with tabs, else `tabWidth` spaces.
-    public static func indentUnit(in text: String, tabWidth: Int) -> String {
-        for line in text.split(separator: "\n", omittingEmptySubsequences: true) {
-            if line.hasPrefix("\t") { return "\t" }
-            if line.hasPrefix(" ") { break }
+    /// The file's indentation, like VS Code's "detect indentation": tabs if most indented lines
+    /// start with a tab, else the most common step between the indents of neighboring lines.
+    /// `defaultSize` is used when the file has no indented lines.
+    /// Only the first `lineLimit` lines are read, so it's quick in any file.
+    public static func indentation(in text: NSString, defaultSize: Int, lineLimit: Int = 10_000) -> Indentation {
+        var (tabLines, spaceLines, lines, location) = (0, 0, 0, 0)
+        var steps: [Int: Int] = [:]
+        var previous = 0
+        let (tab, space) = (UInt16(9), UInt16(32))
+        while location < text.length, lines < lineLimit {
+            let end = text.range(of: "\n", range: NSRange(location: location, length: text.length - location)).location
+            let lineEnd = end == NSNotFound ? text.length : end
+            var index = location
+            while index < lineEnd, text.character(at: index) == space { index += 1 }
+            let spaces = index - location
+            let isBlank = index == lineEnd
+            if location < lineEnd, text.character(at: location) == tab {
+                tabLines += 1
+            } else if !isBlank {
+                if spaces > 0 { spaceLines += 1 }
+                if spaces > previous, spaces - previous <= 8 { steps[spaces - previous, default: 0] += 1 }
+                previous = spaces
+            }
+            lines += 1
+            location = lineEnd + 1
         }
-        return String(repeating: " ", count: tabWidth)
+        if tabLines > spaceLines { return Indentation(usesTabs: true, size: defaultSize) }
+        // Most common step; ties go to the smaller one.
+        let size = steps.max { $0.value < $1.value || ($0.value == $1.value && $0.key > $1.key) }?.key
+        return Indentation(usesTabs: false, size: size ?? defaultSize)
     }
 
     /// Cmd+] or Tab over several lines: adds `unit` at the start of each non-empty line.
@@ -124,4 +147,17 @@ public enum LineEdits {
         let newEnd = isEmpty ? newStart : map(NSMaxRange(selection), sticksToLineStart: true)
         return TextEdit(range: block, text: result, selection: NSRange(location: newStart, length: newEnd - newStart))
     }
+}
+
+/// How a file is indented: one level is a tab, or `size` spaces.
+public struct Indentation: Equatable, Sendable {
+    public var usesTabs: Bool
+    public var size: Int
+
+    public init(usesTabs: Bool, size: Int) {
+        self.usesTabs = usesTabs
+        self.size = size
+    }
+
+    public var unit: String { usesTabs ? "\t" : String(repeating: " ", count: size) }
 }

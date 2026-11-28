@@ -48,6 +48,8 @@ final class EditorTextView: NSTextView {
         case #selector(insertTab(_:)) where (selectedText as NSString).contains("\n"): indentLines(nil)
         case #selector(insertTab(_:)): insertText(indentUnit, replacementRange: selectedRange())
         case #selector(insertBacktab(_:)): outdentLines(nil)
+        case #selector(insertNewline(_:)):
+            if let text = textStorage?.mutableString { apply(Newline.edit(selectedRange(), in: text, markdown: isMarkdown), asUndoStep: false) }
         default:
             let before = selectedRange()
             super.doCommand(by: selector)
@@ -207,13 +209,21 @@ final class EditorTextView: NSTextView {
 
     // MARK: Line commands (F35)
 
-    /// Spaces per indentation level, from the config.
+    /// Spaces per indentation level when the file has no indentation yet (config and file type).
     var tabWidth = 4
+    /// Enter continues Markdown lists.
+    var isMarkdown = false
 
-    private var indentUnit: String { LineEdits.indentUnit(in: string, tabWidth: tabWidth) }
+    /// Detected on each use from the start of the text, so it follows edits and costs little.
+    private var indentation: Indentation {
+        LineEdits.indentation(in: textStorage?.mutableString ?? NSString(), defaultSize: tabWidth)
+    }
+    private var indentUnit: String { indentation.unit }
 
     @objc func indentLines(_ sender: Any?) { apply(LineEdits.indent(selectedRange(), in: string, unit: indentUnit)) }
-    @objc func outdentLines(_ sender: Any?) { apply(LineEdits.outdent(selectedRange(), in: string, tabWidth: tabWidth)) }
+    @objc func outdentLines(_ sender: Any?) {
+        apply(LineEdits.outdent(selectedRange(), in: string, tabWidth: indentation.size))
+    }
     @objc func deleteLine(_ sender: Any?) { apply(LineEdits.delete(selectedRange(), in: string)) }
     @objc func copyLineUp(_ sender: Any?) { apply(LineEdits.copy(selectedRange(), in: string, down: false)) }
     @objc func copyLineDown(_ sender: Any?) { apply(LineEdits.copy(selectedRange(), in: string, down: true)) }
@@ -228,9 +238,10 @@ final class EditorTextView: NSTextView {
     }
 
     /// Applies `edit` as one undo step that restores the old selection.
-    private func apply(_ edit: TextEdit?) {
+    /// - Parameter asUndoStep: false for typing (Enter), which undoes together with the typing around it.
+    private func apply(_ edit: TextEdit?, asUndoStep: Bool = true) {
         guard isEditable, let edit else { return }
-        breakUndoCoalescing()
+        if asUndoStep { breakUndoCoalescing() }
         guard shouldChangeText(in: edit.range, replacementString: edit.text) else { return }
         textStorage?.replaceCharacters(in: edit.range, with: NSAttributedString(string: edit.text, attributes: typingAttributes))
         didChangeText()
