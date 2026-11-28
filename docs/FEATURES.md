@@ -199,6 +199,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] Opens a search panel on the right (folder windows only).
 - [ ] Has case-sensitive, whole-word and regex toggles.
 - [ ] Results are grouped by file, and clicking a result opens the file at that line.
+- [ ] Open files with unsaved changes are searched as they are in the editor, not as saved on disk, like VS Code.
 - [ ] There is no replace.
 - [ ] Search runs as you type (after a short pause), cancels the previous search, and stops at 2,000 results ("2000+").
 - [ ] Gitignored and hidden files are skipped (F29). Regex is off by default; an invalid regex shows a one-line error.

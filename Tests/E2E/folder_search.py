@@ -49,6 +49,12 @@ check("F28 an invalid regex shows a readable error", summary() == ["Invalid regu
 key_code(53)  # Escape
 check("F28 Escape closes the panel", ui(f"exists {RESULTS}") == "false")
 
+# Unsaved text is searched instead of the file on disk, like VS Code.
+key_code(125); keys(" zebrafish")  # Escape returned to the editor; Down leaves the selected match
+keys("f", "command down, shift down"); keys("a", "command down"); keys("zebrafish"); time.sleep(0.6)
+check("F28 folder search finds text that isn't saved yet", any(r.startswith("list.md") for r in rows()), rows())
+key_code(53); keys("z", "command down")
+
 keys("n", "command down")
 enabled = ui('get enabled of menu item "Find in Folder..." of menu 1 of menu item "Find" of menu "Edit" of menu bar 1')
 check("F28 folder search is disabled in loose-file windows", enabled == "false", enabled)

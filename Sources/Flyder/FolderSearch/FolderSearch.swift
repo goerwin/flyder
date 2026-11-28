@@ -14,6 +14,8 @@ final class FolderSearch {
     var folder: String
     /// Also search gitignored files (F32).
     var includeIgnored = false
+    /// Open files with unsaved changes (relative path -> text), searched instead of the disk.
+    var unsavedFiles: () -> [String: String] = { [:] }
     private var task: Task<Void, Never>?
 
     init(searcher: ContentSearcher, folder: String) {
@@ -31,10 +33,10 @@ final class FolderSearch {
             return
         }
         view.showSearching()
-        task = Task { [searcher, folder, view] in
+        task = Task { [searcher, folder, view, unsavedFiles] in
             do {
                 try await Task.sleep(for: Self.typingPause)
-                let results = try await searcher.search(options, in: folder, limit: Self.limit)
+                let results = try await searcher.search(options, in: folder, unsaved: unsavedFiles(), limit: Self.limit)
                 view.show(results)
             } catch is CancellationError {
                 // A newer search replaced this one.

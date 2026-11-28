@@ -69,7 +69,10 @@ public struct SearchResults: Equatable, Sendable {
 /// Searches file contents (port).
 public protocol ContentSearcher: Sendable {
     /// Stops after `limit` matching lines. Cancelling the task stops the search.
-    func search(_ options: SearchOptions, in folder: String, limit: Int) async throws -> SearchResults
+    /// - Parameter unsaved: open files with unsaved changes (path relative to `folder` -> text).
+    ///   Their text is searched instead of the file on disk, like VS Code. Pass only files the
+    ///   search would include (e.g. not gitignored ones).
+    func search(_ options: SearchOptions, in folder: String, unsaved: [String: String], limit: Int) async throws -> SearchResults
 }
 
 public struct SearchFailure: Error, Equatable, LocalizedError {
@@ -96,33 +99,69 @@ public struct RipgrepContentSearcher: ContentSearcher {
         self.executable = executable
     }
 
-    static func arguments(for options: SearchOptions) -> [String] {
+    /// - Parameters:
+    ///   - excluding: paths relative to the folder to skip.
+    ///   - path: "." for the folder, "-" for standard input.
+    static func arguments(for options: SearchOptions, excluding: [String] = [], path: String = ".") -> [String] {
         var arguments = ["--json", "--no-require-git", "--glob", "!.git", "--max-columns", "400", "--max-columns-preview"]
         arguments.append(options.caseSensitive ? "--case-sensitive" : "--ignore-case")
         if options.wholeWord { arguments.append("--word-regexp") }
         if !options.regex { arguments.append("--fixed-strings") }
         arguments += ["--hidden"] + FileTree.alwaysHidden.flatMap { ["--glob", "!\($0)"] }
         if options.includeIgnored { arguments.append("--no-ignore") }
+        // "/" anchors a glob to the folder; a backslash makes glob characters in names literal.
+        for excluded in excluding { arguments += ["--glob", "!/" + escapedGlob(excluded)] }
         // "--" so a search for "-x" isn't read as an option. The explicit "." matters: without
         // a path, rg searches standard input when it isn't a terminal (as in the app).
-        return arguments + ["--", options.text, "."]
+        return arguments + ["--", options.text, path]
     }
 
-    public func search(_ options: SearchOptions, in folder: String, limit: Int) async throws -> SearchResults {
+    private static func escapedGlob(_ path: String) -> String {
+        path.reduce(into: "") { result, character in
+            if "*?[]{}\\!".contains(character) { result.append("\\") }
+            result.append(character)
+        }
+    }
+
+    public func search(_ options: SearchOptions, in folder: String, unsaved: [String: String], limit: Int) async throws -> SearchResults {
         guard !options.text.isEmpty else { return SearchResults() }
+        // Unsaved files first (they're what's being edited), then the rest from disk.
+        var results = SearchResults()
+        for (path, text) in unsaved.sorted(by: { $0.key < $1.key }) {
+            let found = try await run(Self.arguments(for: options, path: "-"), in: folder, input: Data(text.utf8), path: path, limit: limit - results.matchCount)
+            results.files += found.files
+            if found.isLimited || results.matchCount >= limit { results.isLimited = true; return results }
+        }
+        let disk = try await run(Self.arguments(for: options, excluding: Array(unsaved.keys)), in: folder, input: nil, path: nil, limit: limit - results.matchCount)
+        results.files += disk.files
+        results.isLimited = disk.isLimited
+        return results
+    }
+
+    /// Runs rg and collects its matches. With `input`, rg searches it (standard input), and its
+    /// matches get `path`.
+    private func run(_ arguments: [String], in folder: String, input: Data?, path inputPath: String?, limit: Int) async throws -> SearchResults {
         let process = Process()
         process.executableURL = executable
-        process.arguments = Self.arguments(for: options)
+        process.arguments = arguments
         process.currentDirectoryURL = URL(fileURLWithPath: folder)
         let output = Pipe()
         let errors = Pipe()
-        process.standardInput = FileHandle.nullDevice
+        let inputPipe = input.map { _ in Pipe() }
+        if let inputPipe { process.standardInput = inputPipe } else { process.standardInput = FileHandle.nullDevice }
         process.standardOutput = output
         process.standardError = errors
         let box = ProcessBox(process)
         return try await withTaskCancellationHandler {
             try await Task.detached {
                 try box.process.run()
+                if let input, let writer = inputPipe?.fileHandleForWriting {
+                    // Written on another thread, so a big input can't block reading the output.
+                    Thread.detachNewThread {
+                        try? writer.write(contentsOf: input)
+                        try? writer.close()
+                    }
+                }
                 var results = SearchResults()
                 var buffer = Data()
                 let reader = output.fileHandleForReading
@@ -134,7 +173,7 @@ public struct RipgrepContentSearcher: ContentSearcher {
                         let line = buffer[buffer.startIndex..<newline]
                         buffer = Data(buffer[(newline + 1)...])
                         guard let (path, match) = RipgrepJSON.match(from: line) else { continue }
-                        results.append(match, path: path)
+                        results.append(match, path: inputPath ?? path)
                         if results.matchCount >= limit {
                             results.isLimited = true
                             box.process.terminate()

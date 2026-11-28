@@ -18,8 +18,27 @@ final class ContentSearchTests: XCTestCase {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    private func search(_ options: SearchOptions, limit: Int = 100) async throws -> SearchResults {
-        try await RipgrepContentSearcher(executable: try vendoredRipgrep()).search(options, in: folder.path, limit: limit)
+    private func search(_ options: SearchOptions, unsaved: [String: String] = [:], limit: Int = 100) async throws -> SearchResults {
+        try await RipgrepContentSearcher(executable: try vendoredRipgrep()).search(options, in: folder.path, unsaved: unsaved, limit: limit)
+    }
+
+    func testUnsavedTextIsSearchedInsteadOfTheFileOnDisk() async throws {
+        let results = try await search(SearchOptions(text: "milk"), unsaved: ["readme.md": "draft\nmore milk\n", "notes/todo.md": "no match now\n"])
+        XCTAssertEqual(results.files.map(\.path), ["readme.md"], "todo.md's unsaved text has no match, so its disk copy isn't used")
+        XCTAssertEqual(results.files[0].matches, [LineMatch(line: 2, text: "more milk", ranges: [5..<9])])
+    }
+
+    func testUnsavedFilesWithGlobCharactersInTheirNameAreSkippedOnDisk() async throws {
+        try "milk\n".write(to: folder.appending(path: "we[ird].md"), atomically: true, encoding: .utf8)
+        let results = try await search(SearchOptions(text: "milk"), unsaved: ["we[ird].md": "no\n"])
+        XCTAssertFalse(results.files.map(\.path).contains("we[ird].md"))
+    }
+
+    func testTheLimitCountsUnsavedMatchesToo() async throws {
+        let results = try await search(SearchOptions(text: "milk"), unsaved: ["readme.md": "milk\nmilk\n"], limit: 2)
+        XCTAssertEqual(results.matchCount, 2)
+        XCTAssertTrue(results.isLimited)
+        XCTAssertEqual(results.files.map(\.path), ["readme.md"])
     }
 
     func testPlainSearchIgnoresCaseAndGroupsByFileSkippingIgnoredFiles() async throws {

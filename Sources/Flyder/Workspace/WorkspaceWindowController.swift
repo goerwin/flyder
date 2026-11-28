@@ -384,6 +384,18 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     private func makeFolderSearch(in index: FolderIndex) -> FolderSearch {
         let search = FolderSearch(searcher: searcher, folder: index.folder)
         search.includeIgnored = config.includeIgnoredFiles
+        // Only files the search covers: the folder index skips gitignored ones like rg does.
+        search.unsavedFiles = { [weak self, index] in
+            guard let self else { return [:] }
+            let searchable = Set(index.files)
+            var unsaved: [String: String] = [:]
+            for tab in tabs.tabs {
+                guard let document = documents[tab.id], document.isDirty, let path = tab.path,
+                      let relative = index.relativePath(of: path), searchable.contains(relative) else { continue }
+                unsaved[relative] = document.engine.text
+            }
+            return unsaved
+        }
         search.view.onOpenMatch = { [weak self] path, match in
             guard let self else { return }
             do {
