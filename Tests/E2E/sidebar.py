@@ -29,8 +29,8 @@ if os.path.exists(SESSION): os.remove(SESSION)
 sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); time.sleep(1.5)
 sh(CLI, P, f"{P}/docs/notes/meeting.md"); time.sleep(1.0)
 
-check("F25 the sidebar shows the folder tree, folders first, without gitignored files",
-      rows() == ["docs", "notes", "meeting.md", "src", "README.md"], rows())
+check("F25 the sidebar shows the folder tree, folders first (gitignored ones too, muted: F29)",
+      rows() == ["build", "docs", "notes", "meeting.md", "src", ".gitignore", "README.md"], rows())
 check("F25 the active file is highlighted with its folders expanded", selected() == "meeting.md", selected())
 click_row("README.md")
 check("F25 clicking a file opens it", title() == "README.md - side", title())
@@ -49,7 +49,7 @@ check("F14 a single click opens a preview tab", any(t.get("path", "").endswith("
 sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); time.sleep(1.5)
 sh(CLI, P); time.sleep(0.6)  # focus the restored folder window
 keys("b", "command down")
-check("F25 the restored window reopens its sidebar with the same expanded folders", rows() == ["docs", "notes", "meeting.md", "src", "main.swift", "README.md"], rows())
+check("F25 the restored window reopens its sidebar with the same expanded folders", rows() == ["build", "docs", "notes", "meeting.md", "src", "main.swift", ".gitignore", "README.md"], rows())
 keys("n", "command down")
 check("F25 Cmd+B is disabled in loose-file windows", sidebar_menu().endswith("false"), sidebar_menu())
 

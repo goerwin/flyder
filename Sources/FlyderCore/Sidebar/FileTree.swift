@@ -6,18 +6,50 @@ public struct FileNode: Equatable, Sendable {
     /// Path relative to the window's folder.
     public let path: String
     /// Folders have children (possibly empty); files have nil.
+    /// An ignored folder's children aren't known until it's read from disk.
     public let children: [FileNode]?
+    /// Gitignored: shown muted, and skipped by Cmd+P and folder search (F29).
+    public let isIgnored: Bool
 
     public var isFolder: Bool { children != nil }
 
-    public init(name: String, path: String, children: [FileNode]?) {
+    public init(name: String, path: String, children: [FileNode]?, isIgnored: Bool = false) {
         self.name = name
         self.path = path
         self.children = children
+        self.isIgnored = isIgnored
+    }
+}
+
+/// A file or folder found in a folder on disk.
+public struct DirectoryEntry: Equatable, Sendable {
+    public let name: String
+    public let isFolder: Bool
+
+    public init(name: String, isFolder: Bool) {
+        self.name = name
+        self.isFolder = isFolder
     }
 }
 
 public enum FileTree {
+    /// Never shown or searched, like VS Code's defaults.
+    public static let alwaysHidden = [".git", ".DS_Store"]
+
+    /// A folder's children: the listed (not ignored) ones, plus what else is on disk,
+    /// marked ignored. Folders first, Finder order.
+    public static func children(listed: [FileNode], onDisk: [DirectoryEntry], folder: String) -> [FileNode] {
+        let names = Set(listed.map(\.name))
+        let prefix = folder.isEmpty ? "" : folder + "/"
+        let ignored = onDisk
+            .filter { !names.contains($0.name) && !alwaysHidden.contains($0.name) }
+            .map { FileNode(name: $0.name, path: prefix + $0.name, children: $0.isFolder ? [] : nil, isIgnored: true) }
+        guard !ignored.isEmpty else { return listed }
+        return (listed + ignored).sorted { a, b in
+            a.isFolder != b.isFolder ? a.isFolder : finderOrder(a.name, b.name)
+        }
+    }
+
     /// Builds a tree from relative file paths: folders first, then files, each sorted
     /// the way Finder sorts names ("note2" before "note10").
     public static func build(from paths: [String]) -> [FileNode] {

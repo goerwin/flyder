@@ -2,7 +2,8 @@ import Foundation
 
 /// Lists the files of a folder (port). Paths are relative to the folder.
 public protocol FileLister: Sendable {
-    /// - Parameter includeIgnored: also list hidden and gitignored files (F29).
+    /// Lists dotfiles too, but never `.git` or `.DS_Store` (F29).
+    /// - Parameter includeIgnored: also list gitignored files.
     func files(in folder: String, includeIgnored: Bool) async throws -> [String]
 }
 
@@ -15,8 +16,8 @@ public struct RipgrepFileLister: FileLister {
     }
 
     public func files(in folder: String, includeIgnored: Bool) async throws -> [String] {
-        var arguments = ["--files", "--no-require-git", "--glob", "!.git"]
-        if includeIgnored { arguments += ["--hidden", "--no-ignore"] }
+        var arguments = ["--files", "--hidden", "--no-require-git"] + FileTree.alwaysHidden.flatMap { ["--glob", "!\($0)"] }
+        if includeIgnored { arguments.append("--no-ignore") }
         let output = try await ProcessRunner.run(executable, arguments: arguments, in: folder)
         return output.split(separator: "\n").map { String($0.hasPrefix("./") ? $0.dropFirst(2) : $0) }
     }

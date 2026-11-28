@@ -123,6 +123,9 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             delegate?.workspaceDidChange(self)
         }
         sidebar.onFileAction = { [weak self] action in self?.perform(action, in: folderIndex) }
+        sidebar.readFolder = { [fileSystem] folder in
+            fileSystem.contents(of: folder.isEmpty ? folderIndex.folder : folderIndex.absolutePath(of: folder))
+        }
         workspaceView.onSidebarResize = { [weak self] width in
             guard let self else { return }
             sidebarState.width = width

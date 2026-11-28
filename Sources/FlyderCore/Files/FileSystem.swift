@@ -6,6 +6,8 @@ public protocol FileSystem: Sendable {
     func stamp(of path: String) -> FileStamp?
     /// Where the stamped file or folder is now, even after a rename or move. Nil if it's gone.
     func currentPath(of stamp: FileStamp) -> String?
+    /// What's directly inside a folder (empty if it can't be read).
+    func contents(of folder: String) -> [DirectoryEntry]
     /// Creates an empty file. Fails if something already exists there.
     func createFile(at path: String) throws
     /// Renames or moves. Fails if the destination already exists.
@@ -22,6 +24,15 @@ public struct LocalFileSystem: FileSystem {
         guard stat(path, &info) == 0 else { return nil }
         let modified = Int64(info.st_mtimespec.tv_sec) * 1_000_000_000 + Int64(info.st_mtimespec.tv_nsec)
         return FileStamp(device: info.st_dev, fileNumber: info.st_ino, modified: modified, size: info.st_size)
+    }
+
+    public func contents(of folder: String) -> [DirectoryEntry] {
+        let urls = (try? FileManager.default.contentsOfDirectory(
+            at: URL(fileURLWithPath: folder), includingPropertiesForKeys: [.isDirectoryKey]
+        )) ?? []
+        return urls.map { url in
+            DirectoryEntry(name: url.lastPathComponent, isFolder: (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true)
+        }
     }
 
     public func currentPath(of stamp: FileStamp) -> String? {

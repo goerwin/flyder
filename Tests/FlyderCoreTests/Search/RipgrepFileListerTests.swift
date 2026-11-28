@@ -11,7 +11,7 @@ final class RipgrepFileListerTests: XCTestCase {
     override func setUpWithError() throws {
         folder = try makeFolder([
             "notes/a.md": "a", "notes/b.txt": "b", "build/out.log": "x",
-            ".hidden.md": "h", ".gitignore": "build/\n", ".git/HEAD": "ref"
+            ".hidden.md": "h", ".gitignore": "build/\n", ".git/HEAD": "ref", "notes/.DS_Store": "x"
         ])
     }
 
@@ -19,9 +19,9 @@ final class RipgrepFileListerTests: XCTestCase {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    func testIgnoredAndHiddenFilesAreSkippedByDefault() async throws {
+    func testIgnoredFilesAreSkippedByDefaultButDotfilesAreListed() async throws {
         let files = try await lister.files(in: folder.path, includeIgnored: false)
-        XCTAssertEqual(Set(files), ["notes/a.md", "notes/b.txt"])
+        XCTAssertEqual(Set(files), ["notes/a.md", "notes/b.txt", ".hidden.md", ".gitignore"])
     }
 
     func testIncludeIgnoredListsEverythingExceptGitInternals() async throws {

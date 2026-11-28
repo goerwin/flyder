@@ -17,6 +17,9 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
     /// The set of expanded folders changed.
     var onExpandedChange: (() -> Void)?
     var onFileAction: ((FileAction) -> Void)?
+    /// Reads what's on disk in a folder (relative path, "" is the root), to show
+    /// gitignored files muted (F29). Called only for folders the user expands.
+    var readFolder: ((String) -> [DirectoryEntry])?
 
     /// Expanded folders, relative to the window's folder.
     private(set) var expanded: Set<String>
@@ -115,7 +118,7 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
     func show(_ tree: [FileNode]) {
         let scroll = scrollView.contentView.bounds.origin
         itemsByPath = [:]
-        roots = tree.map { Item($0, index: &itemsByPath) }
+        roots = items(listed: tree, in: "")
         isRestoring = true
         outline.reloadData()
         for path in expanded.sorted() {
@@ -137,12 +140,12 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
     func reveal(_ path: String?, scroll: Bool = true, expand: Bool = true) {
         guard path != revealedPath else { return }
         revealedPath = path
-        guard let path, let item = itemsByPath[path] else {
+        guard let path, itemsByPath[path] != nil || expand else {
             needsReveal = path != nil
             outline.deselectAll(nil)
             return
         }
-        needsReveal = false
+        // Expanding a folder creates its rows, so a file inside an ignored folder is found too.
         isRestoring = true
         for folder in FileTree.ancestors(of: path) where expand {
             if let parent = itemsByPath[folder] {
@@ -151,6 +154,12 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
             }
         }
         isRestoring = false
+        guard let item = itemsByPath[path] else {
+            needsReveal = true
+            outline.deselectAll(nil)
+            return
+        }
+        needsReveal = false
         let row = outline.row(forItem: item)
         guard row >= 0 else { return outline.deselectAll(nil) } // inside a collapsed folder
         outline.selectRowIndexes([row], byExtendingSelection: false)
@@ -217,11 +226,30 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
     // MARK: NSOutlineViewDataSource, NSOutlineViewDelegate
 
     func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
-        (item as? Item)?.children.count ?? roots.count
+        children(of: item as? Item).count
     }
 
     func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
-        (item as? Item)?.children[index] ?? roots[index]
+        children(of: item as? Item)[index]
+    }
+
+    /// A folder's rows, created the first time it's expanded.
+    private func children(of item: Item?) -> [Item] {
+        guard let item else { return roots }
+        if let children = item.children { return children }
+        let children = items(listed: item.node.children ?? [], in: item.node.path)
+        item.children = children
+        return children
+    }
+
+    /// Rows for a folder's listed files plus, read from disk, its ignored ones.
+    private func items(listed: [FileNode], in folder: String) -> [Item] {
+        let nodes = readFolder.map { FileTree.children(listed: listed, onDisk: $0(folder), folder: folder) } ?? listed
+        return nodes.map { node in
+            let item = Item(node)
+            itemsByPath[node.path] = item
+            return item
+        }
     }
 
     func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool {
@@ -251,13 +279,11 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
     /// NSOutlineView needs reference-type items with stable identity.
     private final class Item: NSObject {
         let node: FileNode
-        let children: [Item]
+        /// Nil until the folder is first expanded.
+        var children: [Item]?
 
-        init(_ node: FileNode, index: inout [String: Item]) {
+        init(_ node: FileNode) {
             self.node = node
-            children = node.children?.map { Item($0, index: &index) } ?? []
-            super.init()
-            index[node.path] = self
         }
     }
 }
@@ -315,6 +341,9 @@ private final class SidebarCell: NSTableCellView {
 
     func show(_ node: FileNode) {
         label.stringValue = node.name
+        // Ignored files stay visible, muted, like VS Code (F29).
+        label.textColor = node.isIgnored ? Colors.secondaryText : .labelColor
+        label.setAccessibilityHelp(node.isIgnored ? "Ignored" : nil)
         icon.image = NSImage(systemSymbolName: node.isFolder ? "folder" : "doc.text", accessibilityDescription: nil)
     }
 }

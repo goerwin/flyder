@@ -17,6 +17,23 @@ final class FileTreeTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(docs.children?.last).isFolder)
     }
 
+    func testFilesOnDiskButNotListedAreAddedAsIgnored() {
+        let listed = FileTree.build(from: ["docs/a.md", "z.md"])
+        let children = FileTree.children(listed: listed, onDisk: [
+            DirectoryEntry(name: "docs", isFolder: true), DirectoryEntry(name: "z.md", isFolder: false),
+            DirectoryEntry(name: "build", isFolder: true), DirectoryEntry(name: ".env", isFolder: false),
+            DirectoryEntry(name: ".git", isFolder: true), DirectoryEntry(name: ".DS_Store", isFolder: false)
+        ], folder: "")
+        XCTAssertEqual(children.map(\.name), ["build", "docs", ".env", "z.md"], "folders first, Finder order, no .git or .DS_Store")
+        XCTAssertEqual(children.filter(\.isIgnored).map(\.name), ["build", ".env"])
+        XCTAssertEqual(children[0].children, [], "an ignored folder's contents are read when it's expanded")
+    }
+
+    func testInsideAnIgnoredFolderEverythingIsIgnoredWithItsPath() {
+        let children = FileTree.children(listed: [], onDisk: [DirectoryEntry(name: "out.js", isFolder: false)], folder: "build/js")
+        XCTAssertEqual(children, [FileNode(name: "out.js", path: "build/js/out.js", children: nil, isIgnored: true)])
+    }
+
     func testAncestorsListContainingFoldersOutermostFirst() {
         XCTAssertEqual(FileTree.ancestors(of: "a/b/c.md"), ["a", "a/b"])
         XCTAssertEqual(FileTree.ancestors(of: "c.md"), [])

@@ -101,7 +101,8 @@ public struct RipgrepContentSearcher: ContentSearcher {
         arguments.append(options.caseSensitive ? "--case-sensitive" : "--ignore-case")
         if options.wholeWord { arguments.append("--word-regexp") }
         if !options.regex { arguments.append("--fixed-strings") }
-        if options.includeIgnored { arguments += ["--hidden", "--no-ignore"] }
+        arguments += ["--hidden"] + FileTree.alwaysHidden.flatMap { ["--glob", "!\($0)"] }
+        if options.includeIgnored { arguments.append("--no-ignore") }
         // "--" so a search for "-x" isn't read as an option. The explicit "." matters: without
         // a path, rg searches standard input when it isn't a terminal (as in the app).
         return arguments + ["--", options.text, "."]

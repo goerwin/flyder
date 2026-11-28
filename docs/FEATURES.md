@@ -190,8 +190,9 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] It opens with the editor's selected text (single line). Escape closes it and returns to the editor.
 
 ### F29 - Ignored and hidden files
-- [ ] Gitignored and hidden files are hidden by default.
-- [ ] One setting toggles them for the sidebar, Cmd+P and Cmd+Shift+F together.
+- [ ] The sidebar shows gitignored files and folders muted, like VS Code. An ignored folder is only read when expanded, so `node_modules` costs nothing.
+- [ ] Cmd+P and Cmd+Shift+F skip gitignored files. One setting includes them (F32).
+- [ ] Dotfiles that aren't ignored (`.gitignore`, `.env.example`) show and are searchable. `.git` and `.DS_Store` never show.
 
 ### F30 - Swappable search backends
 - [ ] File listing defaults to `rg --files`, with `fd` as an alternative.
@@ -211,7 +212,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] Saving it applies changes immediately, without a restart.
 - [ ] It contains only overrides, and missing keys use defaults.
 - [ ] Invalid JSON shows an error and keeps the last valid config.
-- [ ] Settings: font family/size, wrap (default on), tab width, show hidden/ignored files, line numbers, status bar, search backends, launch at login, shortcuts.
+- [ ] Settings: font family/size, wrap (default on), tab width, include ignored files in Cmd+P and folder search, line numbers, status bar, search backends, launch at login, shortcuts.
 
 ### F33 - Appearance
 - [ ] Light/dark follow the system appearance, with no themes.
