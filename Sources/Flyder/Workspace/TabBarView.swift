@@ -6,6 +6,8 @@ final class TabBarView: NSView {
     struct Item: Equatable {
         let id: UUID
         let title: String
+        /// Parent folder shown after the title when another tab has the same name.
+        var hint: String?
         /// Shown on hover: the file's full path ("~/notes/a.md"), or nil for untitled tabs.
         var toolTip: String?
         let isPreview: Bool
@@ -261,13 +263,18 @@ private final class TabItemView: NSView {
     }
 
     private func show(_ item: TabBarView.Item) {
-        label.font = item.isPreview
+        let font = item.isPreview
             ? NSFontManager.shared.convert(TabBarView.font, toHaveTrait: .italicFontMask)
             : TabBarView.font
-        label.stringValue = item.title
-        label.textColor = item.isActive ? .labelColor : Colors.secondaryText
+        let text = NSMutableAttributedString(string: item.title, attributes: [
+            .font: font, .foregroundColor: item.isActive ? NSColor.labelColor : Colors.secondaryText
+        ])
+        if let hint = item.hint {
+            text.append(NSAttributedString(string: "  " + hint, attributes: [.font: font, .foregroundColor: NSColor.tertiaryLabelColor]))
+        }
+        label.attributedStringValue = text
         toolTip = item.toolTip
-        setAccessibilityLabel(item.title)
+        setAccessibilityLabel(item.hint.map { "\(item.title) - \($0)" } ?? item.title)
         setAccessibilityValue(item.isActive ? 1 : 0)
         // The full path (also the hover tooltip), then the tab's state.
         let state = item.isPreview ? "Preview" : (item.isDirty ? "Unsaved changes" : nil)
@@ -281,7 +288,7 @@ private final class TabItemView: NSView {
 
     /// Measured with the regular font, so italic preview tabs take the same width.
     var fittingWidth: CGFloat {
-        let titleWidth = (item.title as NSString).size(withAttributes: [.font: TabBarView.font]).width
+        let titleWidth = (item.title + (item.hint.map { "  " + $0 } ?? "") as NSString).size(withAttributes: [.font: TabBarView.font]).width
         return ceil(titleWidth) + TabBarView.textInset + 4 + 16 + 6 + 4
     }
 

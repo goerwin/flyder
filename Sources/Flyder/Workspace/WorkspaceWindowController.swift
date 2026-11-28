@@ -568,12 +568,14 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     }
 
     private func refresh() {
-        workspaceView.tabBar.update(tabs.tabs.map { tab in
+        let hints = TabNames.hints(for: tabs.tabs.map(\.path))
+        workspaceView.tabBar.update(zip(tabs.tabs, hints).map { tab, hint in
             let document = documents[tab.id]
             let name = document?.title ?? tab.path.map { ($0 as NSString).lastPathComponent } ?? "Untitled"
             return TabBarView.Item(
                 id: tab.id,
                 title: tab.path.map(deletedPaths.contains) == true ? name + " (deleted)" : name,
+                hint: hint,
                 toolTip: tab.path.map { DisplayPath.string(for: $0, folder: nil) },
                 isPreview: tab.isPreview,
                 isDirty: document?.isDirty ?? (pendingStates[tab.id]?.unsaved != nil),

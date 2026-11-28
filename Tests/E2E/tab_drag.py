@@ -1,4 +1,4 @@
-"""End-to-end check of dragging tabs (F16): the other tabs make room while dragging, live.
+"""End-to-end check of dragging tabs (F16): the other tabs make room while dragging, live. Also same-name tab hints (F13).
 Usage: python3 <script> <Flyder.app> <work dir with the compiled Support/mouse>."""
 import os, subprocess, sys, time
 APP = os.path.abspath(sys.argv[1]); E = sys.argv[2]; CLI = f"{APP}/Contents/MacOS/flyder-cli"; SESSION = f"{E}/session-drag.json"
@@ -35,6 +35,12 @@ check("dropping keeps the new order", names() == ["two.md", "one.md", "three.md"
 x, y = center("three.md")
 mouse("down", x, y); mouse("drag", x + 4, y); mouse("drag", x + 10, y); mouse("up", x + 10, y)
 check("a small drag that doesn't pass a neighbor keeps the order", names() == ["two.md", "one.md", "three.md"], names())
+
+# Same-name files: the tab shows its parent folder, like VS Code (F13).
+for folder in ["work", "home"]:
+    os.makedirs(f"{E}/{folder}", exist_ok=True); open(f"{E}/{folder}/one.md", "w").write("x\n")
+    sh(CLI, f"{E}/{folder}/one.md"); time.sleep(0.5)
+check("tabs with the same file name show their parent folder", {"one.md - work", "one.md - home"} <= set(names()) and "two.md" in names(), names())
 
 sh(CLI, "--quit"); time.sleep(0.8)
 print("ALL PASS" if ok else "SOME FAILED")

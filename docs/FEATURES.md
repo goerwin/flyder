@@ -19,6 +19,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 ### F2 - Quit saves everything (hot exit)
 - [ ] Cmd+Q and Quit Completely never prompt, even with unsaved changes.
 - [ ] Saved state includes windows, frames, tabs (order, active, preview), cursor, scroll, expanded folders, sidebar visibility and unsaved buffers.
+- [ ] Unsaved text is kept in backup files next to the session, rewritten only for tabs edited since the last save of the session, and written off the main thread, so big files never slow typing.
 
 ### F3 - Restore on launch
 - [ ] Relaunch restores the exact state from F2.
@@ -87,7 +88,8 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] A custom tab bar shows one tab per open file.
 - [ ] With many tabs, tabs shrink to a readable minimum width (120pt), then the bar scrolls (trackpad or mouse wheel).
 - [ ] Edges with more tabs beyond them fade out, and the active tab is always scrolled into view with part of its neighbors showing.
-- [ ] Unsaved tabs show an indicator.
+- [ ] Unsaved tabs show an indicator. Undoing back to the saved text removes it, and a save is an undo stop, like VS Code.
+- [ ] Tabs of files with the same name show their parent folder ("notes.md  work"), like VS Code.
 - [ ] Long names are shortened in the middle ("my-lon…tes.md"), and hovering a tab shows the file's full path.
 - [ ] Tabs never change size or position when the selection changes or a preview becomes permanent. The active tab is shown by color and background only (no font weight, no borders).
 - [ ] Tabs are accessible: a tab group of selectable tab buttons with their titles.
@@ -161,8 +163,8 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 ### F24 - Minimal chrome
 - [ ] Line numbers are off by default (`"lineNumbers": true` shows them). They sit at the editor's left edge, a wrapped line gets one number, and the current line's number is brighter.
 - [ ] No minimap.
-- [ ] The status bar under the editor shows "Ln 12, Col 5", the selection size ("(3 selected)") and an unsaved dot. `"statusBar": false` hides it.
-- [ ] Spellcheck, autocorrect, smart quotes, smart dashes and other text substitutions are off.
+- [ ] The status bar under the editor shows "Ln 12, Col 5", the selection size ("(3 selected)") and an unsaved dot. Columns and selection count UTF-16 units, like VS Code (an emoji counts 2), so they're instant in any file. `"statusBar": false` hides it.
+- [ ] Spellcheck, autocorrect, smart quotes, smart dashes, other text substitutions and Writing Tools are off.
 
 ## Sidebar & search
 
