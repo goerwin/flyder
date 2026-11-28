@@ -22,11 +22,13 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
     /// Session state of tabs not loaded yet. Tabs load lazily when activated (F3, speed).
     private var pendingStates: [UUID: TabSession]
     private let workspaceView = WorkspaceView()
+    private let quickOpen: QuickOpen
     /// Set once the user confirmed closing, so the close isn't checked again.
     private var isCloseConfirmed = false
     weak var delegate: WorkspaceWindowDelegate?
 
-    init(session: WindowSession) {
+    init(session: WindowSession, fileLister: FileLister) {
+        quickOpen = QuickOpen(lister: fileLister)
         id = session.id
         folder = session.folder
         tabs = session.tabs
@@ -194,6 +196,22 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
     }
 
     // MARK: Tab actions
+
+    /// Cmd+P (F27): picks a file and opens it as a preview tab.
+    @objc func goToFile(_ sender: Any?) {
+        quickOpen.show(
+            over: workspaceView,
+            folder: folder,
+            openPaths: tabs.tabs.compactMap(\.path),
+            open: { [weak self] path in
+                do { try self?.open(path: path, preview: true) } catch { self?.presentError(error) }
+            },
+            didClose: { [weak self] in
+                guard let self, let tab = tabs.active else { return }
+                documents[tab.id]?.engine.focus()
+            }
+        )
+    }
 
     @objc func selectNextTab(_ sender: Any?) { tabs.activate(offset: 1); showActive() }
     @objc func selectPreviousTab(_ sender: Any?) { tabs.activate(offset: -1); showActive() }

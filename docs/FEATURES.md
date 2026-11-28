@@ -13,7 +13,8 @@ Targets are relative to an empty AppKit app measured on the same Mac (`BenchBase
 - [ ] Cmd+P results update within 16ms per keystroke on a 50k-file repo.
 - [ ] `make bench` measures all of these and fails when a target is missed.
 
-End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10, F12 and F15-F17.
+End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10, F12, F15-F17, F27 and F29.
+`make test-release` checks speed budgets in optimized builds (debug builds are much slower).
 
 ### F2 - Quit saves everything (hot exit)
 - [ ] Cmd+Q and Quit Completely never prompt, even with unsaved changes.

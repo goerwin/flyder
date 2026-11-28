@@ -159,12 +159,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
 
     // MARK: Windows
 
+    /// `rg` ships inside the app bundle, next to the Flyder binary (see Scripts/build-app.sh).
+    private let fileLister = RipgrepFileLister(
+        executable: Bundle.main.executableURL!.deletingLastPathComponent().appending(path: "rg")
+    )
+
     private var activeWindow: WorkspaceWindowController? {
         windows.first { $0.window?.isKeyWindow == true } ?? windows.first { $0.id == lastActiveID } ?? windows.last
     }
 
     private func makeWindow(_ session: WindowSession) -> WorkspaceWindowController {
-        let workspace = WorkspaceWindowController(session: session)
+        let workspace = WorkspaceWindowController(session: session, fileLister: fileLister)
         workspace.delegate = self
         if session.frame == nil, let previous = activeWindow?.window, let window = workspace.window {
             window.setFrameTopLeftPoint(previous.cascadeTopLeft(from: NSPoint(x: previous.frame.minX, y: previous.frame.maxY)))

@@ -26,6 +26,7 @@ enum MainMenu {
             item("New Window", #selector(AppDelegate.newWindow(_:)), "n"),
             item("New Tab", #selector(AppDelegate.newTab(_:)), "t"),
             item("Open...", #selector(AppDelegate.openDocument(_:)), "o"),
+            item("Go to File...", #selector(WorkspaceWindowController.goToFile(_:)), "p"),
             openRecent,
             item("Reopen Closed Tab", #selector(WorkspaceWindowController.reopenClosedTab(_:)), "t", [.command, .shift]),
             .separator(),
