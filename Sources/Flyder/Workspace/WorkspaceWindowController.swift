@@ -12,6 +12,10 @@ protocol WorkspaceWindowDelegate: AnyObject {
     func workspace(_ workspace: WorkspaceWindowController, didOpen path: String)
     /// Files or folders were dropped on the window.
     func workspace(_ workspace: WorkspaceWindowController, didReceiveDrop paths: [String])
+    /// A file or folder was renamed from the sidebar; every window updates its tabs.
+    func workspace(_ workspace: WorkspaceWindowController, didMove source: String, to destination: String)
+    /// A file or folder was moved to the Trash from the sidebar.
+    func workspace(_ workspace: WorkspaceWindowController, didTrash path: String)
 }
 
 /// One window: a folder or loose files, shown as tabs (F7).
@@ -29,11 +33,15 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     private let folderIndex: FolderIndex?
     private let sidebar: SidebarView?
     private var sidebarState: SidebarSession
+    private let fileActions: FileActions
+    /// Open files that were moved to the Trash but have unsaved changes; saving recreates them.
+    private var deletedPaths: Set<String> = []
     /// Set once the user confirmed closing, so the close isn't checked again.
     private var isCloseConfirmed = false
     weak var delegate: WorkspaceWindowDelegate?
 
-    init(session: WindowSession, fileLister: FileLister) {
+    init(session: WindowSession, fileLister: FileLister, fileSystem: FileSystem) {
+        fileActions = FileActions(fileSystem: fileSystem)
         folderIndex = session.folder.map { FolderIndex(folder: $0, lister: fileLister) }
         sidebarState = session.sidebar ?? SidebarSession()
         let expanded = Set(sidebarState.expanded)
@@ -98,6 +106,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             sidebarState.expanded = sidebar.expanded.sorted()
             delegate?.workspaceDidChange(self)
         }
+        sidebar.onFileAction = { [weak self] action in self?.perform(action, in: folderIndex) }
         workspaceView.onSidebarResize = { [weak self] width in
             guard let self else { return }
             sidebarState.width = width
@@ -115,6 +124,59 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             let tree = await Task.detached { FileTree.build(from: files) }.value
             sidebar.show(tree)
         }
+    }
+
+    private func perform(_ action: SidebarView.FileAction, in index: FolderIndex) {
+        guard let window else { return }
+        func absolute(_ relative: String) -> String { relative.isEmpty ? index.folder : index.absolutePath(of: relative) }
+        switch action {
+        case .newFile(let folder):
+            fileActions.newFile(in: absolute(folder), window: window) { [weak self] path in
+                guard let self else { return }
+                reloadSidebar()
+                do { try open(path: path) } catch { presentError(error) }
+            }
+        case .rename(let path):
+            fileActions.rename(absolute(path), window: window) { [weak self] source, destination in
+                guard let self else { return }
+                delegate?.workspace(self, didMove: source, to: destination)
+                reloadSidebar()
+            }
+        case .trash(let path):
+            fileActions.trash(absolute(path), window: window) { [weak self] path in
+                guard let self else { return }
+                delegate?.workspace(self, didTrash: path)
+                reloadSidebar()
+            }
+        }
+    }
+
+    /// Tabs follow a renamed file, or files inside a renamed folder.
+    func pathDidMove(from source: String, to destination: String) {
+        for tab in tabs.tabs {
+            guard let path = tab.path, let moved = PathMove.moved(path, from: source, to: destination) else { continue }
+            tabs.setPath(moved, for: tab.id)
+            documents[tab.id]?.fileDidMove(to: URL(fileURLWithPath: moved))
+        }
+        refresh()
+    }
+
+    /// Tabs of trashed files close, unless they have unsaved changes: those stay,
+    /// marked "deleted", and saving recreates the file (F26, F23).
+    func pathWasTrashed(_ trashed: String) {
+        for tab in tabs.tabs {
+            guard let path = tab.path, PathMove.moved(path, from: trashed, to: trashed) != nil else { continue }
+            let hasUnsaved = documents[tab.id]?.isDirty ?? (pendingStates[tab.id]?.unsaved != nil)
+            if hasUnsaved {
+                deletedPaths.insert(path)
+            } else {
+                tabs.close(tab.id)
+                documents[tab.id] = nil
+                pendingStates[tab.id] = nil
+            }
+        }
+        // Unlike Cmd+W on the last tab, this never closes the window.
+        showActive()
     }
 
     /// Cmd+B (F25), folder windows only.
@@ -243,9 +305,10 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     private func refresh() {
         workspaceView.tabBar.update(tabs.tabs.map { tab in
             let document = documents[tab.id]
+            let name = document?.title ?? tab.path.map { ($0 as NSString).lastPathComponent } ?? "Untitled"
             return TabBarView.Item(
                 id: tab.id,
-                title: document?.title ?? tab.path.map { ($0 as NSString).lastPathComponent } ?? "Untitled",
+                title: tab.path.map(deletedPaths.contains) == true ? name + " (deleted)" : name,
                 isPreview: tab.isPreview,
                 isDirty: document?.isDirty ?? (pendingStates[tab.id]?.unsaved != nil),
                 isActive: tab.id == tabs.activeID
@@ -344,6 +407,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         guard document.url != nil else { return chooseLocation(for: document, id: id, completion: completion) }
         do {
             try document.save()
+            if let path = document.url?.path { deletedPaths.remove(path) }
             tabs.promote(id)
             refresh()
             completion?(true)

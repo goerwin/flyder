@@ -169,7 +169,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
     }
 
     private func makeWindow(_ session: WindowSession) -> WorkspaceWindowController {
-        let workspace = WorkspaceWindowController(session: session, fileLister: fileLister)
+        let workspace = WorkspaceWindowController(session: session, fileLister: fileLister, fileSystem: LocalFileSystem())
         workspace.delegate = self
         if session.frame == nil, let previous = activeWindow?.window, let window = workspace.window {
             window.setFrameTopLeftPoint(previous.cascadeTopLeft(from: NSPoint(x: previous.frame.minX, y: previous.frame.maxY)))
@@ -269,6 +269,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
 
     func workspace(_ workspace: WorkspaceWindowController, didOpen path: String) {
         recents.add(path)
+    }
+
+    func workspace(_ workspace: WorkspaceWindowController, didMove source: String, to destination: String) {
+        windows.forEach { $0.pathDidMove(from: source, to: destination) }
+    }
+
+    func workspace(_ workspace: WorkspaceWindowController, didTrash path: String) {
+        windows.forEach { $0.pathWasTrashed(path) }
     }
 
     /// Dropped files open as tabs in that window (or focus their tab if already open elsewhere).

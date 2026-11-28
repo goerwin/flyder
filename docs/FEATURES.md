@@ -13,7 +13,7 @@ Targets are relative to an empty AppKit app measured on the same Mac (`BenchBase
 - [ ] Cmd+P results update within 16ms per keystroke on a 50k-file repo.
 - [ ] `make bench` measures all of these and fails when a target is missed.
 
-End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including drag and drop), F12, F14-F17, F25, F27, F29, F31 and F33.
+End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including drag and drop), F12, F14-F17, F25-F27, F29, F31 and F33.
 `make test-release` checks speed budgets in optimized builds (debug builds are much slower).
 
 ### F2 - Quit saves everything (hot exit)
@@ -160,8 +160,10 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] The tree refreshes when the window becomes active (live updates come with file watching, F23).
 
 ### F26 - File operations
-- [ ] The sidebar's right-click menu offers New File, Rename and Move to Trash.
-- [ ] Renaming or trashing an open file updates or marks its tab.
+- [ ] The sidebar's right-click menu offers New File, Rename and Move to Trash. Cmd+Delete trashes the selected item, like Finder.
+- [ ] New File asks for a name, creates an empty file in the clicked folder (never overwriting) and opens it.
+- [ ] Rename starts with the name before the extension selected. Open tabs follow a renamed file, or files inside a renamed folder.
+- [ ] Move to Trash asks no confirmation (it can be put back). Tabs of trashed files close, unless they have unsaved changes: those stay, marked "(deleted)", and saving recreates the file.
 
 ### F27 - Cmd+P file picker
 - [ ] In folder windows, it fuzzy-searches the folder's files.

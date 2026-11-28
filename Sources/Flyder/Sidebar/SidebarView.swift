@@ -4,11 +4,19 @@ import FlyderCore
 /// The folder tree on the left of a folder window (F25).
 /// A click opens a file as a preview tab, a double-click (or Return) opens it for good.
 @MainActor
-final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate {
+final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate {
+    /// File operations from the right-click menu (F26). Paths are relative; "" is the root folder.
+    enum FileAction: Equatable {
+        case newFile(inFolder: String)
+        case rename(String)
+        case trash(String)
+    }
+
     /// Relative path of the file to open, and whether it's a preview.
     var onOpen: ((String, Bool) -> Void)?
     /// The set of expanded folders changed.
     var onExpandedChange: (() -> Void)?
+    var onFileAction: ((FileAction) -> Void)?
 
     /// Expanded folders, relative to the window's folder.
     private(set) var expanded: Set<String>
@@ -45,6 +53,12 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate 
         outline.action = #selector(clicked)
         outline.doubleAction = #selector(doubleClicked)
         outline.onReturn = { [weak self] in self?.openSelected(preview: false) }
+        outline.onTrash = { [weak self] in
+            guard let self, let item = outline.item(atRow: outline.selectedRow) as? Item else { return }
+            onFileAction?(.trash(item.node.path))
+        }
+        outline.menu = NSMenu()
+        outline.menu?.delegate = self
         outline.setAccessibilityLabel("Files")
         scrollView.documentView = outline
         scrollView.drawsBackground = false
@@ -144,6 +158,30 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate 
         onOpen?(item.node.path, preview)
     }
 
+    // MARK: Right-click menu
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        let item = outline.item(atRow: outline.clickedRow) as? Item
+        let folder = item.map { $0.node.isFolder ? $0.node.path : ($0.node.path as NSString).deletingLastPathComponent } ?? ""
+        menu.addItem(menuItem("New File...", .newFile(inFolder: folder)))
+        guard let item else { return }
+        menu.addItem(.separator())
+        menu.addItem(menuItem("Rename...", .rename(item.node.path)))
+        menu.addItem(menuItem("Move to Trash", .trash(item.node.path)))
+    }
+
+    private func menuItem(_ title: String, _ action: FileAction) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: #selector(performFileAction(_:)), keyEquivalent: "")
+        item.target = self
+        item.representedObject = action
+        return item
+    }
+
+    @objc private func performFileAction(_ sender: NSMenuItem) {
+        if let action = sender.representedObject as? FileAction { onFileAction?(action) }
+    }
+
     // MARK: NSOutlineViewDataSource, NSOutlineViewDelegate
 
     func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
@@ -195,10 +233,17 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate 
 @MainActor
 private final class SidebarOutlineView: NSOutlineView {
     var onReturn: (() -> Void)?
+    var onTrash: (() -> Void)?
 
     override func keyDown(with event: NSEvent) {
-        // Return (36) and keypad Enter (76) open the selected file.
-        if event.keyCode == 36 || event.keyCode == 76 { onReturn?() } else { super.keyDown(with: event) }
+        // Return (36) and keypad Enter (76) open the selected file; Cmd+Delete (51) trashes it, like Finder.
+        if event.keyCode == 36 || event.keyCode == 76 {
+            onReturn?()
+        } else if event.keyCode == 51, event.modifierFlags.contains(.command) {
+            onTrash?()
+        } else {
+            super.keyDown(with: event)
+        }
     }
 }
 

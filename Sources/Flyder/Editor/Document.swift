@@ -32,6 +32,12 @@ final class Document {
 
     var title: String { url?.lastPathComponent ?? "Untitled" }
 
+    /// The file was renamed or moved on disk.
+    func fileDidMove(to url: URL) {
+        self.url = url
+        onChange?()
+    }
+
     func save(to url: URL? = nil) throws {
         guard let target = url ?? self.url else { return }
         file.text = engine.text
