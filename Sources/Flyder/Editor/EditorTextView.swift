@@ -6,6 +6,36 @@ import FlyderCore
 /// Don't override `draw(_:)`: AppKit then silently switches the view to TextKit 1.
 @MainActor
 final class EditorTextView: NSTextView {
+    /// Page Down / Page Up move the caret by a page and scroll with it, so the caret keeps
+    /// its place on screen, like VS Code. (macOS only scrolls, and its own `pageDown(_:)`
+    /// moves a single line with TextKit 2.)
+    override func scrollPageDown(_ sender: Any?) { movePage(down: true, select: false) }
+    override func scrollPageUp(_ sender: Any?) { movePage(down: false, select: false) }
+    override func pageDown(_ sender: Any?) { movePage(down: true, select: false) }
+    override func pageUp(_ sender: Any?) { movePage(down: false, select: false) }
+    override func pageDownAndModifySelection(_ sender: Any?) { movePage(down: true, select: true) }
+    override func pageUpAndModifySelection(_ sender: Any?) { movePage(down: false, select: true) }
+
+    private func movePage(down: Bool, select: Bool) {
+        guard let clipView = enclosingScrollView?.contentView,
+              let lineHeight = defaultParagraphStyle?.minimumLineHeight, lineHeight > 0 else { return }
+        // A screenful of lines, less one so the last line stays in view.
+        let lines = max(Int(clipView.bounds.height / lineHeight) - 1, 1)
+        let origin = clipView.bounds.origin
+        for _ in 0..<lines {
+            switch (down, select) {
+            case (true, false): moveDown(nil)
+            case (false, false): moveUp(nil)
+            case (true, true): moveDownAndModifySelection(nil)
+            case (false, true): moveUpAndModifySelection(nil)
+            }
+        }
+        let maxY = max(frame.height - clipView.bounds.height, 0)
+        let y = min(max(origin.y + CGFloat(down ? lines : -lines) * lineHeight, 0), maxY)
+        clipView.scroll(to: NSPoint(x: origin.x, y: y))
+        enclosingScrollView?.reflectScrolledClipView(clipView)
+    }
+
     /// macOS doesn't check the menu for Option or Control shortcuts without Command
     /// (like Option+K) before typing them ("˚") or running text commands (Ctrl+K deletes
     /// to the line end), so offer them to the menu first. Shortcuts can be changed (F32).

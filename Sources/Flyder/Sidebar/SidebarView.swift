@@ -29,6 +29,8 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
     /// Expanded folders, relative to the window's folder.
     private(set) var expanded: Set<String>
     private let header = NSTextField(labelWithString: "")
+    /// The list's top, relative to the folder name's center (see `show(_:)`).
+    private lazy var treeTop = scrollView.topAnchor.constraint(equalTo: header.centerYAnchor, constant: outline.rowHeight / 2)
     /// Shown instead of the tree when the folder is gone (F23).
     private let message = NSTextField(wrappingLabelWithString: "")
     private let outline = SidebarOutlineView()
@@ -81,7 +83,7 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
         scrollView.useThinScrollers()
         scrollView.autohidesScrollers = true
         scrollView.automaticallyAdjustsContentInsets = false
-        scrollView.contentInsets = NSEdgeInsets(top: 6, left: 0, bottom: 6, right: 0)
+        scrollView.contentInsets = NSEdgeInsets(top: 0, left: 0, bottom: 6, right: 0)
         for view in [header, scrollView, message] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
@@ -90,7 +92,7 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
             header.topAnchor.constraint(equalTo: topAnchor, constant: 10),
             header.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
             header.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -12),
-            scrollView.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 4),
+            treeTop,
             scrollView.bottomAnchor.constraint(equalTo: bottomAnchor),
             scrollView.leadingAnchor.constraint(equalTo: leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -126,6 +128,9 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
         roots = items(listed: tree, in: "")
         isRestoring = true
         outline.reloadData()
+        // The source list style starts its rows a little below the top (10pt on macOS 26).
+        // Move the list up by that much, so the folder name sits one row above the first row.
+        if outline.numberOfRows > 0 { treeTop.constant = outline.rowHeight / 2 - outline.rect(ofRow: 0).minY }
         for path in expanded.sorted() {
             if let item = itemsByPath[path] { outline.expandItem(item) }
         }

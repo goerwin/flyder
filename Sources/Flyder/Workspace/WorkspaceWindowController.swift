@@ -33,6 +33,8 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     /// Folder windows only.
     private let folderIndex: FolderIndex?
     private let sidebar: SidebarView?
+    /// Tabs showing a file that isn't text (an image, a PDF...).
+    private var unsupported: [UUID: UnsupportedFileView] = [:]
     private var sidebarState: SidebarSession
     private let fileActions: FileActions
     /// Reads the backups of unsaved text restored from the session (F2).
@@ -357,6 +359,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             } else {
                 tabs.close(tab.id)
                 documents[tab.id] = nil
+                unsupported[tab.id] = nil
                 pendingStates[tab.id] = nil
             }
         }
@@ -424,6 +427,19 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         delegate?.workspaceDidChange(self)
     }
 
+    /// Cmd+Shift+E, like VS Code: shows the sidebar if it's hidden and moves the keyboard to it.
+    @objc func focusSidebar(_ sender: Any?) {
+        guard let sidebar else { return }
+        if !sidebarState.isVisible { toggleFolderSidebar(sender) }
+        sidebar.focus()
+    }
+
+    /// Cmd+E: moves the keyboard to the active tab's editor.
+    @objc func focusEditor(_ sender: Any?) {
+        guard let tab = tabs.active else { return }
+        if let view = unsupported[tab.id] { window?.makeFirstResponder(view) } else { documents[tab.id]?.engine.focus() }
+    }
+
     // MARK: Active file actions
 
     /// Opt+Cmd+R, like VS Code.
@@ -448,6 +464,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             .contains(menuItem.action) {
             return tabs.active?.path != nil
         }
+        if menuItem.action == #selector(focusSidebar(_:)) { return sidebar != nil }
         if menuItem.action == #selector(toggleFolderSidebar(_:)) {
             menuItem.title = sidebarState.isVisible && sidebar != nil ? "Hide Sidebar" : "Show Sidebar"
             return sidebar != nil
@@ -484,14 +501,27 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         } else {
             // Stamped before reading, so a change made meanwhile is caught by the next check.
             let stamp = fileSystem.stamp(of: path)
-            let document = try Document(contentsOf: URL(fileURLWithPath: path), editor: config.editor)
+            let document: Document?
+            do {
+                document = try Document(contentsOf: URL(fileURLWithPath: path), editor: config.editor)
+            } catch is TextFileError {
+                document = nil  // Not text: the tab says "No preview available".
+            }
             let tab = tabs.open(path: path, preview: preview)
-            add(document, for: tab.id)
-            stamps[tab.id] = stamp
-            if preview, let replaced = documents.keys.first(where: { id in !tabs.tabs.contains { $0.id == id } }) {
-                documents[replaced] = nil
-                stamps[replaced] = nil
-                conflicts.remove(replaced)
+            if let document {
+                add(document, for: tab.id)
+                stamps[tab.id] = stamp
+            } else {
+                unsupported[tab.id] = UnsupportedFileView(path: path)
+            }
+            if preview {
+                let replaced = Set(documents.keys).union(unsupported.keys).filter { id in !tabs.tabs.contains { $0.id == id } }
+                for id in replaced {
+                    documents[id] = nil
+                    unsupported[id] = nil
+                    stamps[id] = nil
+                    conflicts.remove(id)
+                }
             }
         }
         delegate?.workspace(self, didOpen: path)
@@ -519,7 +549,18 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             refresh()
             return
         }
+        if let view = unsupported[tab.id] {
+            workspaceView.showEditor(view)
+            window?.makeFirstResponder(view)
+            refresh()
+            return
+        }
         guard let document = document(for: tab) else {
+            // A restored tab of a file that isn't text.
+            if let path = tab.path, UnsupportedFileView.isUnsupported(path) {
+                unsupported[tab.id] = UnsupportedFileView(path: path)
+                return showActive()
+            }
             // The file is gone and there was nothing unsaved: drop the tab.
             tabs.close(tab.id)
             showActive()
@@ -673,6 +714,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     private func removeTab(_ id: UUID) {
         tabs.close(id)
         documents[id] = nil
+        unsupported[id] = nil
         pendingStates[id] = nil
         stamps[id] = nil
         conflicts.remove(id)

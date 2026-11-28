@@ -76,6 +76,17 @@ keys("p", "command down"); keys("fresh"); time.sleep(0.5)
 check("F27 ...and drops it once it's deleted", "fresh-from-outside.md" not in results(), results())
 key_code(53)
 
+def selected_row():
+    flags = osa('tell application "System Events" to tell process "Flyder" to get selected of every row of table 1 of last scroll area of front window').split(", ")
+    return flags.index("true") if "true" in flags else -1
+keys("p", "command down"); keys(">")
+key_code(121)  # Page Down
+paged = selected_row()
+check("Page Down moves the palette selection by a screenful", paged > 3, paged)
+key_code(116)  # Page Up
+check("Page Up moves it back", selected_row() == 0, selected_row())
+key_code(53)
+
 sh(CLI, "--quit"); time.sleep(0.8)
 print("ALL PASS" if ok else "SOME FAILED")
 sys.exit(0 if ok else 1)

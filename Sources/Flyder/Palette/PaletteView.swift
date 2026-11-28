@@ -160,12 +160,20 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
         switch selector {
         case #selector(NSResponder.moveDown(_:)): moveSelection(by: 1)
         case #selector(NSResponder.moveUp(_:)): moveSelection(by: -1)
+        // Page Down / Page Up (fn+arrows) move by a screenful, like VS Code.
+        case #selector(NSResponder.scrollPageDown(_:)), #selector(NSResponder.pageDown(_:)): moveSelection(by: rowsPerPage)
+        case #selector(NSResponder.scrollPageUp(_:)), #selector(NSResponder.pageUp(_:)): moveSelection(by: -rowsPerPage)
         case #selector(NSResponder.insertNewline(_:)):
             if results.indices.contains(table.selectedRow) { onChoose?(results[table.selectedRow]) }
         case #selector(NSResponder.cancelOperation(_:)): onClose?()
         default: return false
         }
         return true
+    }
+
+    /// Rows that fit in the list, less one so the old row stays in view.
+    private var rowsPerPage: Int {
+        max(Int(scrollView.contentView.bounds.height / Self.rowHeight) - 1, 1)
     }
 
     private func moveSelection(by offset: Int) {

@@ -96,6 +96,18 @@ for field, value in [(1, "cat"), (2, "cow")]:
 click_on('first button of group 2 of scroll area 1 of front window whose description is "All"')
 check("Cmd+Option+F replaces in the file, like VS Code", text() == "cow cow dog", text())
 
+PAGE_DOWN, PAGE_UP = 121, 116
+code(53)  # close the replace bar so keys reach the editor
+load("".join(f"line {i}\n" for i in range(300)))
+code(126, "command down")  # start of the text
+code(PAGE_DOWN)
+after_down = selection()
+check("Page Down moves the caret a page down, like VS Code", after_down[0] > 100 and after_down[1] == 0, after_down)
+code(PAGE_UP)
+check("Page Up moves it back up", selection() == (0, 0), selection())
+code(PAGE_DOWN, "shift down")
+check("Shift+Page Down selects a page", selection()[0] == 0 and selection()[1] > 100, selection())
+
 sh(CLI, "--quit"); time.sleep(0.8)
 print("ALL PASS" if ok else "SOME FAILED")
 sys.exit(0 if ok else 1)

@@ -66,7 +66,7 @@ enum MainMenu {
                 findItem("Replace...", .showReplaceInterface, "f", [.command, .option]),
                 findItem("Find Next", .nextMatch, "g"),
                 findItem("Find Previous", .previousMatch, "g", [.command, .shift]),
-                findItem("Use Selection for Find", .setSearchString, "e"),
+                findItem("Use Selection for Find", .setSearchString, ""),
                 .separator(),
                 item("Find in Folder...", #selector(WorkspaceWindowController.findInFolder(_:)), "f", [.command, .shift])
             ])
@@ -74,6 +74,8 @@ enum MainMenu {
         menu.addSubmenu("View", [
             item("Command Palette...", #selector(WorkspaceWindowController.showCommandPalette(_:)), "p", [.command, .shift]),
             item("Hide Sidebar", #selector(WorkspaceWindowController.toggleFolderSidebar(_:)), "b"),
+            item("Focus Sidebar", #selector(WorkspaceWindowController.focusSidebar(_:)), "e", [.command, .shift]),
+            item("Focus Editor", #selector(WorkspaceWindowController.focusEditor(_:)), "e"),
             .separator(),
             item("Zoom In", #selector(AppDelegate.zoomIn(_:)), "="),
             item("Zoom Out", #selector(AppDelegate.zoomOut(_:)), "-"),

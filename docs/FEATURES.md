@@ -133,7 +133,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] The selection is preserved, and the move is a single undo step.
 
 ### F21 - Find & go to line
-- [ ] Cmd+F opens the native find bar. Cmd+G / Cmd+Shift+G go to the next/previous match, and Cmd+E uses the selection for find. Cmd+Option+F opens it with replace (Replace / All), like VS Code.
+- [ ] Cmd+F opens the native find bar. Cmd+G / Cmd+Shift+G go to the next/previous match. "Use Selection for Find" is in the menu without a shortcut (Cmd+E focuses the editor). Cmd+Option+F opens it with replace (Replace / All), like VS Code.
 - [ ] Go to line works like VS Code, with no shortcut of its own: in Cmd+P, ":42" goes to line 42 of the current file, and "notes:42" opens the file matching "notes" at line 42. A line past the end goes to the last line.
 
 ### F35 - Editing keys (like VS Code)
@@ -173,6 +173,9 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 
 ### F25 - Sidebar
 - [ ] Cmd+B toggles the sidebar in folder windows. It is disabled in loose-file windows.
+- [ ] Files that aren't text (images, PDFs, non-UTF-8) open in a tab saying "No preview available", with "Open in Default App". They are never saved or reloaded.
+- [ ] Page Up / Page Down move the caret by a page in the editor (Shift selects), and the selection by a page in the palette, like VS Code.
+- [ ] Cmd+Shift+E focuses the sidebar (showing it if hidden), like VS Code; Cmd+E focuses the editor.
 - [ ] Each window has one root folder, whose name is shown as a plain label at the top of the sidebar.
 - [ ] Expanded folders are remembered per window.
 - [ ] The active file is highlighted in the tree, with its parents expanded and the row scrolled into view.
@@ -264,6 +267,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 | File picker | Cmd+P |
 | Command palette | Cmd+Shift+P |
 | Toggle sidebar | Cmd+B |
+| Focus sidebar / editor | Cmd+Shift+E / Cmd+E |
 | Zoom in / out / reset | Cmd+= / Cmd+- / Cmd+0 |
 | Toggle word wrap | Option+Z |
 | Find | Cmd+F |

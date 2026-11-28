@@ -47,7 +47,7 @@ final class Document {
     }
 
     convenience init(contentsOf url: URL, unsaved: TextFile? = nil, backup: UUID? = nil, editor: EditorConfig) throws {
-        try self.init(url: url, file: TextFile(decoding: Data(contentsOf: url)), unsaved: unsaved, backup: backup, editor: editor)
+        try self.init(url: url, file: TextFile(decoding: Data(contentsOf: url, options: .mappedIfSafe)), unsaved: unsaved, backup: backup, editor: editor)
     }
 
     var title: String { url?.lastPathComponent ?? "Untitled" }
