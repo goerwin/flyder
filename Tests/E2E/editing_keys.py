@@ -84,6 +84,18 @@ check("Cmd+Enter inserts an indented line below", text() == "  - item\n  x\nend"
 code(RETURN, "command down, shift down"); keys("y")
 check("Cmd+Shift+Enter inserts an indented line above", text() == "  - item\n  y\n  x\nend", text())
 
+load("cat cat dog")
+keys("f", "command down, option down")
+# The find bar's fields (find, then replace) sit in the editor's scroll area. Click them like a
+# user: Tab goes to a button when the Mac's Full Keyboard Access is on.
+def click_on(element):
+    x, y = map(int, ui(f"get position of ({element})").split(", ")); w, h = map(int, ui(f"get size of ({element})").split(", "))
+    front(); sh(f"{E}/click", str(x + w // 2), str(y + h // 2)); time.sleep(0.3)
+for field, value in [(1, "cat"), (2, "cow")]:
+    click_on(f"text field {field} of scroll area 1 of front window"); keys("a", "command down"); keys(value)
+click_on('first button of group 2 of scroll area 1 of front window whose description is "All"')
+check("Cmd+Option+F replaces in the file, like VS Code", text() == "cow cow dog", text())
+
 sh(CLI, "--quit"); time.sleep(0.8)
 print("ALL PASS" if ok else "SOME FAILED")
 sys.exit(0 if ok else 1)

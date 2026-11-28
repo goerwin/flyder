@@ -132,7 +132,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] The selection is preserved, and the move is a single undo step.
 
 ### F21 - Find & go to line
-- [ ] Cmd+F opens the native find bar. Cmd+G / Cmd+Shift+G go to the next/previous match, and Cmd+E uses the selection for find.
+- [ ] Cmd+F opens the native find bar. Cmd+G / Cmd+Shift+G go to the next/previous match, and Cmd+E uses the selection for find. Cmd+Option+F opens it with replace (Replace / All), like VS Code.
 - [ ] Go to line works like VS Code, with no shortcut of its own: in Cmd+P, ":42" goes to line 42 of the current file, and "notes:42" opens the file matching "notes" at line 42. A line past the end goes to the last line.
 
 ### F35 - Editing keys (like VS Code)
@@ -258,6 +258,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 | Command palette | Cmd+Shift+P |
 | Toggle sidebar | Cmd+B |
 | Find | Cmd+F |
+| Replace | Cmd+Option+F |
 | Folder search | Cmd+Shift+F |
 | Move line up / down | Option+K / Option+J |
 | Copy line up / down | Option+Shift+Up / Down |

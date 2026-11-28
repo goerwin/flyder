@@ -63,6 +63,7 @@ enum MainMenu {
             .separator(),
             submenu("Find", [
                 findItem("Find...", .showFindInterface, "f"),
+                findItem("Replace...", .showReplaceInterface, "f", [.command, .option]),
                 findItem("Find Next", .nextMatch, "g"),
                 findItem("Find Previous", .previousMatch, "g", [.command, .shift]),
                 findItem("Use Selection for Find", .setSearchString, "e"),
