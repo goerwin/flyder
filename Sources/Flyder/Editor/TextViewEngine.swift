@@ -59,6 +59,17 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         textView.window?.makeFirstResponder(textView)
     }
 
+    var selectedText: String {
+        (textView.string as NSString).substring(with: textView.selectedRange())
+    }
+
+    func reveal(_ range: NSRange) {
+        guard NSMaxRange(range) <= (textView.string as NSString).length else { return }
+        textView.setSelectedRange(range)
+        textView.scrollRangeToVisible(range)
+        textView.showFindIndicator(for: range)
+    }
+
     func textDidChange(_ notification: Notification) {
         onTextChange?()
     }

@@ -13,7 +13,7 @@ Targets are relative to an empty AppKit app measured on the same Mac (`BenchBase
 - [ ] Cmd+P results update within 16ms per keystroke on a 50k-file repo.
 - [ ] `make bench` measures all of these and fails when a target is missed.
 
-End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including drag and drop), F12, F14-F17, F25-F27, F29, F31 and F33.
+End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including drag and drop), F12, F14-F17, F25-F29, F31 and F33.
 `make test-release` checks speed budgets in optimized builds (debug builds are much slower).
 
 ### F2 - Quit saves everything (hot exit)
@@ -176,6 +176,9 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] Has case-sensitive, whole-word and regex toggles.
 - [ ] Results are grouped by file, and clicking a result opens the file at that line.
 - [ ] There is no replace.
+- [ ] Search runs as you type (after a short pause), cancels the previous search, and stops at 2,000 results ("2000+").
+- [ ] Gitignored and hidden files are skipped (F29). Regex is off by default; an invalid regex shows a one-line error.
+- [ ] It opens with the editor's selected text (single line). Escape closes it and returns to the editor.
 
 ### F29 - Ignored and hidden files
 - [ ] Gitignored and hidden files are hidden by default.

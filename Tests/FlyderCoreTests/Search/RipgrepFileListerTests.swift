@@ -4,27 +4,15 @@ import XCTest
 final class RipgrepFileListerTests: XCTestCase {
     private var folder: URL!
 
-    /// Uses the vendored rg from `Scripts/fetch-rg.sh` (run by `make build`).
     private var lister: RipgrepFileLister {
-        get throws {
-            let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-                .deletingLastPathComponent().deletingLastPathComponent()
-            let rg = root.appending(path: ".build/vendor/ripgrep-16.0.0-aarch64-apple-darwin/rg")
-            try XCTSkipUnless(FileManager.default.isExecutableFile(atPath: rg.path), "run Scripts/fetch-rg.sh first")
-            return RipgrepFileLister(executable: rg)
-        }
+        get throws { RipgrepFileLister(executable: try vendoredRipgrep()) }
     }
 
     override func setUpWithError() throws {
-        folder = FileManager.default.temporaryDirectory.appending(path: "flyder-lister-\(UUID().uuidString)")
-        for (path, text) in [
-            ("notes/a.md", "a"), ("notes/b.txt", "b"), ("build/out.log", "x"),
-            (".hidden.md", "h"), (".gitignore", "build/\n"), (".git/HEAD", "ref")
-        ] {
-            let url = folder.appending(path: path)
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try text.write(to: url, atomically: true, encoding: .utf8)
-        }
+        folder = try makeFolder([
+            "notes/a.md": "a", "notes/b.txt": "b", "build/out.log": "x",
+            ".hidden.md": "h", ".gitignore": "build/\n", ".git/HEAD": "ref"
+        ])
     }
 
     override func tearDownWithError() throws {

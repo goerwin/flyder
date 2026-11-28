@@ -48,7 +48,9 @@ enum MainMenu {
                 findItem("Find...", .showFindInterface, "f"),
                 findItem("Find Next", .nextMatch, "g"),
                 findItem("Find Previous", .previousMatch, "g", [.command, .shift]),
-                findItem("Use Selection for Find", .setSearchString, "e")
+                findItem("Use Selection for Find", .setSearchString, "e"),
+                .separator(),
+                item("Find in Folder...", #selector(WorkspaceWindowController.findInFolder(_:)), "f", [.command, .shift])
             ])
         ])
         menu.addSubmenu("View", [

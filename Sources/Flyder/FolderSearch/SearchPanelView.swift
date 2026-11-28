@@ -1,0 +1,247 @@
+import AppKit
+import FlyderCore
+
+/// The Cmd+Shift+F panel (F28): a search field, match options, and results grouped by file.
+@MainActor
+final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate, NSSearchFieldDelegate {
+    var onSearch: ((SearchOptions) -> Void)?
+    /// A match was chosen: its file (relative path) and line.
+    var onOpenMatch: ((String, LineMatch) -> Void)?
+    var onClose: (() -> Void)?
+
+    private let field = NSSearchField()
+    private let caseButton = SearchPanelView.toggle("Aa", label: "Match Case")
+    private let wordButton = SearchPanelView.toggle("ab", label: "Match Whole Word")
+    private let regexButton = SearchPanelView.toggle(".*", label: "Use Regular Expression")
+    private let summary = NSTextField(labelWithString: "")
+    private let outline = NSOutlineView()
+    private let scrollView = NSScrollView()
+    private var files: [FileItem] = []
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        field.placeholderString = "Search in folder"
+        field.font = .systemFont(ofSize: 13)
+        field.delegate = self
+        field.sendsSearchStringImmediately = false
+        field.sendsWholeSearchString = false
+        field.setAccessibilityLabel("Search in folder")
+        for button in [caseButton, wordButton, regexButton] {
+            button.target = self
+            button.action = #selector(search)
+        }
+        summary.font = .systemFont(ofSize: 11)
+        summary.textColor = Colors.secondaryText
+        summary.lineBreakMode = .byTruncatingTail
+        summary.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+        let column = NSTableColumn(identifier: .init("match"))
+        outline.addTableColumn(column)
+        outline.outlineTableColumn = column
+        outline.headerView = nil
+        outline.style = .plain
+        outline.backgroundColor = .clear
+        outline.rowHeight = 22
+        outline.indentationPerLevel = 10
+        outline.dataSource = self
+        outline.delegate = self
+        outline.target = self
+        outline.action = #selector(clicked)
+        outline.setAccessibilityLabel("Search results")
+        scrollView.documentView = outline
+        scrollView.drawsBackground = false
+        scrollView.hasVerticalScroller = true
+        scrollView.autohidesScrollers = true
+        scrollView.scrollerStyle = .overlay
+        scrollView.automaticallyAdjustsContentInsets = false
+
+        let options = NSStackView(views: [caseButton, wordButton, regexButton, summary])
+        options.spacing = 4
+        let separator = NSBox()
+        separator.boxType = .separator
+        for view in [field, options, scrollView, separator] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            separator.topAnchor.constraint(equalTo: topAnchor),
+            separator.bottomAnchor.constraint(equalTo: bottomAnchor),
+            separator.leadingAnchor.constraint(equalTo: leadingAnchor),
+            separator.widthAnchor.constraint(equalToConstant: 1),
+            field.topAnchor.constraint(equalTo: topAnchor, constant: 10),
+            field.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+            field.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
+            options.topAnchor.constraint(equalTo: field.bottomAnchor, constant: 6),
+            options.leadingAnchor.constraint(equalTo: field.leadingAnchor),
+            options.trailingAnchor.constraint(lessThanOrEqualTo: field.trailingAnchor),
+            scrollView.topAnchor.constraint(equalTo: options.bottomAnchor, constant: 6),
+            scrollView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 1),
+            scrollView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: bottomAnchor)
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    private static func toggle(_ title: String, label: String) -> NSButton {
+        let button = NSButton(title: title, target: nil, action: nil)
+        button.setButtonType(.pushOnPushOff)
+        button.bezelStyle = .accessoryBarAction
+        button.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
+        button.toolTip = label
+        button.setAccessibilityLabel(label)
+        return button
+    }
+
+    /// Focuses the field, optionally replacing its text, and searches.
+    func focus(prefill: String?) {
+        if let prefill, !prefill.isEmpty { field.stringValue = prefill }
+        window?.makeFirstResponder(field)
+        field.currentEditor()?.selectAll(nil)
+        search()
+    }
+
+    func showSearching() { summary.stringValue = "Searching..." }
+
+    func show(_ results: SearchResults) {
+        files = results.files.map(FileItem.init)
+        outline.reloadData()
+        outline.expandItem(nil, expandChildren: true)
+        let count = results.matchCount
+        summary.stringValue = field.stringValue.isEmpty ? ""
+            : count == 0 ? "No results"
+            : "\(count)\(results.isLimited ? "+" : "") result\(count == 1 ? "" : "s") in \(results.files.count) file\(results.files.count == 1 ? "" : "s")"
+    }
+
+    func showError(_ message: String) {
+        files = []
+        outline.reloadData()
+        summary.stringValue = message
+    }
+
+    @objc private func search() {
+        onSearch?(SearchOptions(
+            text: field.stringValue,
+            caseSensitive: caseButton.state == .on,
+            wholeWord: wordButton.state == .on,
+            regex: regexButton.state == .on
+        ))
+    }
+
+    @objc private func clicked() {
+        switch outline.item(atRow: outline.clickedRow) {
+        case let match as MatchItem: onOpenMatch?(match.path, match.match)
+        case let file as FileItem: outline.isItemExpanded(file) ? outline.collapseItem(file) : outline.expandItem(file)
+        default: break
+        }
+    }
+
+    // MARK: NSSearchFieldDelegate
+
+    func controlTextDidChange(_ notification: Notification) { search() }
+
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        switch selector {
+        case #selector(NSResponder.cancelOperation(_:)):
+            onClose?()
+        case #selector(NSResponder.insertNewline(_:)):
+            // Enter opens the first match.
+            if let match = files.first?.matches.first { onOpenMatch?(match.path, match.match) }
+        default:
+            return false
+        }
+        return true
+    }
+
+    // MARK: NSOutlineViewDataSource, NSOutlineViewDelegate
+
+    func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
+        (item as? FileItem)?.matches.count ?? (item == nil ? files.count : 0)
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
+        (item as? FileItem)?.matches[index] ?? files[index]
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool { item is FileItem }
+
+    func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { SelectionRowView() }
+
+    func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
+        let cell = outlineView.makeView(withIdentifier: ResultCell.identifier, owner: nil) as? ResultCell ?? ResultCell()
+        switch item {
+        case let file as FileItem: cell.show(file: file.path, count: file.matches.count)
+        case let match as MatchItem: cell.show(match.match)
+        default: break
+        }
+        return cell
+    }
+
+    private final class FileItem: NSObject {
+        let path: String
+        let matches: [MatchItem]
+
+        init(_ file: FileMatches) {
+            path = file.path
+            matches = file.matches.map { MatchItem(path: file.path, match: $0) }
+        }
+    }
+
+    private final class MatchItem: NSObject {
+        let path: String
+        let match: LineMatch
+
+        init(path: String, match: LineMatch) {
+            self.path = path
+            self.match = match
+        }
+    }
+}
+
+/// A file row (name, folder, match count) or a match row (the line, matches highlighted).
+@MainActor
+private final class ResultCell: NSTableCellView {
+    static let identifier = NSUserInterfaceItemIdentifier("SearchResult")
+    private let label = NSTextField(labelWithString: "")
+
+    init() {
+        super.init(frame: .zero)
+        identifier = Self.identifier
+        label.lineBreakMode = .byTruncatingTail
+        label.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(label)
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
+            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
+            label.centerYAnchor.constraint(equalTo: centerYAnchor)
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    func show(file path: String, count: Int) {
+        let name = (path as NSString).lastPathComponent
+        let folder = (path as NSString).deletingLastPathComponent
+        let text = NSMutableAttributedString(string: name, attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.labelColor])
+        let muted: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: Colors.secondaryText]
+        if !folder.isEmpty { text.append(NSAttributedString(string: "  " + folder, attributes: muted)) }
+        text.append(NSAttributedString(string: "  \(count)", attributes: muted))
+        label.attributedStringValue = text
+        setAccessibilityLabel("\(path), \(count) matches")
+    }
+
+    func show(_ match: LineMatch) {
+        let preview = match.preview()
+        let text = NSMutableAttributedString(string: preview.text, attributes: [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.labelColor])
+        for range in preview.ranges {
+            let line = preview.text
+            guard let start = line.index(line.startIndex, offsetBy: range.lowerBound, limitedBy: line.endIndex),
+                  let end = line.index(start, offsetBy: range.count, limitedBy: line.endIndex) else { continue }
+            text.addAttribute(.backgroundColor, value: Colors.matchHighlight, range: NSRange(start..<end, in: line))
+        }
+        label.attributedStringValue = text
+        setAccessibilityLabel("Line \(match.line): \(match.text)")
+    }
+}

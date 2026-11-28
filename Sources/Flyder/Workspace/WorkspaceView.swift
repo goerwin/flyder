@@ -19,6 +19,10 @@ final class WorkspaceView: NSVisualEffectView {
     private let sidebarSlot = NSView()
     private let resizeHandle = SidebarResizeHandle()
     private var sidebarWidth: NSLayoutConstraint!
+    static let rightPanelWidth: CGFloat = 340
+    /// Holds the folder search panel (F28), on the right below the title bar.
+    private let rightSlot = NSView()
+    private var rightWidth: NSLayoutConstraint!
     /// Holds the tab bar and the editor, to the right of the sidebar.
     let mainColumn = NSView()
     private var editor: NSView?
@@ -28,7 +32,7 @@ final class WorkspaceView: NSVisualEffectView {
         blendingMode = .behindWindow
         state = .followsWindowActiveState
         registerForDraggedTypes([.fileURL])
-        for view in [titleBar, sidebarSlot, mainColumn, resizeHandle] {
+        for view in [titleBar, sidebarSlot, mainColumn, rightSlot, resizeHandle] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -36,6 +40,8 @@ final class WorkspaceView: NSVisualEffectView {
         mainColumn.addSubview(tabBar)
         sidebarWidth = sidebarSlot.widthAnchor.constraint(equalToConstant: 0)
         sidebarSlot.isHidden = true
+        rightWidth = rightSlot.widthAnchor.constraint(equalToConstant: 0)
+        rightSlot.isHidden = true
         resizeHandle.isHidden = true
         resizeHandle.onDrag = { [weak self] x in
             guard let self else { return }
@@ -59,7 +65,11 @@ final class WorkspaceView: NSVisualEffectView {
             resizeHandle.widthAnchor.constraint(equalToConstant: 8),
             mainColumn.topAnchor.constraint(equalTo: titleBar.bottomAnchor),
             mainColumn.leadingAnchor.constraint(equalTo: sidebarSlot.trailingAnchor),
-            mainColumn.trailingAnchor.constraint(equalTo: trailingAnchor),
+            mainColumn.trailingAnchor.constraint(equalTo: rightSlot.leadingAnchor),
+            rightSlot.topAnchor.constraint(equalTo: titleBar.bottomAnchor),
+            rightSlot.bottomAnchor.constraint(equalTo: bottomAnchor),
+            rightSlot.trailingAnchor.constraint(equalTo: trailingAnchor),
+            rightWidth,
             mainColumn.bottomAnchor.constraint(equalTo: bottomAnchor),
             tabBar.topAnchor.constraint(equalTo: mainColumn.topAnchor),
             tabBar.leadingAnchor.constraint(equalTo: mainColumn.leadingAnchor),
@@ -88,6 +98,22 @@ final class WorkspaceView: NSVisualEffectView {
         sidebarSlot.isHidden = width == nil
         resizeHandle.isHidden = width == nil
         sidebarWidth.constant = width ?? 0
+    }
+
+    /// Shows `panel` on the right, or hides the right panel when nil.
+    func showRightPanel(_ panel: NSView?) {
+        rightSlot.subviews.forEach { $0.removeFromSuperview() }
+        rightSlot.isHidden = panel == nil
+        rightWidth.constant = panel == nil ? 0 : Self.rightPanelWidth
+        guard let panel else { return }
+        panel.translatesAutoresizingMaskIntoConstraints = false
+        rightSlot.addSubview(panel)
+        NSLayoutConstraint.activate([
+            panel.topAnchor.constraint(equalTo: rightSlot.topAnchor),
+            panel.bottomAnchor.constraint(equalTo: rightSlot.bottomAnchor),
+            panel.leadingAnchor.constraint(equalTo: rightSlot.leadingAnchor),
+            panel.trailingAnchor.constraint(equalTo: rightSlot.trailingAnchor)
+        ])
     }
 
     /// Shows `view` as the editor, replacing the previous one.

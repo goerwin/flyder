@@ -34,14 +34,18 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     private let sidebar: SidebarView?
     private var sidebarState: SidebarSession
     private let fileActions: FileActions
+    private let searcher: ContentSearcher
+    /// Created on first use, so it costs nothing at launch.
+    private var folderSearch: FolderSearch?
     /// Open files that were moved to the Trash but have unsaved changes; saving recreates them.
     private var deletedPaths: Set<String> = []
     /// Set once the user confirmed closing, so the close isn't checked again.
     private var isCloseConfirmed = false
     weak var delegate: WorkspaceWindowDelegate?
 
-    init(session: WindowSession, fileLister: FileLister, fileSystem: FileSystem) {
+    init(session: WindowSession, fileLister: FileLister, fileSystem: FileSystem, searcher: ContentSearcher) {
         fileActions = FileActions(fileSystem: fileSystem)
+        self.searcher = searcher
         folderIndex = session.folder.map { FolderIndex(folder: $0, lister: fileLister) }
         sidebarState = session.sidebar ?? SidebarSession()
         let expanded = Set(sidebarState.expanded)
@@ -179,6 +183,39 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         showActive()
     }
 
+    /// Cmd+Shift+F (F28): opens the search panel, starting with the selected text.
+    @objc func findInFolder(_ sender: Any?) {
+        guard let folderIndex else { return }
+        let search = folderSearch ?? makeFolderSearch(in: folderIndex)
+        workspaceView.showRightPanel(search.view)
+        let selected = tabs.active.flatMap { documents[$0.id] }?.engine.selectedText ?? ""
+        search.view.focus(prefill: selected.contains("\n") ? nil : selected)
+    }
+
+    private func makeFolderSearch(in index: FolderIndex) -> FolderSearch {
+        let search = FolderSearch(searcher: searcher, folder: index.folder)
+        search.view.onOpenMatch = { [weak self] path, match in
+            guard let self else { return }
+            do {
+                try open(path: index.absolutePath(of: path), preview: true)
+            } catch {
+                presentError(error)
+                return
+            }
+            guard let engine = tabs.active.flatMap({ documents[$0.id] })?.engine,
+                  let range = TextPosition.range(line: match.line, characters: match.ranges.first ?? 0..<0, in: engine.text)
+            else { return }
+            engine.reveal(range)
+        }
+        search.view.onClose = { [weak self] in
+            guard let self else { return }
+            workspaceView.showRightPanel(nil)
+            if let tab = tabs.active { documents[tab.id]?.engine.focus() }
+        }
+        folderSearch = search
+        return search
+    }
+
     /// Cmd+B (F25), folder windows only.
     @objc func toggleFolderSidebar(_ sender: Any?) {
         guard sidebar != nil else { return }
@@ -189,6 +226,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(findInFolder(_:)) { return folderIndex != nil }
         if menuItem.action == #selector(toggleFolderSidebar(_:)) {
             menuItem.title = sidebarState.isVisible && sidebar != nil ? "Hide Sidebar" : "Show Sidebar"
             return sidebar != nil

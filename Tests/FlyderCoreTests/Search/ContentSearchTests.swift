@@ -1,0 +1,98 @@
+import XCTest
+@testable import FlyderCore
+
+final class ContentSearchTests: XCTestCase {
+    private var folder: URL!
+
+    override func setUpWithError() throws {
+        folder = try makeFolder([
+            "notes/todo.md": "Buy milk\nbuy MILKSHAKE\n",
+            "notes/año.md": "El niño come pan\n",
+            "readme.md": "No dairy here\n",
+            "build/out.md": "milk\n",
+            ".gitignore": "build/\n"
+        ])
+    }
+
+    override func tearDownWithError() throws {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    private func search(_ options: SearchOptions, limit: Int = 100) async throws -> SearchResults {
+        try await RipgrepContentSearcher(executable: try vendoredRipgrep()).search(options, in: folder.path, limit: limit)
+    }
+
+    func testPlainSearchIgnoresCaseAndGroupsByFileSkippingIgnoredFiles() async throws {
+        let results = try await search(SearchOptions(text: "milk"))
+        XCTAssertEqual(results.files.map(\.path), ["notes/todo.md"])
+        XCTAssertEqual(results.files[0].matches.map(\.line), [1, 2])
+        XCTAssertEqual(results.files[0].matches[1], LineMatch(line: 2, text: "buy MILKSHAKE", ranges: [4..<8]))
+    }
+
+    func testMatchCaseAndWholeWord() async throws {
+        let caseSensitive = try await search(SearchOptions(text: "MILK", caseSensitive: true))
+        XCTAssertEqual(caseSensitive.matchCount, 1)
+        let wholeWord = try await search(SearchOptions(text: "milk", wholeWord: true))
+        XCTAssertEqual(wholeWord.files.first?.matches.map(\.line), [1])
+    }
+
+    func testRegexIsOffUnlessAsked() async throws {
+        let literal = try await search(SearchOptions(text: "m.lk"))
+        XCTAssertEqual(literal.matchCount, 0)
+        let regex = try await search(SearchOptions(text: "m.lk", regex: true))
+        XCTAssertEqual(regex.matchCount, 2)
+    }
+
+    func testHighlightsCountCharactersNotBytes() async throws {
+        let results = try await search(SearchOptions(text: "come"))
+        XCTAssertEqual(results.files.first?.matches.first?.ranges, [8..<12])
+    }
+
+    func testAQueryStartingWithADashIsText() async throws {
+        let results = try await search(SearchOptions(text: "-x"))
+        XCTAssertEqual(results.matchCount, 0)
+    }
+
+    func testInvalidRegexReportsTheError() async throws {
+        do {
+            _ = try await search(SearchOptions(text: "(", regex: true))
+            XCTFail("expected an error")
+        } catch let failure as SearchFailure {
+            XCTAssertEqual(failure.message, "Invalid regular expression: unclosed group")
+        }
+    }
+
+    func testSearchStopsAtTheLimit() async throws {
+        let results = try await search(SearchOptions(text: "milk"), limit: 1)
+        XCTAssertEqual(results.matchCount, 1)
+        XCTAssertTrue(results.isLimited)
+    }
+
+    func testIncludeIgnoredSearchesGitignoredFiles() async throws {
+        let results = try await search(SearchOptions(text: "milk", includeIgnored: true))
+        XCTAssertEqual(Set(results.files.map(\.path)), ["notes/todo.md", "build/out.md"])
+    }
+
+    func testTextPositionFindsTheMatchInTheEditorText() {
+        let text = "first\nEl niño come\nlast"
+        let range = TextPosition.range(line: 2, characters: 8..<12, in: text)
+        XCTAssertEqual(range.map { (text as NSString).substring(with: $0) }, "come")
+        XCTAssertNil(TextPosition.range(line: 9, characters: 0..<1, in: text))
+        XCTAssertEqual(TextPosition.range(line: 3, characters: 2..<99, in: text).map { (text as NSString).substring(with: $0) }, "st")
+    }
+}
+
+final class LineMatchPreviewTests: XCTestCase {
+    func testPreviewDropsIndentationAndKeepsHighlightsAligned() {
+        let preview = LineMatch(line: 1, text: "    let milk = 1", ranges: [8..<12]).preview()
+        XCTAssertEqual(preview.text, "let milk = 1")
+        XCTAssertEqual(preview.ranges.map { String(Array(preview.text)[$0]) }, ["milk"])
+    }
+
+    func testPreviewCutsLongLinesBeforeAFarMatch() {
+        let text = String(repeating: "x", count: 100) + " milk"
+        let preview = LineMatch(line: 1, text: text, ranges: [101..<105]).preview(context: 10)
+        XCTAssertTrue(preview.text.hasPrefix("…"))
+        XCTAssertEqual(preview.ranges.map { String(Array(preview.text)[$0]) }, ["milk"])
+    }
+}

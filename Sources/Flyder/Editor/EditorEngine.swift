@@ -11,5 +11,9 @@ protocol EditorEngine: AnyObject {
     /// Cursor position (UTF-16 offset), saved in the session.
     var selection: Int { get set }
     var scrollY: Double { get set }
+    /// The selected text, or "" when nothing is selected.
+    var selectedText: String { get }
     func focus()
+    /// Selects `range` (UTF-16), scrolls it into view and briefly highlights it.
+    func reveal(_ range: NSRange)
 }
