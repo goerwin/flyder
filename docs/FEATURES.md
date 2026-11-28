@@ -151,7 +151,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] File watching costs nothing while Flyder is hidden (F4): watchers pause and catch up when shown.
 
 ### F24 - Minimal chrome
-- [ ] Line numbers are off by default (configurable).
+- [ ] Line numbers are off by default (`"lineNumbers": true` shows them). They sit just left of the text, a wrapped line gets one number, and the current line's number is brighter.
 - [ ] No minimap.
 - [ ] The status bar shows line:column and an unsaved dot, and can be hidden.
 - [ ] Spellcheck, autocorrect, smart quotes, smart dashes and other text substitutions are off.
@@ -212,8 +212,8 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] Saving it applies changes immediately, without a restart.
 - [ ] It contains only overrides, and missing keys use defaults.
 - [ ] Invalid JSON, wrong types, unknown settings, fonts or command names show a plain error and keep the last valid config.
-- [ ] Settings: `fontFamily`, `fontSize`, `wrap` (default on), `tabWidth`, `includeIgnoredFiles` (Cmd+P and folder search), `launchAtLogin` (default off), `shortcuts` (by command palette name, e.g. `"Edit: Move Line Up": "ctrl+shift+u"`; `""` removes one).
-- [ ] Line numbers, status bar and search backends get their settings when those features are built.
+- [ ] Settings: `fontFamily`, `fontSize`, `wrap` (default on), `tabWidth`, `lineNumbers`, `includeIgnoredFiles` (Cmd+P and folder search), `launchAtLogin` (default off), `shortcuts` (by command palette name, e.g. `"Edit: Move Line Up": "ctrl+shift+u"`; `""` removes one).
+- [ ] The status bar gets its setting when it's built.
 
 ### F33 - Appearance
 - [ ] Light/dark follow the system appearance, with no themes.

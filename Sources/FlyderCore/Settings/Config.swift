@@ -19,6 +19,8 @@ public struct EditorConfig: Equatable, Sendable {
     public var fontSize: Double = 15
     public var wrap = true
     public var tabWidth = 4
+    /// Off by default (F24).
+    public var lineNumbers = false
 
     public init() {}
 }
@@ -60,6 +62,8 @@ extension Config {
                 config.editor.fontSize = size
             case "wrap":
                 config.editor.wrap = try bool(value, key)
+            case "lineNumbers":
+                config.editor.lineNumbers = try bool(value, key)
             case "tabWidth":
                 let width = try number(value, key)
                 guard width == width.rounded(), tabWidths.contains(Int(width)) else {

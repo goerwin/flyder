@@ -13,11 +13,13 @@ final class ConfigTests: XCTestCase {
         XCTAssertEqual(try parse("{}\n"), Config())
         XCTAssertEqual(Config().editor.fontSize, 15)
         XCTAssertTrue(Config().editor.wrap)
+        XCTAssertFalse(Config().editor.lineNumbers)
         XCTAssertFalse(Config().launchAtLogin)
     }
 
     func testOverridesOnlyChangeTheirOwnKeys() throws {
-        let config = try parse(#"{"fontSize": 18, "wrap": false, "tabWidth": 2, "fontFamily": "Menlo", "includeIgnoredFiles": true}"#)
+        let config = try parse(#"{"fontSize": 18, "wrap": false, "tabWidth": 2, "fontFamily": "Menlo", "includeIgnoredFiles": true, "lineNumbers": true}"#)
+        XCTAssertTrue(config.editor.lineNumbers)
         XCTAssertEqual(config.editor.fontSize, 18)
         XCTAssertFalse(config.editor.wrap)
         XCTAssertEqual(config.editor.tabWidth, 2)

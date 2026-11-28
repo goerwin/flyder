@@ -10,7 +10,7 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
     static let minSideInset: CGFloat = 32
 
     private let scrollView: NSScrollView
-    private let textView: NSTextView
+    private let textView: EditorTextView
     var onTextChange: (() -> Void)?
     /// Plain text attributes, set in `configure`.
     private var baseAttributes: [NSAttributedString.Key: Any] = [:]
@@ -20,10 +20,12 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
 
     override init() {
         scrollView = EditorTextView.scrollableTextView()
-        textView = scrollView.documentView as! NSTextView
+        textView = scrollView.documentView as! EditorTextView
         super.init()
         configure()
         textView.delegate = self
+        textView.trackLines()
+        textView.onGutterWidthChange = { [weak self] in self?.updateColumnInset() }
         scrollView.contentView.postsFrameChangedNotifications = true
         NotificationCenter.default.addObserver(
             self, selector: #selector(updateColumnInset),
@@ -110,6 +112,8 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         paragraph.defaultTabInterval = space * CGFloat(config.tabWidth)
         baseAttributes = [.font: font, .paragraphStyle: paragraph, .foregroundColor: NSColor.labelColor]
         textView.font = font
+        textView.lineNumberFont = .monospacedDigitSystemFont(ofSize: (size * 0.85).rounded(), weight: .regular)
+        textView.showsLineNumbers = config.lineNumbers
         textView.defaultParagraphStyle = paragraph
         textView.typingAttributes = baseAttributes
         columnWidth = (space * Self.columnCharacters).rounded()
@@ -140,8 +144,10 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
 
     @objc private func updateColumnInset() {
         // Unwrapped lines run long, so they start at the left instead of in a column.
-        let side = config.wrap ? max(Self.minSideInset, (scrollView.contentSize.width - columnWidth) / 2) : Self.minSideInset
+        let minSide = max(Self.minSideInset, textView.gutterWidth + 12)
+        let side = config.wrap ? max(minSide, (scrollView.contentSize.width - columnWidth) / 2) : minSide
         textView.textContainerInset = NSSize(width: side.rounded(), height: 8)
+        textView.layoutGutter()
     }
 
     private func configure() {
