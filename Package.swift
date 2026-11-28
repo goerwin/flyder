@@ -8,8 +8,11 @@ let package = Package(
         .executable(name: "Flyder", targets: ["Flyder"]),
         .executable(name: "FlyderCLI", targets: ["FlyderCLI"])
     ],
+    dependencies: [
+        .package(url: "https://github.com/ordo-one/FuzzyMatch.git", from: "1.4.0")
+    ],
     targets: [
-        .target(name: "FlyderCore"),
+        .target(name: "FlyderCore", dependencies: [.product(name: "FuzzyMatch", package: "FuzzyMatch")]),
         .executableTarget(name: "Flyder", dependencies: ["FlyderCore"]),
         .executableTarget(name: "FlyderCLI", dependencies: ["FlyderCore"]),
         .testTarget(name: "FlyderCoreTests", dependencies: ["FlyderCore"]),

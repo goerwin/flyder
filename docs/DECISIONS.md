@@ -18,8 +18,8 @@ A very fast, lean macOS text editor (mainly markdown/txt). Open a file from Alfr
 | Need | Choice | Why |
 |---|---|---|
 | Text engine | `NSTextView` (TextKit 2) | Undo, find bar, IME for free. STTextView can be added later as a second engine. |
-| Fuzzy matching | [ordo-one/FuzzyMatch](https://forums.swift.org/t/very-fast-fuzzy-string-matching-in-swift-for-interactive-searches/84707) | Pure Swift, no dependencies, uses an fzf-style algorithm and runs inside the app. |
-| File listing | bundled `rg --files` | Applies git's ignore rules exactly, so we don't write a gitignore parser. Uses the same `ignore` crate as `fd`. |
+| Fuzzy matching | [ordo-one/FuzzyMatch](https://forums.swift.org/t/very-fast-fuzzy-string-matching-in-swift-for-interactive-searches/84707) | Pure Swift, no dependencies, uses an fzf-style algorithm (Smith-Waterman mode) and runs inside the app. 50,000 paths search in under 16ms (release). |
+| File listing | bundled `rg --files` | Applies git's ignore rules exactly, so we don't write a gitignore parser. Uses the same `ignore` crate as `fd`. The official release build (system libraries only) is downloaded by `Scripts/fetch-rg.sh`, checked against a pinned SHA-256, and copied into the app. |
 | Content search | bundled `rg --json` | The best tool for searching file contents. |
 | File watching | own FSEvents wrapper | About 50 lines, no dependency needed. |
 | Markdown highlighting | own regex highlighter | Marklight is outdated, and tree-sitter is overkill for markdown only. |
