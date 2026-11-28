@@ -190,9 +190,11 @@ final class EditorTextView: NSTextView {
             let line = lineIndex.line(at: content.offset(from: documentStart, to: fragment.rangeInElement.location))
             draw(line, baseline: frame.minY + first.typographicBounds.minY + first.glyphOrigin.y)
             // After a final newline, the empty last line is an extra line in the last fragment.
-            if let last = fragment.textLineFragments.last, fragment.textLineFragments.count > 1,
-               last.characterRange.length == 0, line + 1 == lineIndex.lineCount {
-                draw(line + 1, baseline: frame.minY + last.typographicBounds.minY + last.glyphOrigin.y)
+            // Its own reported position is a line too low, so it's placed right under the line above.
+            let lines = fragment.textLineFragments
+            if lines.count > 1, let last = lines.last, last.characterRange.length == 0, line + 1 == lineIndex.lineCount {
+                let above = lines[lines.count - 2]
+                draw(line + 1, baseline: frame.minY + above.typographicBounds.maxY + last.glyphOrigin.y)
             }
             return true
         }
