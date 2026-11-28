@@ -55,11 +55,10 @@ public struct LineIndex: Sendable {
         firstIndex(after: offset)
     }
 
-    /// 1-based column of `offset` in characters, as people count them ("é" or "😀" is one).
-    /// Only the text before `offset` on its line is read.
-    public func column(at offset: Int, in text: NSString) -> Int {
-        let start = starts[line(at: offset) - 1]
-        return text.substring(with: NSRange(location: start, length: min(offset, text.length) - start)).count + 1
+    /// 1-based column of `offset` in UTF-16 units, like VS Code ("😀" counts 2). Instant,
+    /// unlike counting characters, which would read the line on every cursor move.
+    public func column(at offset: Int) -> Int {
+        offset - starts[line(at: offset) - 1] + 1
     }
 
     /// The index of the first start greater than `offset`.
@@ -91,7 +90,7 @@ public struct LineIndex: Sendable {
 public struct CursorPosition: Equatable, Sendable, CustomStringConvertible {
     public var line: Int
     public var column: Int
-    /// Selected characters, as people count them.
+    /// Selected UTF-16 units, like VS Code.
     public var selected: Int
 
     public init(line: Int, column: Int, selected: Int = 0) {

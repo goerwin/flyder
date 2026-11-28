@@ -45,6 +45,10 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         }
     }
 
+    var textLength: Int { textView.textStorage?.length ?? 0 }
+
+    func breakUndoCoalescing() { textView.breakUndoCoalescing() }
+
     var selection: Int {
         get { textView.selectedRange().location }
         set {
@@ -100,14 +104,9 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
     }
 
     var cursor: CursorPosition {
-        guard let text = textView.textStorage?.mutableString else { return CursorPosition(line: 1, column: 1) }
         let range = textView.selectedRange()
         let index = textView.lineIndex
-        return CursorPosition(
-            line: index.line(at: range.location),
-            column: index.column(at: range.location, in: text),
-            selected: range.length == 0 ? 0 : text.substring(with: range).count
-        )
+        return CursorPosition(line: index.line(at: range.location), column: index.column(at: range.location), selected: range.length)
     }
 
     func apply(_ config: EditorConfig) {
@@ -185,5 +184,8 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         textView.isAutomaticDataDetectionEnabled = false
         textView.isAutomaticTextCompletionEnabled = false
         textView.smartInsertDeleteEnabled = false
+        // Writing Tools scans the whole selection on every selection change (seconds for a
+        // select-all in a big file).
+        textView.writingToolsBehavior = .none
     }
 }

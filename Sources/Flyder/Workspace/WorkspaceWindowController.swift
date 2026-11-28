@@ -35,6 +35,8 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     private let sidebar: SidebarView?
     private var sidebarState: SidebarSession
     private let fileActions: FileActions
+    /// Reads the backups of unsaved text restored from the session (F2).
+    private let store: SessionStore
     private let fileSystem: FileSystem
     /// What each tab's file looked like on disk when last loaded, saved or checked (F23).
     private var stamps: [UUID: FileStamp] = [:]
@@ -63,9 +65,10 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
 
     init(
         session: WindowSession, config: Config, fileLister: FileLister, fileMatcher: FileMatcher,
-        fileSystem: FileSystem, searcher: ContentSearcher
+        fileSystem: FileSystem, searcher: ContentSearcher, store: SessionStore
     ) {
         self.config = config
+        self.store = store
         palette = Palette(fileMatcher: fileMatcher)
         fileActions = FileActions(fileSystem: fileSystem)
         self.fileSystem = fileSystem
@@ -445,9 +448,10 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
 
     var isDirty: Bool { documents.values.contains(where: \.isDirty) || pendingStates.values.contains { $0.unsaved != nil } }
 
-    var session: WindowSession {
+    /// The window's session. Unsaved text that changed since its last backup is added to `backups`.
+    func session(backups: inout [UUID: String]) -> WindowSession {
         var states = pendingStates
-        for (id, document) in documents { states[id] = document.session }
+        for (id, document) in documents { states[id] = document.session(backups: &backups) }
         let frame = window?.frame ?? .zero
         return WindowSession(
             id: id,
@@ -518,19 +522,22 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     private func document(for tab: Tab) -> Document? {
         if let document = documents[tab.id] { return document }
         let state = pendingStates.removeValue(forKey: tab.id)
+        // Unsaved text is read from its backup only now, when the tab is first shown.
+        let backup = state?.unsaved?.backup
+        let unsaved = state?.unsaved.flatMap { unsaved in store.readBackup(unsaved.backup).map(unsaved.file) }
         let document: Document
         if let path = tab.path {
             let url = URL(fileURLWithPath: path)
             stamps[tab.id] = fileSystem.stamp(of: path)
-            if let loaded = try? Document(contentsOf: url, unsaved: state?.unsaved, editor: config.editor) {
+            if let loaded = try? Document(contentsOf: url, unsaved: unsaved, backup: backup, editor: config.editor) {
                 document = loaded
-            } else if let unsaved = state?.unsaved {
-                document = Document(url: url, file: unsaved, unsaved: unsaved, editor: config.editor)
+            } else if let unsaved {
+                document = Document(url: url, file: unsaved, unsaved: unsaved, backup: backup, editor: config.editor)
             } else {
                 return nil
             }
         } else {
-            document = Document(url: nil, file: TextFile(), unsaved: state?.unsaved, editor: config.editor)
+            document = Document(url: nil, file: TextFile(), unsaved: unsaved, backup: backup, editor: config.editor)
         }
         add(document, for: tab.id)
         if let state {

@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
         }
         return FileSessionStore.applicationSupport()
     }()
+    private lazy var sessionWriter = SessionWriter(store: store)
     private var saveWork: DispatchWorkItem?
     private var menuBarItem: MenuBarItem?
     private var messagePort: MessagePortServer?
@@ -82,7 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        saveSession()
+        saveSession(wait: true)
         return .terminateNow
     }
 
@@ -165,7 +166,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
 
     /// Cmd+Q: hide everything and keep running (F4).
     @objc func hideFlyder(_ sender: Any?) {
-        saveSession()
+        saveSession(wait: true)
         windows.forEach { $0.window?.orderOut(nil) }
         isHidden = true
         // Watching costs nothing while hidden; showing again catches up (F23).
@@ -206,7 +207,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
     private func makeWindow(_ session: WindowSession) -> WorkspaceWindowController {
         let workspace = WorkspaceWindowController(
             session: session, config: config, fileLister: fileLister, fileMatcher: fileMatcher,
-            fileSystem: LocalFileSystem(), searcher: contentSearcher
+            fileSystem: LocalFileSystem(), searcher: contentSearcher, store: store
         )
         workspace.delegate = self
         if session.frame == nil, let previous = activeWindow?.window, let window = workspace.window {
@@ -333,21 +334,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
 
     private func scheduleSave() {
         saveWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.saveSession() }
+        let work = DispatchWorkItem { [weak self] in self?.saveSession(wait: false) }
         saveWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: work)
     }
 
-    private func saveSession() {
+    /// Builds the session on the main thread (cheap: only text changed since the last backup is
+    /// copied) and writes it in the background. `wait` when quitting or hiding.
+    private func saveSession(wait: Bool) {
         saveWork?.cancel()
         saveWork = nil
         // The last active window is restored last, so it ends up in front.
         let ordered = windows.filter { $0.id != lastActiveID } + windows.filter { $0.id == lastActiveID }
-        do {
-            try store.save(Session(windows: ordered.map(\.session), recents: recents))
-        } catch {
-            NSLog("Flyder: could not save session: \(error)")
-        }
+        var backups: [UUID: String] = [:]
+        let session = Session(windows: ordered.map { $0.session(backups: &backups) }, recents: recents)
+        sessionWriter.save(session, backups: backups, wait: wait)
     }
 
     // MARK: WorkspaceWindowDelegate

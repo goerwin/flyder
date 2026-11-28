@@ -22,7 +22,8 @@ def session(): return json.load(open(SESSION))
 def tabs(s): return [os.path.basename(t["path"]) if t.get("path") else None for t in s["windows"][-1]["tabs"]["tabs"]]
 def unsaved(s):
     states = s["windows"][-1]["tabStates"][1::2]  # Swift encodes [UUID: TabSession] as [key, value, ...]
-    return [v["unsaved"]["text"] for v in states if v.get("unsaved")]
+    backups = os.path.join(os.path.dirname(SESSION), "backups")  # unsaved text lives in backup files
+    return [open(os.path.join(backups, v["unsaved"]["backup"] + ".txt")).read() for v in states if v.get("unsaved")]
 ok = True
 def check(name, cond, detail=""):
     global ok; ok &= bool(cond); print(("PASS " if cond else "FAIL ") + name + (f"  [{detail}]" if detail else ""))

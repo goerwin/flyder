@@ -5,8 +5,16 @@ import FlyderCore
 @MainActor
 final class Document {
     private(set) var url: URL?
-    /// Encoding details of the file on disk; `text` is only up to date after load/save.
-    private var file: TextFile
+    /// The file as last loaded or saved: encoding details, and the saved text.
+    private var file: TextFile {
+        didSet { savedLength = file.text.utf16.count }
+    }
+    /// UTF-16 length of the saved text, to tell cheaply when the text can't match it.
+    private var savedLength = 0
+    /// Hot exit (F2): unsaved text is kept in this backup, rewritten only after new edits.
+    private let backupID: UUID
+    private var version = 0
+    private var backedUpVersion: Int?
     let engine: EditorEngine = TextViewEngine()
     var onChange: (() -> Void)?
 
@@ -16,22 +24,30 @@ final class Document {
 
     /// - Parameters:
     ///   - unsaved: text restored from the session (hot exit), which starts dirty.
+    ///   - backup: the backup `unsaved` was read from.
     ///   - editor: font and layout settings (F32).
-    init(url: URL?, file: TextFile, unsaved: TextFile? = nil, editor: EditorConfig) {
+    init(url: URL?, file: TextFile, unsaved: TextFile? = nil, backup: UUID? = nil, editor: EditorConfig) {
         self.url = url
         self.file = file
+        backupID = backup ?? UUID()
+        if unsaved != nil, backup != nil { backedUpVersion = version }
+        savedLength = file.text.utf16.count
         engine.apply(editor)
         engine.text = (unsaved ?? file).text
         isDirty = unsaved != nil
         updateHighlighting()
         engine.onTextChange = { [weak self] in
-            self?.isDirty = true
-            self?.onChange?()
+            guard let self else { return }
+            version += 1
+            // Like VS Code, undoing back to the saved text makes the file clean again. The text
+            // is only compared when the lengths match, so typing stays cheap.
+            isDirty = !(engine.textLength == savedLength && engine.text == self.file.text)
+            onChange?()
         }
     }
 
-    convenience init(contentsOf url: URL, unsaved: TextFile? = nil, editor: EditorConfig) throws {
-        try self.init(url: url, file: TextFile(decoding: Data(contentsOf: url)), unsaved: unsaved, editor: editor)
+    convenience init(contentsOf url: URL, unsaved: TextFile? = nil, backup: UUID? = nil, editor: EditorConfig) throws {
+        try self.init(url: url, file: TextFile(decoding: Data(contentsOf: url)), unsaved: unsaved, backup: backup, editor: editor)
     }
 
     var title: String { url?.lastPathComponent ?? "Untitled" }
@@ -70,16 +86,22 @@ final class Document {
         guard let target = url ?? self.url else { return }
         file.text = engine.text
         try file.encoded().write(to: target, options: .atomic)
+        // Like VS Code, a save is an undo stop: undo can step back to exactly the saved text.
+        engine.breakUndoCoalescing()
         self.url = target
         updateHighlighting()
         isDirty = false
     }
 
-    var session: TabSession {
-        var unsaved: TextFile?
+    /// The tab's session. Unsaved text that changed since its last backup is added to `backups`.
+    func session(backups: inout [UUID: String]) -> TabSession {
+        var unsaved: UnsavedText?
         if isDirty {
-            unsaved = file
-            unsaved?.text = engine.text
+            if backedUpVersion != version {
+                backups[backupID] = engine.text
+                backedUpVersion = version
+            }
+            unsaved = UnsavedText(backup: backupID, lineEnding: file.lineEnding, hasBOM: file.hasBOM)
         }
         return TabSession(unsaved: unsaved, selection: engine.selection, scrollY: engine.scrollY)
     }
