@@ -1,17 +1,28 @@
 import AppKit
 import FlyderCore
 
-/// The Cmd+P file picker (F27): a floating panel with a search field and fuzzy results.
+/// The palette panel: a search field and fuzzy results (files or commands).
 /// It covers the window with a transparent backdrop, so clicking outside closes it.
 @MainActor
-final class QuickOpenView: NSView, NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate {
+final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate {
+    struct Row {
+        let title: String
+        /// Matched character offsets in `title`.
+        var highlights: [Range<Int>] = []
+        /// Muted text after the title, like a file's folder.
+        var detail = ""
+        /// Shown on the right, like "⇧⌘S".
+        var shortcut = ""
+        let run: @MainActor () -> Void
+    }
+
     static let width: CGFloat = 620
     static let rowHeight: CGFloat = 30
     static let maxVisibleRows = 12
 
-    /// Returns matches for a query. Called on every keystroke.
-    var search: ((String) async -> [FileMatch])?
-    var onOpen: ((FileMatch) -> Void)?
+    /// Returns rows for a query. Called on every keystroke.
+    var search: (@MainActor (String) async -> [Row])?
+    var onChoose: ((Row) -> Void)?
     var onClose: (() -> Void)?
 
     private let panel = NSVisualEffectView()
@@ -20,7 +31,7 @@ final class QuickOpenView: NSView, NSTableViewDataSource, NSTableViewDelegate, N
     private let scrollView = NSScrollView()
     private let table = NSTableView()
     private var heightConstraint: NSLayoutConstraint!
-    private var results: [FileMatch] = []
+    private var results: [Row] = []
     private var searchTask: Task<Void, Never>?
 
     init(placeholder: String) {
@@ -60,7 +71,7 @@ final class QuickOpenView: NSView, NSTableViewDataSource, NSTableViewDelegate, N
         table.delegate = self
         table.target = self
         table.action = #selector(openClickedRow)
-        table.setAccessibilityLabel("Files")
+        table.setAccessibilityLabel("Results")
         scrollView.documentView = table
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true
@@ -104,6 +115,12 @@ final class QuickOpenView: NSView, NSTableViewDataSource, NSTableViewDelegate, N
     /// Reruns the current query, e.g. after the file list refreshed.
     func refresh() { runSearch() }
 
+    func setQuery(_ query: String) {
+        field.stringValue = query
+        field.currentEditor()?.selectedRange = NSRange(location: (query as NSString).length, length: 0)
+        runSearch()
+    }
+
     // Clicking the backdrop (anywhere outside the panel) closes the picker.
     override func mouseDown(with event: NSEvent) {
         if !panel.frame.contains(convert(event.locationInWindow, from: nil)) { onClose?() }
@@ -118,7 +135,7 @@ final class QuickOpenView: NSView, NSTableViewDataSource, NSTableViewDelegate, N
         }
     }
 
-    private func show(_ results: [FileMatch]) {
+    private func show(_ results: [Row]) {
         self.results = results
         table.reloadData()
         heightConstraint.constant = CGFloat(min(results.count, Self.maxVisibleRows)) * Self.rowHeight
@@ -130,7 +147,7 @@ final class QuickOpenView: NSView, NSTableViewDataSource, NSTableViewDelegate, N
 
     @objc private func openClickedRow() {
         guard table.clickedRow >= 0 else { return }
-        onOpen?(results[table.clickedRow])
+        onChoose?(results[table.clickedRow])
     }
 
     // MARK: NSTextFieldDelegate
@@ -142,7 +159,7 @@ final class QuickOpenView: NSView, NSTableViewDataSource, NSTableViewDelegate, N
         case #selector(NSResponder.moveDown(_:)): moveSelection(by: 1)
         case #selector(NSResponder.moveUp(_:)): moveSelection(by: -1)
         case #selector(NSResponder.insertNewline(_:)):
-            if results.indices.contains(table.selectedRow) { onOpen?(results[table.selectedRow]) }
+            if results.indices.contains(table.selectedRow) { onChoose?(results[table.selectedRow]) }
         case #selector(NSResponder.cancelOperation(_:)): onClose?()
         default: return false
         }
@@ -165,49 +182,59 @@ final class QuickOpenView: NSView, NSTableViewDataSource, NSTableViewDelegate, N
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        let cell = tableView.makeView(withIdentifier: .init("FileCell"), owner: nil) as? FileCell ?? FileCell()
+        let cell = tableView.makeView(withIdentifier: RowCell.identifier, owner: nil) as? RowCell ?? RowCell()
         cell.show(results[row])
         return cell
     }
 }
 
-/// One result: the file name with matched letters highlighted, then its folder.
+/// One result: the title with matched letters highlighted, its detail, and its shortcut on the right.
 /// Matches change the background only, never weight, so text never shifts (see FEATURES F13).
 @MainActor
-private final class FileCell: NSTableCellView {
+private final class RowCell: NSTableCellView {
+    static let identifier = NSUserInterfaceItemIdentifier("PaletteRow")
     private let label = NSTextField(labelWithString: "")
+    private let shortcut = NSTextField(labelWithString: "")
 
     init() {
         super.init(frame: .zero)
-        identifier = .init("FileCell")
+        identifier = Self.identifier
         label.lineBreakMode = .byTruncatingMiddle
-        label.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(label)
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        shortcut.font = .systemFont(ofSize: 12)
+        shortcut.textColor = Colors.secondaryText
+        shortcut.setContentCompressionResistancePriority(.required, for: .horizontal)
+        for view in [label, shortcut] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(view)
+        }
         NSLayoutConstraint.activate([
             label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
-            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
-            label.centerYAnchor.constraint(equalTo: centerYAnchor)
+            label.trailingAnchor.constraint(lessThanOrEqualTo: shortcut.leadingAnchor, constant: -12),
+            label.centerYAnchor.constraint(equalTo: centerYAnchor),
+            shortcut.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
+            shortcut.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func show(_ match: FileMatch) {
-        let path = match.path as NSString
-        let name = path.lastPathComponent
-        let folder = path.deletingLastPathComponent
-        let nameStart = match.path.count - name.count
-        let text = NSMutableAttributedString(string: name, attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.labelColor])
-        for range in match.highlights where range.upperBound > nameStart {
-            let lower = max(range.lowerBound - nameStart, 0)
-            text.addAttribute(.backgroundColor, value: Palette.matchHighlight, range: NSRange(location: lower, length: range.upperBound - nameStart - lower))
+    func show(_ row: PaletteView.Row) {
+        let text = NSMutableAttributedString(string: row.title, attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.labelColor])
+        // Highlights count characters; NSRange counts UTF-16 units ("ñ", emoji), so convert.
+        let title = row.title
+        for range in row.highlights {
+            guard let start = title.index(title.startIndex, offsetBy: range.lowerBound, limitedBy: title.endIndex),
+                  let end = title.index(start, offsetBy: range.count, limitedBy: title.endIndex) else { continue }
+            text.addAttribute(.backgroundColor, value: Colors.matchHighlight, range: NSRange(start..<end, in: title))
         }
-        if !folder.isEmpty {
-            text.append(NSAttributedString(string: "   " + folder, attributes: [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: Palette.secondaryText]))
+        if !row.detail.isEmpty {
+            text.append(NSAttributedString(string: "   " + row.detail, attributes: [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: Colors.secondaryText]))
         }
         label.attributedStringValue = text
-        setAccessibilityLabel(match.path)
+        shortcut.stringValue = row.shortcut
+        setAccessibilityLabel([row.title, row.detail, row.shortcut].filter { !$0.isEmpty }.joined(separator: ", "))
     }
 }
 

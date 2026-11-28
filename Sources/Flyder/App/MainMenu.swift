@@ -52,6 +52,7 @@ enum MainMenu {
             ])
         ])
         menu.addSubmenu("View", [
+            item("Command Palette...", #selector(WorkspaceWindowController.showCommandPalette(_:)), "p", [.command, .shift]),
             item("Hide Sidebar", #selector(WorkspaceWindowController.toggleFolderSidebar(_:)), "b")
         ])
         menu.addSubmenu("Tab", [
@@ -93,6 +94,8 @@ enum MainMenu {
     ) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
         item.keyEquivalentModifierMask = modifiers
+        // Flyder's own items are the commands in the palette (F31).
+        item.identifier = MenuCommands.identifier
         return item
     }
 

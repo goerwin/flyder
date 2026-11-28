@@ -121,7 +121,7 @@ final class TitleBarView: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         label.font = .systemFont(ofSize: 12, weight: .medium)
-        label.textColor = Palette.secondaryText
+        label.textColor = Colors.secondaryText
         label.alignment = .center
         label.lineBreakMode = .byTruncatingMiddle
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)

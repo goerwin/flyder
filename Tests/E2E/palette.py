@@ -1,10 +1,11 @@
-"""End-to-end check of the Cmd+P file picker (F27), driven with real keystrokes.
+"""End-to-end check of the palette: files with Cmd+P (F27), commands with ">" or Cmd+Shift+P (F31).
 Usage: python3 <script> <Flyder.app> <work dir>. Needs Device Control permission for the terminal."""
 import os, subprocess, sys, time
 APP = os.path.abspath(sys.argv[1]); E = sys.argv[2]; CLI = f"{APP}/Contents/MacOS/flyder-cli"; SESSION = f"{E}/session3.json"
 def sh(*a): return subprocess.run(a, capture_output=True, text=True).stdout.strip()
 def osa(s): return sh("osascript", "-e", s)
 def keys(k, mods=""):
+    osa('tell application "System Events" to tell process "Flyder" to set frontmost to true')
     osa(f'tell application "System Events" to keystroke "{k}"' + (f" using {{{mods}}}" if mods else "")); time.sleep(0.5)
 def key_code(c): osa(f'tell application "System Events" to key code {c}'); time.sleep(0.5)
 def title(): return osa('tell application "System Events" to tell process "Flyder" to get name of front window')
@@ -32,8 +33,25 @@ check("F27 Escape closes the picker without opening anything", title() == "READM
 keys("p", "command down")
 keys("meet")
 key_code(36)  # Enter
-check("F27 Cmd+P opens the chosen folder file", title() == "meeting.md - proj", title())
+check("F27 Cmd+P opens the chosen folder file", title() == "docs/notes/meeting.md - proj", title())
+check("F33 the title shows the file's path relative to the folder", title().startswith("docs/notes/"), title())
+labels = osa('tell application "System Events" to tell process "Flyder" to get value of every static text of front window')
+check("F25 the sidebar shows the root folder's name", "proj" in labels.split(", "), labels)
 check("F27 the picked file opens as a new tab", tabs() == ["README.md", "meeting.md"], tabs())
+
+keys("p", "command down")
+keys(">")
+check("F31 typing > in Cmd+P switches to commands", "View: Hide Sidebar" in results() and "README.md" not in results(), results())
+key_code(51)  # Delete the ">"
+check("F31 removing the > goes back to files", "README.md" in results() and "View: Hide Sidebar" not in results(), results())
+key_code(53)
+
+keys("p", "command down, shift down")
+keys("hide sidebar")
+check("F31 Cmd+Shift+P fuzzy-filters commands", results().split(", ")[0] == "View: Hide Sidebar", results())
+key_code(36)
+menu = osa('tell application "System Events" to tell process "Flyder" to get name of menu item 2 of menu "View" of menu bar 1')
+check("F31 Enter runs the command", menu == "Show Sidebar", menu)
 
 sh(CLI, "--quit"); time.sleep(0.8)
 print("ALL PASS" if ok else "SOME FAILED")

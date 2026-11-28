@@ -5,7 +5,7 @@ import AppKit
 @MainActor
 final class SelectionRowView: NSTableRowView {
     override func drawSelection(in dirtyRect: NSRect) {
-        Palette.selection.setFill()
+        Colors.selection.setFill()
         NSBezierPath(roundedRect: bounds.insetBy(dx: 8, dy: 1), xRadius: 6, yRadius: 6).fill()
     }
 }

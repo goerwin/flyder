@@ -3,7 +3,7 @@ import AppKit
 /// Shared colors. They adapt to light/dark mode and to "Increase contrast", and text
 /// colors keep at least WCAG AA contrast (4.5:1) on the translucent window background.
 @MainActor
-enum Palette {
+enum Colors {
     /// Muted text and icons (inactive tabs, folder paths, the title).
     /// The system's `secondaryLabelColor` drops to about 2.3:1 over our translucent
     /// background, so this one is a bit stronger.

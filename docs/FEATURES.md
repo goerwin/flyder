@@ -13,7 +13,7 @@ Targets are relative to an empty AppKit app measured on the same Mac (`BenchBase
 - [ ] Cmd+P results update within 16ms per keystroke on a 50k-file repo.
 - [ ] `make bench` measures all of these and fails when a target is missed.
 
-End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10, F12, F14-F17, F25, F27 and F29.
+End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10, F12, F14-F17, F25, F27, F29, F31 and F33.
 `make test-release` checks speed budgets in optimized builds (debug builds are much slower).
 
 ### F2 - Quit saves everything (hot exit)
@@ -149,6 +149,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10, F12, F14-F1
 
 ### F25 - Sidebar
 - [ ] Cmd+B toggles the sidebar in folder windows. It is disabled in loose-file windows.
+- [ ] Each window has one root folder, whose name is shown as a plain label at the top of the sidebar.
 - [ ] Expanded folders are remembered per window.
 - [ ] The active file is highlighted in the tree, with its parents expanded and the row scrolled into view.
 - [ ] Folders come first, names sort like Finder, and gitignored and hidden files are left out (F29).
@@ -164,6 +165,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10, F12, F14-F1
 - [ ] In folder windows, it fuzzy-searches the folder's files.
 - [ ] In loose-file windows, it searches only that window's open tabs.
 - [ ] Enter opens the selection as a preview tab (F14).
+- [ ] Results show the file name, then its folder.
 
 ### F28 - Cmd+Shift+F folder search
 - [ ] Opens a search panel on the right (folder windows only).
@@ -183,9 +185,10 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10, F12, F14-F1
 ## Commands & config
 
 ### F31 - Command list & palette
-- [ ] Every action is one command in a single list.
-- [ ] Menus, shortcuts and the Cmd+Shift+P palette all come from that list.
-- [ ] The palette fuzzy-filters commands and shows their shortcuts.
+- [ ] Every action is one command in a single list: Flyder's own menu items (items macOS adds aren't commands).
+- [ ] The palette and the menus show the same commands and shortcuts.
+- [ ] The palette fuzzy-filters commands, shows their shortcuts, and only lists commands available right now.
+- [ ] Like VS Code, Cmd+P searches files, and typing ">" switches to commands. Removing the ">" goes back to files. Cmd+Shift+P opens it with ">" already typed.
 
 ### F32 - Config file
 - [ ] Cmd+, opens `~/.config/flyder/config.json` in Flyder.
@@ -201,6 +204,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10, F12, F14-F1
 - [ ] Selection (tabs, sidebar, picker) is a background color only, never bolder text or borders.
 - [ ] "Increase contrast" makes muted text and selection stronger; "Reduce transparency" makes the background solid (AppKit).
 - [ ] Layout like VS Code: a full-width title bar (window controls, then the active file's full name and folder, centered), the sidebar below it on the left, and the tab bar above the editor on the right.
+- [ ] The title shows the active file's path relative to the folder, then the folder name ("docs/a.md - notes"). Files outside the folder, and files in loose windows, show their full path ("~/x.md").
 - [ ] The title bar drags the window, and double-clicking it follows the system setting (zoom or minimize).
 - [ ] Translucent background (dark: HUD glass, light: frosted popover material) that turns nearly solid when the window isn't focused.
 - [ ] Default text: SF Mono 15, 1.4 line height, in a centered ~80-character column on wide windows.

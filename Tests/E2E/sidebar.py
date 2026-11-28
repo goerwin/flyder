@@ -16,7 +16,7 @@ def click_row(name):
     i = rows().index(name) + 1
     x, y = map(int, ui(f"get position of row {i} of {OUTLINE}").split(", "))
     ui("set frontmost to true"); sh(f"{E}/click", str(x + 60), str(y + 12)); time.sleep(0.6)
-def sidebar_menu(): return ui('get {name, enabled} of menu item 1 of menu "View" of menu bar 1')
+def sidebar_menu(): return ui('get {name, enabled} of (first menu item of menu "View" of menu bar 1 whose name ends with "Sidebar")')
 ok = True
 def check(name, cond, detail=""):
     global ok; ok &= bool(cond); print(("PASS " if cond else "FAIL ") + name + (f"  [{detail}]" if detail else ""))

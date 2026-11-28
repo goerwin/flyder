@@ -22,7 +22,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     /// Session state of tabs not loaded yet. Tabs load lazily when activated (F3, speed).
     private var pendingStates: [UUID: TabSession]
     private let workspaceView = WorkspaceView()
-    private let quickOpen = QuickOpen()
+    private let palette = Palette()
     /// Folder windows only.
     private let folderIndex: FolderIndex?
     private let sidebar: SidebarView?
@@ -34,7 +34,8 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     init(session: WindowSession, fileLister: FileLister) {
         folderIndex = session.folder.map { FolderIndex(folder: $0, lister: fileLister) }
         sidebarState = session.sidebar ?? SidebarSession()
-        sidebar = session.folder == nil ? nil : SidebarView(expanded: Set(sidebarState.expanded))
+        let expanded = Set(sidebarState.expanded)
+        sidebar = session.folder.map { SidebarView(title: ($0 as NSString).lastPathComponent, expanded: expanded) }
         id = session.id
         folder = session.folder
         tabs = session.tabs
@@ -244,8 +245,11 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
                 isActive: tab.id == tabs.activeID
             )
         })
-        let active = tabs.active.flatMap { documents[$0.id] }
-        let title = [active?.title, folder.map { ($0 as NSString).lastPathComponent }]
+        // The active file relative to the folder (full path when outside it), then the folder.
+        let activeName = tabs.active.map { tab in
+            tab.path.map { DisplayPath.string(for: $0, folder: folder) } ?? documents[tab.id]?.title ?? "Untitled"
+        }
+        let title = [activeName, folder.map { ($0 as NSString).lastPathComponent }]
             .compactMap { $0 }.joined(separator: " - ")
         window?.title = title
         workspaceView.titleBar.title = title
@@ -261,9 +265,15 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
 
     // MARK: Tab actions
 
-    /// Cmd+P (F27): picks a file and opens it as a preview tab.
-    @objc func goToFile(_ sender: Any?) {
-        quickOpen.show(
+    /// Cmd+P (F27): picks a file and opens it as a preview tab. Typing ">" switches to commands.
+    @objc func goToFile(_ sender: Any?) { showPalette(.files) }
+
+    /// Cmd+Shift+P (F31): the palette in command mode.
+    @objc func showCommandPalette(_ sender: Any?) { showPalette(.commands) }
+
+    private func showPalette(_ mode: Palette.Mode) {
+        palette.show(
+            mode,
             over: workspaceView,
             index: folderIndex,
             openPaths: tabs.tabs.compactMap(\.path),

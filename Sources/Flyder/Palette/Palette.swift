@@ -1,22 +1,43 @@
 import AppKit
 import FlyderCore
 
-/// Shows the Cmd+P picker over one window (F27).
+/// The palette over one window, like VS Code's: Cmd+P searches files (F27), and a
+/// leading ">" (or Cmd+Shift+P) switches it to commands (F31). Removing the ">" goes
+/// back to files.
 @MainActor
-final class QuickOpen {
+final class Palette {
+    enum Mode {
+        case files, commands
+    }
+
+    static let commandPrefix = ">"
+
     private let finder = FileFinder()
-    private var view: QuickOpenView?
+    private var view: PaletteView?
+    /// Snapshot taken when the palette opens, while the editor still has focus, so
+    /// commands like Copy are validated against the editor, not the search field.
+    private var commands: [MenuCommand] = []
 
     var isShown: Bool { view != nil }
 
     /// - Parameters:
     ///   - index: the window's folder files, or nil for a loose-file window (searches `openPaths` only).
     ///   - openPaths: absolute paths of the open tabs, shown first.
-    ///   - open: called with the chosen absolute path.
-    ///   - didClose: called after the picker closes, to give focus back.
-    func show(over host: NSView, index: FolderIndex?, openPaths: [String], open: @escaping (String) -> Void, didClose: @escaping () -> Void) {
-        if let view { return view.focus() }
-        let view = QuickOpenView(placeholder: index == nil ? "Search open files" : "Search files by name")
+    ///   - open: called with the chosen file's absolute path.
+    ///   - didClose: called after the palette closes, to give focus back.
+    func show(
+        _ mode: Mode, over host: NSView, index: FolderIndex?, openPaths: [String],
+        open: @escaping (String) -> Void, didClose: @escaping () -> Void
+    ) {
+        let query = mode == .commands ? Self.commandPrefix : ""
+        if let view { return view.setQuery(query) }
+        commands = MenuCommands.available(in: NSApp.mainMenu, excluding: [
+            #selector(WorkspaceWindowController.goToFile(_:)),
+            #selector(WorkspaceWindowController.showCommandPalette(_:))
+        ])
+        let view = PaletteView(placeholder: index == nil
+            ? "Search open files (type > for commands)"
+            : "Search files by name (type > for commands)")
         view.translatesAutoresizingMaskIntoConstraints = false
         host.addSubview(view)
         NSLayoutConstraint.activate([
@@ -27,19 +48,20 @@ final class QuickOpen {
         ])
         self.view = view
 
-        let pinned = openPaths.map { index?.relativePath(of: $0) ?? $0 }
-        let finder = finder
-        view.search = { query in
-            // Shows the last listing right away; `refresh` below reruns the query when a fresh one lands.
-            let files = index?.files ?? openPaths
-            return await Task.detached { finder.search(query, in: files, pinned: pinned) }.value
+        view.search = { [weak self] query in
+            guard let self else { return [] }
+            if query.hasPrefix(Self.commandPrefix) {
+                return await commandRows(String(query.dropFirst(Self.commandPrefix.count)))
+            }
+            return await fileRows(query, index: index, openPaths: openPaths, open: open)
         }
-        view.onOpen = { [weak self] match in
+        view.onChoose = { [weak self] row in
             self?.close(then: didClose)
-            open(index?.absolutePath(of: match.path) ?? match.path)
+            row.run()
         }
         view.onClose = { [weak self] in self?.close(then: didClose) }
         view.focus()
+        view.setQuery(query)
 
         if let index {
             Task { [weak self] in
@@ -49,9 +71,48 @@ final class QuickOpen {
         }
     }
 
+    private func commandRows(_ query: String) async -> [PaletteView.Row] {
+        let commands = commands
+        let titles = commands.map(\.title)
+        let finder = finder
+        let matches = await Task.detached { finder.search(query, in: titles, limit: titles.count) }.value
+        let byTitle = Dictionary(commands.map { ($0.title, $0) }, uniquingKeysWith: { first, _ in first })
+        return matches.compactMap { match in
+            guard let command = byTitle[match.path] else { return nil }
+            return PaletteView.Row(title: command.title, highlights: match.highlights, shortcut: command.shortcut) {
+                command.run()
+            }
+        }
+    }
+
+    private func fileRows(_ query: String, index: FolderIndex?, openPaths: [String], open: @escaping (String) -> Void) async -> [PaletteView.Row] {
+        // Uses the last listing right away; `refresh` reruns the query when a fresh one lands.
+        let files = index?.files ?? openPaths
+        let pinned = openPaths.map { index?.relativePath(of: $0) ?? $0 }
+        let finder = finder
+        let matches = await Task.detached { finder.search(query, in: files, pinned: pinned) }.value
+        return matches.map { match in
+            let path = match.path as NSString
+            let name = path.lastPathComponent
+            let nameStart = match.path.count - name.count
+            // Only matches inside the file name are highlighted.
+            let highlights = match.highlights.compactMap { range -> Range<Int>? in
+                guard range.upperBound > nameStart else { return nil }
+                return max(range.lowerBound - nameStart, 0)..<(range.upperBound - nameStart)
+            }
+            let folder = index == nil
+                ? DisplayPath.string(for: path.deletingLastPathComponent, folder: nil)
+                : path.deletingLastPathComponent
+            return PaletteView.Row(title: name, highlights: highlights, detail: folder) {
+                open(index?.absolutePath(of: match.path) ?? match.path)
+            }
+        }
+    }
+
     private func close(then didClose: () -> Void) {
         view?.removeFromSuperview()
         view = nil
+        commands = []
         didClose()
     }
 }
