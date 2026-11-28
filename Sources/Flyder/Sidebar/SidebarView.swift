@@ -29,12 +29,11 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
     /// Expanded folders, relative to the window's folder.
     private(set) var expanded: Set<String>
     private let header = NSTextField(labelWithString: "")
-    /// The list's top, relative to the folder name's center (see `show(_:)`).
-    private lazy var treeTop = scrollView.topAnchor.constraint(equalTo: header.centerYAnchor, constant: outline.rowHeight / 2)
     /// Shown instead of the tree when the folder is gone (F23).
     private let message = NSTextField(wrappingLabelWithString: "")
     private let outline = SidebarOutlineView()
     private let scrollView = NSScrollView()
+    private let clipView = TopTrimmedClipView()
     private var roots: [Item] = []
     private var itemsByPath: [String: Item] = [:]
     private var revealedPath: String?
@@ -77,11 +76,14 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
         outline.menu = NSMenu()
         outline.menu?.delegate = self
         outline.setAccessibilityLabel("Files")
+        scrollView.contentView = clipView
         scrollView.documentView = outline
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true
         scrollView.useThinScrollers()
         scrollView.autohidesScrollers = true
+        scrollView.wantsLayer = true
+        scrollView.layer?.mask = edgeFade
         scrollView.automaticallyAdjustsContentInsets = false
         scrollView.contentInsets = NSEdgeInsets(top: 0, left: 0, bottom: 6, right: 0)
         for view in [header, scrollView, message] {
@@ -89,10 +91,12 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
             addSubview(view)
         }
         NSLayoutConstraint.activate([
-            header.topAnchor.constraint(equalTo: topAnchor, constant: 10),
+            // On the same baseline as the tab titles beside it.
+            header.topAnchor.constraint(equalTo: topAnchor, constant: 11),
             header.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
             header.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -12),
-            treeTop,
+            // The folder name sits one row above the first row.
+            scrollView.topAnchor.constraint(equalTo: header.centerYAnchor, constant: outline.rowHeight / 2),
             scrollView.bottomAnchor.constraint(equalTo: bottomAnchor),
             scrollView.leadingAnchor.constraint(equalTo: leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -106,6 +110,28 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
     required init?(coder: NSCoder) { fatalError() }
 
     /// The root folder's name, shown above the tree.
+    /// Rows fade out near the list's top and bottom edges while scrolling, instead of being
+    /// cut off sharply. At rest the fades only cover the rows' empty edges.
+    private let edgeFade: CAGradientLayer = {
+        let fade = CAGradientLayer()
+        fade.colors = [NSColor.clear, .black, .black, .clear].map(\.cgColor)
+        return fade
+    }()
+
+    private static let fadeHeight: CGFloat = 5
+
+    override func layout() {
+        super.layout()
+        let bounds = scrollView.bounds
+        guard bounds.height > 0 else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        edgeFade.frame = bounds
+        let edge = min(Self.fadeHeight / bounds.height, 0.5)
+        edgeFade.locations = [0, edge, 1 - edge, 1].map { NSNumber(value: Double($0)) }
+        CATransaction.commit()
+    }
+
     var title: String {
         get { header.stringValue }
         set {
@@ -129,8 +155,8 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
         isRestoring = true
         outline.reloadData()
         // The source list style starts its rows a little below the top (10pt on macOS 26).
-        // Move the list up by that much, so the folder name sits one row above the first row.
-        if outline.numberOfRows > 0 { treeTop.constant = outline.rowHeight / 2 - outline.rect(ofRow: 0).minY }
+        // Scroll that space out of view, so the first row sits one row below the folder name.
+        if outline.numberOfRows > 0 { clipView.hiddenTop = outline.rect(ofRow: 0).minY }
         for path in expanded.sorted() {
             if let item = itemsByPath[path] { outline.expandItem(item) }
         }
@@ -141,7 +167,8 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
         let revealed = revealedPath
         let isNew = needsReveal
         revealedPath = nil
-        scrollView.contentView.scroll(to: scroll)
+        // Kept within the scrollable range, which starts below the hidden top space.
+        clipView.scroll(to: clipView.constrainBoundsRect(NSRect(origin: scroll, size: clipView.bounds.size)).origin)
         scrollView.reflectScrolledClipView(scrollView.contentView)
         reveal(revealed, scroll: isNew, expand: isNew)
     }
@@ -387,5 +414,24 @@ private final class SidebarCell: NSTableCellView {
         label.textColor = node.isIgnored ? Colors.secondaryText : .labelColor
         label.setAccessibilityHelp(node.isIgnored ? "Ignored" : nil)
         icon.image = NSImage(systemSymbolName: node.isFolder ? "folder" : "doc.text", accessibilityDescription: nil)
+    }
+}
+
+/// A clip view that never scrolls above `hiddenTop`, so empty space at the top of the
+/// list stays out of view.
+private final class TopTrimmedClipView: NSClipView {
+    var hiddenTop: CGFloat = 0 {
+        didSet {
+            guard hiddenTop != oldValue else { return }
+            scroll(to: constrainBoundsRect(bounds).origin)
+            enclosingScrollView?.reflectScrolledClipView(self)
+        }
+    }
+
+    override func constrainBoundsRect(_ proposedBounds: NSRect) -> NSRect {
+        var rect = super.constrainBoundsRect(proposedBounds)
+        // The list is flipped: y grows downward.
+        rect.origin.y = max(rect.origin.y, hiddenTop)
+        return rect
     }
 }

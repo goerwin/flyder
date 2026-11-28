@@ -1,9 +1,9 @@
 import AppKit
 
 /// Window layout, like VS Code: a full-width title bar (window controls and the
-/// active file's full name), then the sidebar on the left and, to its right, a rounded
+/// active file's full name), then the sidebar card on the left and, to its right, a rounded
 /// card holding the tab bar and the active editor, and a full-width status bar at the
-/// bottom. The frame is translucent; the card is a little lighter.
+/// bottom. The frame is translucent; the cards are a little lighter.
 @MainActor
 final class WorkspaceView: NSVisualEffectView {
     static let titleBarHeight: CGFloat = 38
@@ -19,19 +19,19 @@ final class WorkspaceView: NSVisualEffectView {
     var onDropPaths: (([String]) -> Void)?
     /// Called while the user drags the sidebar edge, with the new width.
     var onSidebarResize: ((CGFloat) -> Void)?
-    private let sidebarSlot = NSView()
+    /// The sidebar's own card, fainter than the editor's.
+    private let sidebarSlot = CardView(background: Colors.sidebarCard)
     private let resizeHandle = SidebarResizeHandle()
     private var sidebarWidth: NSLayoutConstraint!
     static let rightPanelWidth: CGFloat = 340
     /// Holds the folder search panel (F28), on the right below the title bar.
     private let rightSlot = NSView()
     private var rightWidth: NSLayoutConstraint!
-    /// Space between the editor card and the window's edges, same as the sidebar's
-    /// selection inset.
+    /// Space between the cards, and between them and the window's edges.
     static let cardMargin: CGFloat = 10
     /// The rounded card around the tab bar and the editor.
-    private let card = CardView()
-    /// The card's left edge: on the sidebar's edge, or `cardMargin` in when it's hidden.
+    private let card = CardView(background: Colors.card)
+    /// The card's left edge: `cardMargin` after the sidebar card, or on the hidden one's spot.
     private var cardLeading: NSLayoutConstraint!
     /// Holds the tab bar and the editor, inside the card.
     private let mainColumn = NSView()
@@ -51,7 +51,7 @@ final class WorkspaceView: NSVisualEffectView {
         }
         mainColumn.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(mainColumn)
-        cardLeading = card.leadingAnchor.constraint(equalTo: sidebarSlot.trailingAnchor, constant: Self.cardMargin)
+        cardLeading = card.leadingAnchor.constraint(equalTo: sidebarSlot.trailingAnchor)
         for view in [tabBar, barSlot] {
             view.translatesAutoresizingMaskIntoConstraints = false
             mainColumn.addSubview(view)
@@ -66,7 +66,7 @@ final class WorkspaceView: NSVisualEffectView {
         resizeHandle.onDrag = { [weak self] x in
             guard let self else { return }
             let maxWidth = min(Self.sidebarWidthRange.upperBound, bounds.width - 300)
-            let width = min(max(x, Self.sidebarWidthRange.lowerBound), max(maxWidth, Self.sidebarWidthRange.lowerBound))
+            let width = min(max(x - Self.cardMargin, Self.sidebarWidthRange.lowerBound), max(maxWidth, Self.sidebarWidthRange.lowerBound))
             sidebarWidth.constant = width
             onSidebarResize?(width)
         }
@@ -76,12 +76,13 @@ final class WorkspaceView: NSVisualEffectView {
             titleBar.trailingAnchor.constraint(equalTo: trailingAnchor),
             titleBar.heightAnchor.constraint(equalToConstant: Self.titleBarHeight),
             sidebarSlot.topAnchor.constraint(equalTo: titleBar.bottomAnchor),
-            sidebarSlot.leadingAnchor.constraint(equalTo: leadingAnchor),
+            sidebarSlot.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.cardMargin),
             sidebarSlot.bottomAnchor.constraint(equalTo: statusBar.topAnchor),
             sidebarWidth,
             resizeHandle.topAnchor.constraint(equalTo: titleBar.bottomAnchor),
             resizeHandle.bottomAnchor.constraint(equalTo: statusBar.topAnchor),
-            resizeHandle.centerXAnchor.constraint(equalTo: sidebarSlot.trailingAnchor),
+            // In the gap between the two cards.
+            resizeHandle.centerXAnchor.constraint(equalTo: sidebarSlot.trailingAnchor, constant: Self.cardMargin / 2),
             resizeHandle.widthAnchor.constraint(equalToConstant: 8),
             card.topAnchor.constraint(equalTo: titleBar.bottomAnchor),
             cardLeading,
@@ -130,7 +131,7 @@ final class WorkspaceView: NSVisualEffectView {
         sidebarSlot.isHidden = width == nil
         resizeHandle.isHidden = width == nil
         sidebarWidth.constant = width ?? 0
-        cardLeading.constant = width == nil ? Self.cardMargin : 0
+        cardLeading.constant = width == nil ? 0 : Self.cardMargin
     }
 
     /// Shows `panel` on the right, or hides the right panel when nil.
@@ -284,11 +285,14 @@ private final class SidebarResizeHandle: NSView {
 
 }
 
-/// The rounded, slightly lighter card around the tab bar and the editor.
+/// A rounded, slightly lighter card (around the sidebar, and the tab bar and editor).
 @MainActor
 private final class CardView: NSView {
-    override init(frame: NSRect) {
-        super.init(frame: frame)
+    private let background: NSColor
+
+    init(background: NSColor) {
+        self.background = background
+        super.init(frame: .zero)
         wantsLayer = true
         layer?.cornerRadius = 9
         layer?.cornerCurve = .continuous
@@ -302,7 +306,7 @@ private final class CardView: NSView {
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
-        layer?.backgroundColor = Colors.card.cgColor
+        layer?.backgroundColor = background.cgColor
         layer?.borderColor = Colors.cardBorder.cgColor
     }
 }

@@ -131,6 +131,14 @@ final class EditorTextView: NSTextView {
         setSelectedRange(NSRange(location: deleted.location, length: 0))
     }
 
+    /// Space between the editor's edges and the text, the same on all four sides.
+    static let edgeInset: CGFloat = 16
+
+    /// The left inset holds the line numbers (when shown), so the text starts after them.
+    override var textContainerOrigin: NSPoint {
+        NSPoint(x: Self.edgeInset + gutterWidth, y: textContainerInset.height)
+    }
+
     // MARK: Line numbers (F24)
 
     /// Where each line starts, kept up to date on every edit.

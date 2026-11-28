@@ -5,9 +5,6 @@ import FlyderCore
 /// Never read `textView.layoutManager`: on macOS 26+ it silently switches the view to TextKit 1.
 @MainActor
 final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
-    /// Space left and right of the text; line numbers sit in the left one.
-    static let sideInset: CGFloat = 32
-
     private let scrollView: NSScrollView
     private let textView: EditorTextView
     var onTextChange: (() -> Void)?
@@ -161,16 +158,24 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         if wrap { textView.setFrameSize(NSSize(width: scrollView.contentSize.width, height: textView.frame.height)) }
     }
 
-    /// Text fills the editor's width, like VS Code. Line numbers (when shown) sit at the left edge.
+    /// The same space between the text and all four edges (see `EditorTextView.textContainerOrigin`).
     private func updateInset() {
-        let side = max(Self.sideInset, textView.gutterWidth + 16)
-        textView.textContainerInset = NSSize(width: side, height: 8)
+        // The container is the view's width less twice the inset's width: the left side
+        // (inset and line numbers) and the right side (inset) add up to that.
+        // TextKit puts a line's extra height inside it, so the top and bottom insets leave
+        // that part out.
+        textView.textContainerInset = NSSize(
+            width: EditorTextView.edgeInset + textView.gutterWidth / 2,
+            height: EditorTextView.edgeInset - textView.textLift
+        )
         textView.layoutGutter()
     }
 
     private func configure() {
         textView.isRichText = false
         textView.importsGraphics = false
+        // The text starts right at the inset, with no extra padding.
+        textView.textContainer?.lineFragmentPadding = 0
         textView.allowsUndo = true
         textView.usesFindBar = true
         textView.isIncrementalSearchingEnabled = true

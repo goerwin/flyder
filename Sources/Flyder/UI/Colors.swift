@@ -58,6 +58,13 @@ enum Colors {
             : NSColor.white.withAlphaComponent(0.7)
     }
 
+    /// The sidebar's card: fainter than the editor's, so the editor stays the main surface.
+    static let sidebarCard = NSColor(name: "FlyderSidebarCard") { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? NSColor.white.withAlphaComponent(0.025)
+            : NSColor.white.withAlphaComponent(0.35)
+    }
+
     static let cardBorder = NSColor(name: "FlyderCardBorder") { appearance in
         appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
             ? NSColor.white.withAlphaComponent(0.07)

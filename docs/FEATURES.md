@@ -241,7 +241,9 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] Selection (tabs, sidebar, picker) is a background color only, never bolder text or borders.
 - [ ] "Increase contrast" makes muted text and selection stronger; "Reduce transparency" makes the background solid (AppKit).
 - [ ] Layout like VS Code: a full-width title bar (window controls, then the active file's full name and folder, centered), the sidebar below it on the left, and the tab bar above the editor on the right, with a full-width status bar at the bottom.
-- [ ] The tab bar and editor sit in a rounded card, a little lighter than the translucent frame around it, 10pt from the window's edges.
+- [ ] The tab bar and editor sit in a rounded card, a little lighter than the translucent frame around it. The sidebar has its own fainter card. Cards are 10pt from the window's edges and from each other.
+- [ ] The editor's text keeps the same 16pt from all four card edges (line numbers, when shown, start there).
+- [ ] The folder name sits one row above the tree, on the tab titles' baseline. Scrolled rows fade out at a clean edge below it.
 - [ ] Flyder's accent is indigo (the caret in the app icon): the text caret, text selection and search highlights use it.
 - [ ] Scrollbars are thin and square like Cursor's: no rail, a translucent thumb (brighter on hover) that fades when idle.
 - [ ] The title shows the active file's path relative to the folder, then the folder name ("docs/a.md - notes"). Files outside the folder, and files in loose windows, show their full path ("~/x.md").
