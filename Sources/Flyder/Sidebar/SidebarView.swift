@@ -1,0 +1,230 @@
+import AppKit
+import FlyderCore
+
+/// The folder tree on the left of a folder window (F25).
+/// A click opens a file as a preview tab, a double-click (or Return) opens it for good.
+@MainActor
+final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate {
+    /// Relative path of the file to open, and whether it's a preview.
+    var onOpen: ((String, Bool) -> Void)?
+    /// The set of expanded folders changed.
+    var onExpandedChange: (() -> Void)?
+
+    /// Expanded folders, relative to the window's folder.
+    private(set) var expanded: Set<String>
+    private let outline = SidebarOutlineView()
+    private let scrollView = NSScrollView()
+    private var roots: [Item] = []
+    private var itemsByPath: [String: Item] = [:]
+    private var revealedPath: String?
+    /// Expansion changes made by code (restoring, revealing) aren't the user's choice.
+    private var isRestoring = false
+
+    init(expanded: Set<String>) {
+        self.expanded = expanded
+        super.init(frame: .zero)
+        let column = NSTableColumn(identifier: .init("name"))
+        outline.addTableColumn(column)
+        outline.outlineTableColumn = column
+        outline.headerView = nil
+        outline.style = .sourceList
+        outline.backgroundColor = .clear
+        outline.rowHeight = 26
+        outline.indentationPerLevel = 14
+        outline.dataSource = self
+        outline.delegate = self
+        outline.target = self
+        outline.action = #selector(clicked)
+        outline.doubleAction = #selector(doubleClicked)
+        outline.onReturn = { [weak self] in self?.openSelected(preview: false) }
+        outline.setAccessibilityLabel("Files")
+        scrollView.documentView = outline
+        scrollView.drawsBackground = false
+        scrollView.hasVerticalScroller = true
+        scrollView.autohidesScrollers = true
+        scrollView.scrollerStyle = .overlay
+        scrollView.automaticallyAdjustsContentInsets = false
+        scrollView.contentInsets = NSEdgeInsets(top: 6, left: 0, bottom: 6, right: 0)
+        scrollView.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(scrollView)
+        NSLayoutConstraint.activate([
+            scrollView.topAnchor.constraint(equalTo: topAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: bottomAnchor),
+            scrollView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: trailingAnchor)
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    /// Replaces the tree, keeping expanded folders, the highlighted file and the scroll position.
+    func show(_ tree: [FileNode]) {
+        let scroll = scrollView.contentView.bounds.origin
+        itemsByPath = [:]
+        roots = tree.map { Item($0, index: &itemsByPath) }
+        isRestoring = true
+        outline.reloadData()
+        for path in expanded.sorted() {
+            if let item = itemsByPath[path] { outline.expandItem(item) }
+        }
+        isRestoring = false
+        expanded = expanded.filter { itemsByPath[$0] != nil }
+        let revealed = revealedPath
+        revealedPath = nil
+        reveal(revealed, scroll: false)
+        scrollView.contentView.scroll(to: scroll)
+        scrollView.reflectScrolledClipView(scrollView.contentView)
+    }
+
+    /// Highlights the active file: expands its folders and scrolls it into view.
+    func reveal(_ path: String?, scroll: Bool = true) {
+        guard path != revealedPath else { return }
+        revealedPath = path
+        guard let path, let item = itemsByPath[path] else {
+            outline.deselectAll(nil)
+            return
+        }
+        isRestoring = true
+        for folder in FileTree.ancestors(of: path) {
+            if let parent = itemsByPath[folder] {
+                outline.expandItem(parent)
+                expanded.insert(folder)
+            }
+        }
+        isRestoring = false
+        let row = outline.row(forItem: item)
+        outline.selectRowIndexes([row], byExtendingSelection: false)
+        if scroll { outline.scrollRowToVisible(row) }
+        onExpandedChange?()
+    }
+
+    func focus() { window?.makeFirstResponder(outline) }
+
+    // MARK: Actions
+
+    @objc private func clicked() {
+        guard let item = outline.item(atRow: outline.clickedRow) as? Item else { return }
+        if item.node.isFolder {
+            outline.isItemExpanded(item) ? outline.animator().collapseItem(item) : outline.animator().expandItem(item)
+        } else {
+            open(item, preview: true)
+        }
+    }
+
+    @objc private func doubleClicked() {
+        guard let item = outline.item(atRow: outline.clickedRow) as? Item, !item.node.isFolder else { return }
+        open(item, preview: false)
+    }
+
+    private func openSelected(preview: Bool) {
+        guard let item = outline.item(atRow: outline.selectedRow) as? Item else { return }
+        if item.node.isFolder {
+            outline.isItemExpanded(item) ? outline.collapseItem(item) : outline.expandItem(item)
+        } else {
+            open(item, preview: preview)
+        }
+    }
+
+    private func open(_ item: Item, preview: Bool) {
+        revealedPath = item.node.path
+        onOpen?(item.node.path, preview)
+    }
+
+    // MARK: NSOutlineViewDataSource, NSOutlineViewDelegate
+
+    func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
+        (item as? Item)?.children.count ?? roots.count
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
+        (item as? Item)?.children[index] ?? roots[index]
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool {
+        (item as? Item)?.node.isFolder == true
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
+        guard let item = item as? Item else { return nil }
+        let cell = outlineView.makeView(withIdentifier: SidebarCell.identifier, owner: nil) as? SidebarCell ?? SidebarCell()
+        cell.show(item.node)
+        return cell
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? {
+        SelectionRowView()
+    }
+
+    func outlineViewItemDidExpand(_ notification: Notification) { trackExpansion(notification, isExpanded: true) }
+    func outlineViewItemDidCollapse(_ notification: Notification) { trackExpansion(notification, isExpanded: false) }
+
+    private func trackExpansion(_ notification: Notification, isExpanded: Bool) {
+        guard !isRestoring, let item = notification.userInfo?["NSObject"] as? Item else { return }
+        if isExpanded { expanded.insert(item.node.path) } else { expanded.remove(item.node.path) }
+        onExpandedChange?()
+    }
+
+    /// NSOutlineView needs reference-type items with stable identity.
+    private final class Item: NSObject {
+        let node: FileNode
+        let children: [Item]
+
+        init(_ node: FileNode, index: inout [String: Item]) {
+            self.node = node
+            children = node.children?.map { Item($0, index: &index) } ?? []
+            super.init()
+            index[node.path] = self
+        }
+    }
+}
+
+@MainActor
+private final class SidebarOutlineView: NSOutlineView {
+    var onReturn: (() -> Void)?
+
+    override func keyDown(with event: NSEvent) {
+        // Return (36) and keypad Enter (76) open the selected file.
+        if event.keyCode == 36 || event.keyCode == 76 { onReturn?() } else { super.keyDown(with: event) }
+    }
+}
+
+/// One row: an icon and the name.
+@MainActor
+private final class SidebarCell: NSTableCellView {
+    static let identifier = NSUserInterfaceItemIdentifier("SidebarCell")
+    private let icon = NSImageView()
+    private let label = NSTextField(labelWithString: "")
+
+    init() {
+        super.init(frame: .zero)
+        identifier = Self.identifier
+        // Not assigned to `textField`/`imageView`: AppKit would restyle them (bolder,
+        // white) in selected rows, and selection must only change the background.
+        label.textColor = .labelColor
+        icon.symbolConfiguration = .init(pointSize: 12, weight: .regular)
+        icon.contentTintColor = Palette.secondaryText
+        label.font = .systemFont(ofSize: 13)
+        label.lineBreakMode = .byTruncatingMiddle
+        for view in [icon, label] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
+            icon.centerYAnchor.constraint(equalTo: centerYAnchor),
+            icon.widthAnchor.constraint(equalToConstant: 16),
+            label.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 6),
+            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
+            label.centerYAnchor.constraint(equalTo: centerYAnchor)
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    func show(_ node: FileNode) {
+        label.stringValue = node.name
+        icon.image = NSImage(systemSymbolName: node.isFolder ? "folder" : "doc.text", accessibilityDescription: nil)
+    }
+}

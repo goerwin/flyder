@@ -18,13 +18,33 @@ public struct WindowSession: Codable, Equatable, Sendable {
     public var frame: [Double]?
     public var tabs: TabList
     public var tabStates: [UUID: TabSession]
+    /// Nil in sessions saved before the sidebar existed.
+    public var sidebar: SidebarSession?
 
-    public init(id: UUID = UUID(), folder: String? = nil, frame: [Double]? = nil, tabs: TabList = TabList(), tabStates: [UUID: TabSession] = [:]) {
+    public init(
+        id: UUID = UUID(), folder: String? = nil, frame: [Double]? = nil, tabs: TabList = TabList(),
+        tabStates: [UUID: TabSession] = [:], sidebar: SidebarSession? = nil
+    ) {
         self.id = id
         self.folder = folder
         self.frame = frame
         self.tabs = tabs
         self.tabStates = tabStates
+        self.sidebar = sidebar
+    }
+}
+
+/// Sidebar state of a folder window (F25).
+public struct SidebarSession: Codable, Equatable, Sendable {
+    public var isVisible: Bool
+    public var width: Double
+    /// Expanded folders, relative to the window's folder.
+    public var expanded: [String]
+
+    public init(isVisible: Bool = true, width: Double = 240, expanded: [String] = []) {
+        self.isVisible = isVisible
+        self.width = width
+        self.expanded = expanded
     }
 }
 

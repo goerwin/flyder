@@ -51,6 +51,9 @@ enum MainMenu {
                 findItem("Use Selection for Find", .setSearchString, "e")
             ])
         ])
+        menu.addSubmenu("View", [
+            item("Hide Sidebar", #selector(WorkspaceWindowController.toggleFolderSidebar(_:)), "b")
+        ])
         menu.addSubmenu("Tab", [
             item("Next Tab", #selector(WorkspaceWindowController.selectNextTab(_:)), "\t", [.control]),
             item("Previous Tab", #selector(WorkspaceWindowController.selectPreviousTab(_:)), "\t", [.control, .shift]),

@@ -14,7 +14,7 @@ protocol WorkspaceWindowDelegate: AnyObject {
 
 /// One window: a folder or loose files, shown as tabs (F7).
 @MainActor
-final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
+final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
     let id: UUID
     let folder: String?
     private(set) var tabs: TabList
@@ -22,13 +22,19 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
     /// Session state of tabs not loaded yet. Tabs load lazily when activated (F3, speed).
     private var pendingStates: [UUID: TabSession]
     private let workspaceView = WorkspaceView()
-    private let quickOpen: QuickOpen
+    private let quickOpen = QuickOpen()
+    /// Folder windows only.
+    private let folderIndex: FolderIndex?
+    private let sidebar: SidebarView?
+    private var sidebarState: SidebarSession
     /// Set once the user confirmed closing, so the close isn't checked again.
     private var isCloseConfirmed = false
     weak var delegate: WorkspaceWindowDelegate?
 
     init(session: WindowSession, fileLister: FileLister) {
-        quickOpen = QuickOpen(lister: fileLister)
+        folderIndex = session.folder.map { FolderIndex(folder: $0, lister: fileLister) }
+        sidebarState = session.sidebar ?? SidebarSession()
+        sidebar = session.folder == nil ? nil : SidebarView(expanded: Set(sidebarState.expanded))
         id = session.id
         folder = session.folder
         tabs = session.tabs
@@ -61,8 +67,64 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
             self?.tabs.move(id, to: index)
             self?.refresh()
         }
+        setUpSidebar()
         if let active = tabs.active { activate(active.id) }
         refresh()
+    }
+
+    private func setUpSidebar() {
+        guard let sidebar, let folderIndex else { return }
+        workspaceView.setSidebar(sidebar)
+        workspaceView.showSidebar(width: sidebarState.isVisible ? sidebarState.width : nil)
+        sidebar.onOpen = { [weak self] path, preview in
+            guard let self else { return }
+            do {
+                try open(path: folderIndex.absolutePath(of: path), preview: preview)
+                // A single click previews and keeps the keyboard in the tree, like VS Code.
+                if preview { sidebar.focus() }
+            } catch {
+                presentError(error)
+            }
+        }
+        sidebar.onExpandedChange = { [weak self] in
+            guard let self else { return }
+            sidebarState.expanded = sidebar.expanded.sorted()
+            delegate?.workspaceDidChange(self)
+        }
+        workspaceView.onSidebarResize = { [weak self] width in
+            guard let self else { return }
+            sidebarState.width = width
+            delegate?.workspaceDidChange(self)
+        }
+        if sidebarState.isVisible { reloadSidebar() }
+    }
+
+    /// Lists the folder again and redraws the tree. There's no file watching yet (F23),
+    /// so this runs when the window becomes active or the sidebar is shown.
+    private func reloadSidebar() {
+        guard let sidebar, let folderIndex, sidebarState.isVisible else { return }
+        Task {
+            let files = await folderIndex.refresh()
+            let tree = await Task.detached { FileTree.build(from: files) }.value
+            sidebar.show(tree)
+        }
+    }
+
+    /// Cmd+B (F25), folder windows only.
+    @objc func toggleFolderSidebar(_ sender: Any?) {
+        guard sidebar != nil else { return }
+        sidebarState.isVisible.toggle()
+        workspaceView.showSidebar(width: sidebarState.isVisible ? sidebarState.width : nil)
+        reloadSidebar()
+        delegate?.workspaceDidChange(self)
+    }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(toggleFolderSidebar(_:)) {
+            menuItem.title = sidebarState.isVisible && sidebar != nil ? "Hide Sidebar" : "Show Sidebar"
+            return sidebar != nil
+        }
+        return true
     }
 
     @available(*, unavailable)
@@ -79,7 +141,8 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
             folder: folder,
             frame: [frame.origin.x, frame.origin.y, frame.width, frame.height],
             tabs: tabs,
-            tabStates: states.filter { id, _ in tabs.tabs.contains { $0.id == id } }
+            tabStates: states.filter { id, _ in tabs.tabs.contains { $0.id == id } },
+            sidebar: folder == nil ? nil : sidebarState
         )
     }
 
@@ -187,6 +250,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
         window?.title = title
         workspaceView.titleBar.title = title
         window?.isDocumentEdited = isDirty
+        sidebar?.reveal(tabs.active?.path.flatMap { folderIndex?.relativePath(of: $0) })
         delegate?.workspaceDidChange(self)
     }
 
@@ -201,7 +265,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
     @objc func goToFile(_ sender: Any?) {
         quickOpen.show(
             over: workspaceView,
-            folder: folder,
+            index: folderIndex,
             openPaths: tabs.tabs.compactMap(\.path),
             open: { [weak self] path in
                 do { try self?.open(path: path, preview: true) } catch { self?.presentError(error) }
@@ -286,6 +350,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
             do {
                 try document.save(to: url)
                 tabs.setPath(url.path, for: id)
+                reloadSidebar()
                 delegate?.workspace(self, didOpen: url.path)
                 refresh()
                 completion?(true)
@@ -352,5 +417,6 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func windowDidResize(_ notification: Notification) { delegate?.workspaceDidChange(self) }
+    func windowDidBecomeKey(_ notification: Notification) { reloadSidebar() }
     func windowDidMove(_ notification: Notification) { delegate?.workspaceDidChange(self) }
 }

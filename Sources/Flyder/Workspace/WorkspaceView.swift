@@ -8,8 +8,15 @@ final class WorkspaceView: NSVisualEffectView {
     static let titleBarHeight: CGFloat = 38
     static let tabBarHeight: CGFloat = 36
 
+    static let sidebarWidthRange: ClosedRange<CGFloat> = 160...500
+
     let titleBar = TitleBarView()
     let tabBar = TabBarView()
+    /// Called while the user drags the sidebar edge, with the new width.
+    var onSidebarResize: ((CGFloat) -> Void)?
+    private let sidebarSlot = NSView()
+    private let resizeHandle = SidebarResizeHandle()
+    private var sidebarWidth: NSLayoutConstraint!
     /// Holds the tab bar and the editor, to the right of the sidebar.
     let mainColumn = NSView()
     private var editor: NSView?
@@ -18,19 +25,37 @@ final class WorkspaceView: NSVisualEffectView {
         super.init(frame: .zero)
         blendingMode = .behindWindow
         state = .followsWindowActiveState
-        for view in [titleBar, mainColumn] {
+        for view in [titleBar, sidebarSlot, mainColumn, resizeHandle] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
         tabBar.translatesAutoresizingMaskIntoConstraints = false
         mainColumn.addSubview(tabBar)
+        sidebarWidth = sidebarSlot.widthAnchor.constraint(equalToConstant: 0)
+        sidebarSlot.isHidden = true
+        resizeHandle.isHidden = true
+        resizeHandle.onDrag = { [weak self] x in
+            guard let self else { return }
+            let maxWidth = min(Self.sidebarWidthRange.upperBound, bounds.width - 300)
+            let width = min(max(x, Self.sidebarWidthRange.lowerBound), max(maxWidth, Self.sidebarWidthRange.lowerBound))
+            sidebarWidth.constant = width
+            onSidebarResize?(width)
+        }
         NSLayoutConstraint.activate([
             titleBar.topAnchor.constraint(equalTo: topAnchor),
             titleBar.leadingAnchor.constraint(equalTo: leadingAnchor),
             titleBar.trailingAnchor.constraint(equalTo: trailingAnchor),
             titleBar.heightAnchor.constraint(equalToConstant: Self.titleBarHeight),
+            sidebarSlot.topAnchor.constraint(equalTo: titleBar.bottomAnchor),
+            sidebarSlot.leadingAnchor.constraint(equalTo: leadingAnchor),
+            sidebarSlot.bottomAnchor.constraint(equalTo: bottomAnchor),
+            sidebarWidth,
+            resizeHandle.topAnchor.constraint(equalTo: titleBar.bottomAnchor),
+            resizeHandle.bottomAnchor.constraint(equalTo: bottomAnchor),
+            resizeHandle.centerXAnchor.constraint(equalTo: sidebarSlot.trailingAnchor),
+            resizeHandle.widthAnchor.constraint(equalToConstant: 8),
             mainColumn.topAnchor.constraint(equalTo: titleBar.bottomAnchor),
-            mainColumn.leadingAnchor.constraint(equalTo: leadingAnchor),
+            mainColumn.leadingAnchor.constraint(equalTo: sidebarSlot.trailingAnchor),
             mainColumn.trailingAnchor.constraint(equalTo: trailingAnchor),
             mainColumn.bottomAnchor.constraint(equalTo: bottomAnchor),
             tabBar.topAnchor.constraint(equalTo: mainColumn.topAnchor),
@@ -42,6 +67,25 @@ final class WorkspaceView: NSVisualEffectView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    /// Places the sidebar (once) on the left, below the title bar.
+    func setSidebar(_ view: NSView) {
+        view.translatesAutoresizingMaskIntoConstraints = false
+        sidebarSlot.addSubview(view)
+        NSLayoutConstraint.activate([
+            view.topAnchor.constraint(equalTo: sidebarSlot.topAnchor),
+            view.bottomAnchor.constraint(equalTo: sidebarSlot.bottomAnchor),
+            view.leadingAnchor.constraint(equalTo: sidebarSlot.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo: sidebarSlot.trailingAnchor)
+        ])
+    }
+
+    /// Shows the sidebar at `width`, or hides it when nil.
+    func showSidebar(width: CGFloat?) {
+        sidebarSlot.isHidden = width == nil
+        resizeHandle.isHidden = width == nil
+        sidebarWidth.constant = width ?? 0
+    }
 
     /// Shows `view` as the editor, replacing the previous one.
     func showEditor(_ view: NSView?) {
@@ -77,7 +121,7 @@ final class TitleBarView: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         label.font = .systemFont(ofSize: 12, weight: .medium)
-        label.textColor = .secondaryLabelColor
+        label.textColor = Palette.secondaryText
         label.alignment = .center
         label.lineBreakMode = .byTruncatingMiddle
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -121,5 +165,28 @@ final class TitleBarView: NSView {
         case "None": break
         default: window?.performZoom(nil)
         }
+    }
+}
+
+/// The sidebar's right edge: a hairline that can be dragged to resize the sidebar.
+@MainActor
+private final class SidebarResizeHandle: NSView {
+    /// The pointer's x in the superview while dragging.
+    var onDrag: ((CGFloat) -> Void)?
+
+    override var mouseDownCanMoveWindow: Bool { false }
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .columnResize)
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let superview else { return }
+        onDrag?(superview.convert(event.locationInWindow, from: nil).x)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.separatorColor.setFill()
+        NSRect(x: bounds.midX - 0.5, y: 0, width: 1, height: bounds.height).fill()
     }
 }

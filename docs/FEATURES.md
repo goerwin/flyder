@@ -13,7 +13,7 @@ Targets are relative to an empty AppKit app measured on the same Mac (`BenchBase
 - [ ] Cmd+P results update within 16ms per keystroke on a 50k-file repo.
 - [ ] `make bench` measures all of these and fails when a target is missed.
 
-End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10, F12, F15-F17, F27 and F29.
+End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10, F12, F14-F17, F25, F27 and F29.
 `make test-release` checks speed budgets in optimized builds (debug builds are much slower).
 
 ### F2 - Quit saves everything (hot exit)
@@ -151,6 +151,10 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10, F12, F15-F1
 - [ ] Cmd+B toggles the sidebar in folder windows. It is disabled in loose-file windows.
 - [ ] Expanded folders are remembered per window.
 - [ ] The active file is highlighted in the tree, with its parents expanded and the row scrolled into view.
+- [ ] Folders come first, names sort like Finder, and gitignored and hidden files are left out (F29).
+- [ ] A click opens a file as a preview tab; a double-click or Return opens it for good.
+- [ ] Dragging the sidebar's edge resizes it, and the width and visibility are remembered per window.
+- [ ] The tree refreshes when the window becomes active (live updates come with file watching, F23).
 
 ### F26 - File operations
 - [ ] The sidebar's right-click menu offers New File, Rename and Move to Trash.
@@ -192,6 +196,10 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10, F12, F15-F1
 
 ### F33 - Appearance
 - [ ] Light/dark follow the system appearance, with no themes.
+- [ ] All text meets WCAG AA contrast (4.5:1) in both modes, including muted text, measured on screenshots.
+- [ ] Search matches are shown with a highlight background, not colored text (blue on gray is hard to read).
+- [ ] Selection (tabs, sidebar, picker) is a background color only, never bolder text or borders.
+- [ ] "Increase contrast" makes muted text and selection stronger; "Reduce transparency" makes the background solid (AppKit).
 - [ ] Layout like VS Code: a full-width title bar (window controls, then the active file's full name and folder, centered), the sidebar below it on the left, and the tab bar above the editor on the right.
 - [ ] The title bar drags the window, and double-clicking it follows the system setting (zoom or minimize).
 - [ ] Translucent background (dark: HUD glass, light: frosted popover material) that turns nearly solid when the window isn't focused.
