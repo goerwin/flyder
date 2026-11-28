@@ -1,9 +1,39 @@
 import AppKit
+import FlyderCore
 
 /// The editor's text view. File drags go to the window (which opens them as tabs)
 /// instead of inserting the file's path as text. Text drags work as usual.
 @MainActor
 final class EditorTextView: NSTextView {
+    /// macOS doesn't check the menu for Option-only shortcuts (like Option+K) before
+    /// typing them as characters ("˚"), so offer them to the menu first.
+    override func keyDown(with event: NSEvent) {
+        let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        if modifiers.contains(.option), modifiers.isDisjoint(with: [.command, .control]),
+           NSApp.mainMenu?.performKeyEquivalent(with: event) == true {
+            return
+        }
+        super.keyDown(with: event)
+    }
+
+    // MARK: Move line (F20)
+
+    @objc func moveLineUp(_ sender: Any?) { moveLines(.up) }
+    @objc func moveLineDown(_ sender: Any?) { moveLines(.down) }
+
+    private func moveLines(_ direction: LineMove.Direction) {
+        guard isEditable, let edit = LineMove.edit(moving: direction, selection: selectedRange(), in: string) else { return }
+        // One undo step that restores the old selection.
+        breakUndoCoalescing()
+        guard shouldChangeText(in: edit.range, replacementString: edit.text) else { return }
+        textStorage?.replaceCharacters(in: edit.range, with: NSAttributedString(string: edit.text, attributes: typingAttributes))
+        didChangeText()
+        setSelectedRange(edit.selection)
+        scrollRangeToVisible(edit.selection)
+    }
+
+    // MARK: File drags
+
     /// The nearest enclosing view that accepts file drops.
     private var fileDropTarget: NSDraggingDestination? {
         var view = superview

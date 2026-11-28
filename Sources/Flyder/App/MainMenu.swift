@@ -44,6 +44,9 @@ enum MainMenu {
             item("Paste", #selector(NSText.paste(_:)), "v"),
             item("Select All", #selector(NSText.selectAll(_:)), "a"),
             .separator(),
+            item("Move Line Up", #selector(EditorTextView.moveLineUp(_:)), "k", .option),
+            item("Move Line Down", #selector(EditorTextView.moveLineDown(_:)), "j", .option),
+            .separator(),
             submenu("Find", [
                 findItem("Find...", .showFindInterface, "f"),
                 findItem("Find Next", .nextMatch, "g"),
