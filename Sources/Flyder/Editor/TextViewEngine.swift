@@ -5,9 +5,8 @@ import FlyderCore
 /// Never read `textView.layoutManager`: on macOS 26+ it silently switches the view to TextKit 1.
 @MainActor
 final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
-    /// Wrapped text stays in a centered column of this many characters on wide windows.
-    static let columnCharacters: CGFloat = 80
-    static let minSideInset: CGFloat = 32
+    /// Space left and right of the text; line numbers sit in the left one.
+    static let sideInset: CGFloat = 32
 
     private let scrollView: NSScrollView
     private let textView: EditorTextView
@@ -17,7 +16,6 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
     private var baseAttributes: [NSAttributedString.Key: Any] = [:]
     private var styler: MarkdownStyler?
     private var config = EditorConfig()
-    private var columnWidth: CGFloat = 720
 
     override init() {
         scrollView = EditorTextView.scrollableTextView()
@@ -26,13 +24,8 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         configure()
         textView.delegate = self
         textView.trackLines()
-        textView.onGutterWidthChange = { [weak self] in self?.updateColumnInset() }
-        scrollView.contentView.postsFrameChangedNotifications = true
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(updateColumnInset),
-            name: NSView.frameDidChangeNotification, object: scrollView.contentView
-        )
-        updateColumnInset()
+        textView.onGutterWidthChange = { [weak self] in self?.updateInset() }
+        updateInset()
     }
 
     var view: NSView { scrollView }
@@ -132,7 +125,6 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         textView.showsLineNumbers = config.lineNumbers
         textView.defaultParagraphStyle = paragraph
         textView.typingAttributes = baseAttributes
-        columnWidth = (space * Self.columnCharacters).rounded()
         applyWrap(config.wrap)
         // Restyle the current text with the new font.
         if let storage = textView.textStorage, storage.length > 0 {
@@ -144,7 +136,7 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
             highlightsMarkdown = false
             highlightsMarkdown = true
         }
-        updateColumnInset()
+        updateInset()
     }
 
     private func applyWrap(_ wrap: Bool) {
@@ -158,11 +150,10 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         if wrap { textView.setFrameSize(NSSize(width: scrollView.contentSize.width, height: textView.frame.height)) }
     }
 
-    @objc private func updateColumnInset() {
-        // Unwrapped lines run long, so they start at the left instead of in a column.
-        let minSide = max(Self.minSideInset, textView.gutterWidth + 12)
-        let side = config.wrap ? max(minSide, (scrollView.contentSize.width - columnWidth) / 2) : minSide
-        textView.textContainerInset = NSSize(width: side.rounded(), height: 8)
+    /// Text fills the editor's width, like VS Code. Line numbers (when shown) sit at the left edge.
+    private func updateInset() {
+        let side = max(Self.sideInset, textView.gutterWidth + 16)
+        textView.textContainerInset = NSSize(width: side, height: 8)
         textView.layoutGutter()
     }
 
