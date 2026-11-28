@@ -186,6 +186,9 @@ Targets are relative to an empty AppKit app measured on the same Mac (`BenchBase
 
 ### F33 - Appearance
 - [ ] Light/dark follow the system appearance, with no themes.
+- [ ] Frameless window: no visible title bar, window controls in a slim top bar that shows the file name (the tab bar later) and an unsaved dot.
+- [ ] Translucent background (dark: HUD glass, light: frosted popover material) that turns nearly solid when the window isn't focused.
+- [ ] Default text: SF Mono 15, 1.4 line height, in a centered ~80-character column on wide windows.
 
 ## Default shortcuts
 

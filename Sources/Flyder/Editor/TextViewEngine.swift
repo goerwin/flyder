@@ -4,6 +4,10 @@ import AppKit
 /// Never read `textView.layoutManager`: on macOS 26+ it silently switches the view to TextKit 1.
 @MainActor
 final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
+    /// Text stays in a centered column of about 80 characters on wide windows.
+    static let columnWidth: CGFloat = 720
+    static let minSideInset: CGFloat = 32
+
     private let scrollView: NSScrollView
     private let textView: NSTextView
     var onTextChange: (() -> Void)?
@@ -14,6 +18,12 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         super.init()
         configure()
         textView.delegate = self
+        scrollView.contentView.postsFrameChangedNotifications = true
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(updateColumnInset),
+            name: NSView.frameDidChangeNotification, object: scrollView.contentView
+        )
+        updateColumnInset()
     }
 
     var view: NSView { scrollView }
@@ -22,6 +32,7 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         get { textView.string }
         set {
             textView.string = newValue
+            textView.textStorage?.setAttributes(textView.typingAttributes, range: NSRange(location: 0, length: (newValue as NSString).length))
             textView.setSelectedRange(NSRange(location: 0, length: 0))
             textView.undoManager?.removeAllActions()
         }
@@ -35,14 +46,32 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         onTextChange?()
     }
 
+    @objc private func updateColumnInset() {
+        let side = max(Self.minSideInset, (scrollView.contentSize.width - Self.columnWidth) / 2)
+        textView.textContainerInset = NSSize(width: side.rounded(), height: 8)
+    }
+
     private func configure() {
         textView.isRichText = false
         textView.importsGraphics = false
         textView.allowsUndo = true
         textView.usesFindBar = true
         textView.isIncrementalSearchingEnabled = true
-        textView.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
-        textView.textContainerInset = NSSize(width: 8, height: 8)
+        // Transparent so the window's translucent background shows through.
+        scrollView.drawsBackground = false
+        textView.drawsBackground = false
+        scrollView.scrollerStyle = .overlay
+        scrollView.autohidesScrollers = true
+        scrollView.automaticallyAdjustsContentInsets = false
+
+        let font = NSFont.monospacedSystemFont(ofSize: 15, weight: .regular)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineHeightMultiple = 1.4
+        textView.font = font
+        textView.defaultParagraphStyle = paragraph
+        textView.typingAttributes = [.font: font, .paragraphStyle: paragraph, .foregroundColor: NSColor.labelColor]
+        textView.textColor = .labelColor
+        textView.insertionPointColor = .controlAccentColor
         // No spellcheck or substitutions: they cost typing speed and alter plain text.
         textView.isContinuousSpellCheckingEnabled = false
         textView.isGrammarCheckingEnabled = false

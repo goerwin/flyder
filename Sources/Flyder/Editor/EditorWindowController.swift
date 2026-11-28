@@ -7,25 +7,36 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     private(set) var fileURL: URL?
     private var file: TextFile
     private let engine: EditorEngine = TextViewEngine()
+    private let contentView: EditorWindowView
     var onClose: ((EditorWindowController) -> Void)?
 
-    var isDirty: Bool { window?.isDocumentEdited ?? false }
+    private(set) var isDirty = false {
+        didSet {
+            window?.isDocumentEdited = isDirty
+            contentView.isDirty = isDirty
+        }
+    }
 
     init(fileURL: URL?, file: TextFile) {
         self.fileURL = fileURL
         self.file = file
+        contentView = EditorWindowView(editor: engine.view)
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 820, height: 640),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
         window.isRestorable = false
-        window.contentView = engine.view
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.backgroundColor = .clear
+        window.minSize = NSSize(width: 360, height: 240)
+        window.contentView = contentView
         super.init(window: window)
         window.delegate = self
         engine.text = file.text
-        engine.onTextChange = { [weak self] in self?.window?.isDocumentEdited = true }
+        engine.onTextChange = { [weak self] in self?.isDirty = true }
         updateTitle()
     }
 
@@ -67,7 +78,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         file.text = engine.text
         do {
             try file.encoded().write(to: fileURL, options: .atomic)
-            window?.isDocumentEdited = false
+            isDirty = false
             completion?(true)
         } catch {
             presentError(error)
@@ -91,7 +102,9 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private func updateTitle() {
-        window?.title = fileURL?.lastPathComponent ?? "Untitled"
+        let title = fileURL?.lastPathComponent ?? "Untitled"
+        window?.title = title
+        contentView.title = title
         window?.representedURL = fileURL
     }
 
