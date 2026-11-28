@@ -2,7 +2,7 @@ import AppKit
 import FlyderCore
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, WorkspaceWindowDelegate {
     private var windows: [WorkspaceWindowController] = []
     private var lastActiveID: UUID?
     private(set) var recents = RecentItems()
@@ -24,6 +24,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
     private let watcher: FileWatcher = FSEventsWatcher()
     // MARK: Settings (F32)
     private var config = Config()
+    /// Zoom and the wrap toggle (F24), saved in the session.
+    private var view = ViewState()
+    /// The config file's settings with `view` applied: what the windows use.
+    private var windowConfig: Config {
+        var config = config
+        config.editor = view.applied(to: config.editor)
+        return config
+    }
     private var configStamp: FileStamp?
     private let shortcuts = ShortcutOverrides()
     private let loginItem: LoginItem = AppLoginItem()
@@ -206,7 +214,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
 
     private func makeWindow(_ session: WindowSession) -> WorkspaceWindowController {
         let workspace = WorkspaceWindowController(
-            session: session, config: config, fileLister: fileLister, fileMatcher: fileMatcher,
+            session: session, config: windowConfig, fileLister: fileLister, fileMatcher: fileMatcher,
             fileSystem: LocalFileSystem(), searcher: contentSearcher, store: store
         )
         workspace.delegate = self
@@ -293,7 +301,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
             let loginChanged = loaded.launchAtLogin != config.launchAtLogin
             config = loaded
             shortcuts.apply(loaded.shortcuts)
-            windows.forEach { $0.config = loaded }
+            windows.forEach { $0.config = windowConfig }
             if loginChanged, isLaunched { syncLoginItem() }
         case .failure(let error):
             if showErrors { showConfigError(error) } else { launchConfigError = error }
@@ -320,11 +328,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
         }
     }
 
+    // MARK: Zoom and wrap (F24)
+
+    @objc func zoomIn(_ sender: Any?) { changeView { $0.zoom(by: 1, base: config.editor.fontSize) } }
+    @objc func zoomOut(_ sender: Any?) { changeView { $0.zoom(by: -1, base: config.editor.fontSize) } }
+    @objc func resetZoom(_ sender: Any?) { changeView { $0.fontZoom = 0 } }
+    @objc func toggleWordWrap(_ sender: Any?) {
+        let wrap = !windowConfig.editor.wrap
+        changeView { $0.wrap = wrap }
+    }
+
+    private func changeView(_ change: (inout ViewState) -> Void) {
+        change(&view)
+        windows.forEach { $0.config = windowConfig }
+        scheduleSave()
+    }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(toggleWordWrap(_:)) { menuItem.state = windowConfig.editor.wrap ? .on : .off }
+        return true
+    }
+
     // MARK: Session (F2, F3, F6)
 
     private func restoreSession() {
         guard let session = store.load() else { return }
         recents = session.recents
+        view = session.view ?? ViewState()
         for windowSession in session.windows where !windowSession.tabs.isEmpty || windowSession.folder != nil {
             let workspace = makeWindow(windowSession)
             workspace.window?.orderFront(nil)
@@ -347,7 +377,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
         // The last active window is restored last, so it ends up in front.
         let ordered = windows.filter { $0.id != lastActiveID } + windows.filter { $0.id == lastActiveID }
         var backups: [UUID: String] = [:]
-        let session = Session(windows: ordered.map { $0.session(backups: &backups) }, recents: recents)
+        let session = Session(windows: ordered.map { $0.session(backups: &backups) }, recents: recents, view: view)
         sessionWriter.save(session, backups: backups, wait: wait)
     }
 

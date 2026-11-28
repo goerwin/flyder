@@ -4,15 +4,45 @@ import Foundation
 public struct Session: Codable, Equatable, Sendable {
     public var windows: [WindowSession]
     public var recents: RecentItems
+    /// Nil in sessions saved before zoom and the wrap toggle existed.
+    public var view: ViewState?
 
-    public init(windows: [WindowSession] = [], recents: RecentItems = RecentItems()) {
+    public init(windows: [WindowSession] = [], recents: RecentItems = RecentItems(), view: ViewState? = nil) {
         self.windows = windows
         self.recents = recents
+        self.view = view
     }
 
     /// The backups of unsaved text this session refers to.
     public var backupIDs: Set<UUID> {
         Set(windows.flatMap { $0.tabStates.values.compactMap(\.unsaved?.backup) })
+    }
+}
+
+/// Font zoom and the word wrap toggle (F24), for all windows, on top of the config file.
+public struct ViewState: Codable, Equatable, Sendable {
+    /// Points added to the config's font size (Cmd+= / Cmd+-).
+    public var fontZoom: Double
+    /// Option+Z. Nil: the config's `wrap`.
+    public var wrap: Bool?
+
+    public init(fontZoom: Double = 0, wrap: Bool? = nil) {
+        self.fontZoom = fontZoom
+        self.wrap = wrap
+    }
+
+    /// The editor settings with zoom and wrap applied. The font size stays within the allowed sizes.
+    public func applied(to editor: EditorConfig) -> EditorConfig {
+        var editor = editor
+        editor.fontSize = min(max(editor.fontSize + fontZoom, Config.fontSizes.lowerBound), Config.fontSizes.upperBound)
+        editor.wrap = wrap ?? editor.wrap
+        return editor
+    }
+
+    /// Zooms by `step` points, but not past the allowed font sizes.
+    public mutating func zoom(by step: Double, base fontSize: Double) {
+        let size = min(max(fontSize + fontZoom + step, Config.fontSizes.lowerBound), Config.fontSizes.upperBound)
+        fontZoom = size - fontSize
     }
 }
 

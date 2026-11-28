@@ -73,7 +73,12 @@ enum MainMenu {
         ])
         menu.addSubmenu("View", [
             item("Command Palette...", #selector(WorkspaceWindowController.showCommandPalette(_:)), "p", [.command, .shift]),
-            item("Hide Sidebar", #selector(WorkspaceWindowController.toggleFolderSidebar(_:)), "b")
+            item("Hide Sidebar", #selector(WorkspaceWindowController.toggleFolderSidebar(_:)), "b"),
+            .separator(),
+            item("Zoom In", #selector(AppDelegate.zoomIn(_:)), "="),
+            item("Zoom Out", #selector(AppDelegate.zoomOut(_:)), "-"),
+            item("Reset Zoom", #selector(AppDelegate.resetZoom(_:)), "0"),
+            item("Word Wrap", #selector(AppDelegate.toggleWordWrap(_:)), "z", [.option])
         ])
         menu.addSubmenu("Tab", [
             item("Next Tab", #selector(WorkspaceWindowController.selectNextTab(_:)), "\t", [.control]),

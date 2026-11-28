@@ -1,7 +1,7 @@
 """End-to-end check of the config file (F32): Cmd+, opens it, saving applies it, mistakes
 are explained and the last good settings stay. Usage: python3 <script> <Flyder.app> <work dir
 with the compiled Support/text_styles>. The config lives next to the test session file."""
-import os, subprocess, sys, time
+import json, os, subprocess, sys, time
 APP = os.path.abspath(sys.argv[1]); E = sys.argv[2]; CLI = f"{APP}/Contents/MacOS/flyder-cli"
 SESSION = f"{E}/session14.json"; CONFIG = f"{E}/config.json"
 def sh(*a): return subprocess.run(a, capture_output=True, text=True).stdout.strip()
@@ -60,6 +60,18 @@ check("F32 removing a setting goes back to its default", font_size() == "15", fo
 keys("p", "command down"); keys("ignored"); time.sleep(0.5)
 check("F32 includeIgnoredFiles makes Cmd+P find gitignored files", "ignored.md" in palette(), palette())
 key_code(53)
+
+# Zoom and the wrap toggle (F24): on top of the config, for all windows, kept in the session.
+def view_state(): return json.load(open(SESSION)).get("view")
+keys("=", "command down"); keys("=", "command down")
+check("F24 Cmd+= zooms in", font_size() == "17", font_size())
+keys("-", "command down")
+check("F24 Cmd+- zooms out", font_size() == "16", font_size())
+keys("z", "option down"); time.sleep(1.5)
+check("F24 Option+Z turns word wrap off (it's on by default), and zoom and wrap are kept in the session",
+      view_state() == {"fontZoom": 1, "wrap": False}, view_state())
+keys("0", "command down"); keys("z", "option down"); time.sleep(1.5)
+check("F24 Cmd+0 resets the zoom, Option+Z turns wrap back on", font_size() == "15" and view_state() == {"fontZoom": 0, "wrap": True}, (font_size(), view_state()))
 
 sh(CLI, "--quit"); time.sleep(0.8)
 os.remove(CONFIG)

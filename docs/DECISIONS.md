@@ -90,7 +90,7 @@ Every decision worth remembering, including the ones we rejected or postponed, w
 | Date | Decision | Why / cost | Status |
 |---|---|---|---|
 | 2026-11-28 | Unsaved text in backup files, session written off the main thread | A 13 MB unsaved file made every session save re-encode 13 MB of JSON on the main thread (~100% CPU while typing). Now the session is <1 KB and only edited tabs are rewritten. Old sessions are migrated on load. | done |
-| 2026-11-28 | Writing Tools (Apple Intelligence) off in the editor | It rescans the whole selection on every selection change: ~3 s to select all in a 13 MB file. Same reason spellcheck is off. Cost: no Writing Tools menu in Flyder. | done |
+| 2026-11-28 | Writing Tools (Apple Intelligence) off in the editor | It rescans the whole selection on every selection change: ~3 s to select all in a 13 MB file. Same reason spellcheck is off. Cost: no Writing Tools menu in Flyder. Confirmed by the user. | done |
 | 2026-11-28 | Status bar columns count UTF-16 units, like VS Code | Counting characters read the whole line on every cursor move. Cost: an emoji counts as 2 columns (same as VS Code). | done |
 | 2026-11-28 | Undo back to the saved text clears the unsaved dot; a save is an undo stop | VS Code behavior. Comparing text only when the length matches the saved length keeps typing free. | done |
 | 2026-11-28 | Same-name tabs show their parent folder | VS Code behavior; two "notes.md" tabs were impossible to tell apart. | done |
@@ -99,11 +99,11 @@ Every decision worth remembering, including the ones we rejected or postponed, w
 | 2026-11-28 | Text fills the window width, line numbers at the left edge | Asked by the user. Replaced the centered 80-column layout. | done |
 | 2026-11-28 | Tab inserts spaces (tabs if the file already uses tabs); Tab/Shift+Tab indent selected lines | VS Code behavior. Tab used to replace a multi-line selection with one tab character. | done |
 | 2026-11-28 | VS Code word moves, Home/End, line commands, sidebar arrows, live tab drag | Found in the QA pass ([QA.md](QA.md)). | done |
-| 2026-11-28 | Default indent of 2 spaces for Markdown | Matches Prettier and most Markdown tools for nested lists. | pending |
-| 2026-11-28 | Markdown list continuation on Enter | The most useful Markdown editing helper; small and testable. | pending |
-| 2026-11-28 | Font zoom (Cmd+= / Cmd+- / Cmd+0) and word wrap toggle (Option+Z) | VS Code shortcuts; both settings already exist in the config. | pending |
-| 2026-11-28 | Auto-closing brackets and quotes | In prose, auto-closed quotes and apostrophes get in the way more than they help. | pending (recommend no) |
-| 2026-11-28 | Multiple cursors (Cmd+D, Option+click) | `NSTextView` can't type at several cursors; it would need a custom layer (or another engine). | pending (recommend later) |
+| 2026-11-28 | Indentation detected from the file (tabs or the most common space step, first 10,000 lines); default 2 spaces in Markdown, 4 elsewhere | Matches VS Code's detection and Prettier's Markdown lists. Detection reads only the start of the file, so Tab costs the same in any file. `tabWidth` overrides the defaults. | done |
+| 2026-11-28 | Markdown lists, tasks and quotes continue on Enter; Enter on an empty item ends the list | The most useful Markdown helper. Reads only the current line. Numbers after the new item aren't renumbered. | done |
+| 2026-11-28 | Font zoom (Cmd+= / Cmd+- / Cmd+0) and word wrap toggle (Option+Z), for all windows, kept in the session | VS Code shortcuts. Kept in the session, not written to the config file, so the config stays the user's. | done |
+| 2026-11-28 | Auto-closing brackets and quotes | In prose, auto-closed quotes and apostrophes get in the way more than they help. | rejected |
+| 2026-11-28 | Multiple cursors (Cmd+D, Option+click) | `NSTextView` can't type at several cursors; it would need a custom layer (or another engine). | later |
 | 2026-11-28 | Non-UTF-8 files (e.g. Latin-1) | Refused with a clear message; rare for notes. | rejected |
 | 2026-11-28 | Trim trailing whitespace / add final newline on save | Off by default in VS Code too. | rejected |
 | 2026-11-28 | File listing with `fd` instead of `rg --files` | ~2.5x faster on 20,000 files; same ignore rules. | done |

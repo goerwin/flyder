@@ -138,8 +138,9 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 ### F35 - Editing keys (like VS Code)
 - [ ] Option+Left/Right stop at word starts/ends, and runs of punctuation (`](`, `(`) count as words, using VS Code's word separators. Option+Shift selects by the same stops; Option+Delete deletes by them, one undo step each.
 - [ ] Home / End move to the line start / end (Shift selects).
-- [ ] Indentation follows the file: tabs if it's indented with tabs, else `tabWidth` spaces. Tab inserts one level; with several lines selected, Tab / Shift+Tab indent / outdent them (empty lines are skipped).
+- [ ] Indentation follows the file, like VS Code's detection (first 10,000 lines): tabs if most indented lines use tabs, else the file's most common indent step. Files without indentation use 2 spaces in Markdown and 4 elsewhere (`tabWidth` overrides both). Tab inserts one level; with several lines selected, Tab / Shift+Tab indent / outdent them (empty lines are skipped).
 - [ ] Line commands: Cmd+] / Cmd+[ indent / outdent, Cmd+Shift+K delete line, Option+Shift+Up/Down copy line up/down, Cmd+L select line (again: the next one too), Cmd+Enter / Cmd+Shift+Enter insert a line below / above with the same indentation. Each is one undo step.
+- [ ] Enter keeps the line's indentation. In Markdown, lists, tasks and quotes continue ("- ", "2. ", "- [ ] ", "> "), and Enter on an empty item removes its marker, ending the list.
 
 ### F22 - File handling
 - [ ] Files are read and written as UTF-8.
@@ -164,6 +165,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] Line numbers are off by default (`"lineNumbers": true` shows them). They sit at the editor's left edge, a wrapped line gets one number, and the current line's number is brighter.
 - [ ] No minimap.
 - [ ] The status bar under the editor shows "Ln 12, Col 5", the selection size ("(3 selected)") and an unsaved dot. Columns and selection count UTF-16 units, like VS Code (an emoji counts 2), so they're instant in any file. `"statusBar": false` hides it.
+- [ ] Cmd+= / Cmd+- / Cmd+0 zoom the font in all windows, and Option+Z toggles word wrap. Both are kept in the session, on top of the config file.
 - [ ] Spellcheck, autocorrect, smart quotes, smart dashes, other text substitutions and Writing Tools are off.
 
 ## Sidebar & search
@@ -257,6 +259,8 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 | File picker | Cmd+P |
 | Command palette | Cmd+Shift+P |
 | Toggle sidebar | Cmd+B |
+| Zoom in / out / reset | Cmd+= / Cmd+- / Cmd+0 |
+| Toggle word wrap | Option+Z |
 | Find | Cmd+F |
 | Replace | Cmd+Option+F |
 | Folder search | Cmd+Shift+F |
