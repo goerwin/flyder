@@ -169,7 +169,9 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] The tree updates live when files change on disk (F23), ignoring changes inside `.git`.
 
 ### F26 - File operations
-- [ ] The sidebar's right-click menu offers New File, Rename and Move to Trash. Cmd+Delete trashes the selected item, like Finder.
+- [ ] The sidebar's right-click menu offers New File, New Folder, Reveal in Finder, Copy Path, Copy Relative Path, Rename, Duplicate and Move to Trash. Cmd+Delete trashes the selected item, like Finder.
+- [ ] The File menu (and the command palette) has Reveal in Finder (Opt+Cmd+R), Copy Path (Opt+Cmd+C) and Copy Relative Path (Opt+Shift+Cmd+C) for the active file, like VS Code. They're off for untitled tabs.
+- [ ] Duplicate copies a file or folder next to itself, named like Finder ("notes copy.md", "notes copy 2.md"), and opens a copied file.
 - [ ] New File asks for a name, creates an empty file in the clicked folder (never overwriting) and opens it.
 - [ ] Rename starts with the name before the extension selected. Open tabs follow a renamed file, or files inside a renamed folder.
 - [ ] Move to Trash asks no confirmation (it can be put back). Tabs of trashed files close, unless they have unsaved changes: those stay, marked "(deleted)", and saving recreates the file.
@@ -261,8 +263,5 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 
 - **Move by path:** Rename becomes "Rename / Move", showing the full path to edit. Moving outside the folder removes the file from the sidebar; its tab follows it. Missing parent folders are created; existing files are never overwritten.
 - **Drag to move in the sidebar:** drop files or folders onto a folder row.
-- **More file actions:** New Folder, Duplicate, Reveal in Finder, Copy Path / Copy Relative Path.
-- **Status bar:** line:column, unsaved dot (F24).
-- **Line numbers:** a gutter drawn after the first frame (secondary, like highlighting).
 - **Website** and making the repository public.
 - **UI polish pass** (after the main features): tab bar separator and tighter spacing, shown as design options first.

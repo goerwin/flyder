@@ -34,6 +34,24 @@ final class FileSystemTests: XCTestCase {
         XCTAssertNil(read("a.md"))
     }
 
+    func testCreateFolderAndCopyNeverOverwrite() throws {
+        try fileSystem.createFolder(at: "\(folder!)/docs")
+        XCTAssertThrowsError(try fileSystem.createFolder(at: "\(folder!)/docs"))
+        try "a".write(toFile: "\(folder!)/docs/a.md", atomically: true, encoding: .utf8)
+        try fileSystem.copy("\(folder!)/docs", to: "\(folder!)/docs copy")
+        XCTAssertEqual(read("docs copy/a.md"), "a")
+        try "b".write(toFile: "\(folder!)/b.md", atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try fileSystem.copy("\(folder!)/docs/a.md", to: "\(folder!)/b.md"))
+        XCTAssertEqual(read("b.md"), "b")
+    }
+
+    func testCopyNamesLikeFinder() {
+        XCTAssertEqual(FileNaming.copyName(of: "notes.md") { _ in false }, "notes copy.md")
+        XCTAssertEqual(FileNaming.copyName(of: "notes.md") { ["notes copy.md", "notes copy 2.md"].contains($0) }, "notes copy 3.md")
+        XCTAssertEqual(FileNaming.copyName(of: "docs") { _ in false }, "docs copy")
+        XCTAssertEqual(FileNaming.copyName(of: ".env") { _ in false }, ".env copy")
+    }
+
     func testRenamingOnlyTheCaseWorks() throws {
         try "a".write(toFile: "\(folder!)/note.md", atomically: true, encoding: .utf8)
         try fileSystem.move("\(folder!)/note.md", to: "\(folder!)/Note.md")

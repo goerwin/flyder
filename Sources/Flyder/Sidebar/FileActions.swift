@@ -1,7 +1,7 @@
 import AppKit
 import FlyderCore
 
-/// Runs the sidebar's New File / Rename / Move to Trash (F26): asks for names in a
+/// Runs file actions from the sidebar and the File menu (F26): asks for names in a
 /// sheet, does the work through the `FileSystem` port, and reports what changed.
 @MainActor
 struct FileActions {
@@ -14,6 +14,41 @@ struct FileActions {
             try fileSystem.createFile(at: path)
             created(path)
         }
+    }
+
+    /// Asks for a name and creates an empty folder in `folder`.
+    func newFolder(in folder: String, window: NSWindow, created: @escaping (String) -> Void) {
+        askName(title: "New Folder", message: "Name the new folder.", initial: "New Folder", window: window) { name in
+            let path = (folder as NSString).appendingPathComponent(name)
+            try fileSystem.createFolder(at: path)
+            created(path)
+        }
+    }
+
+    /// Copies the file or folder next to itself, named like Finder does ("notes copy.md").
+    func duplicate(_ path: String, window: NSWindow, created: (String) -> Void) {
+        let parent = (path as NSString).deletingLastPathComponent
+        let name = FileNaming.copyName(of: (path as NSString).lastPathComponent) { candidate in
+            fileSystem.stamp(of: (parent as NSString).appendingPathComponent(candidate)) != nil
+        }
+        let destination = (parent as NSString).appendingPathComponent(name)
+        do {
+            try fileSystem.copy(path, to: destination)
+            created(destination)
+        } catch {
+            window.presentError(error)
+        }
+    }
+
+    /// Opens a Finder window with `path` selected.
+    func revealInFinder(_ path: String) {
+        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+    }
+
+    /// Puts `text` (a path) on the clipboard.
+    func copyToClipboard(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
     }
 
     /// Asks for a new name and renames the file or folder at `path`.
@@ -44,6 +79,8 @@ struct FileActions {
         alert.messageText = title
         alert.informativeText = message
         alert.addButton(withTitle: title == "Rename" ? "Rename" : "Create")
+        // Folders have no extension to leave out of the selection.
+        let selectsWholeName = title == "New Folder"
         alert.addButton(withTitle: "Cancel")
         let field = NSTextField(string: initial)
         field.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
@@ -58,7 +95,7 @@ struct FileActions {
                 window.presentError(error)
             }
         }
-        let stem = ((initial as NSString).deletingPathExtension as NSString).length
+        let stem = selectsWholeName ? (initial as NSString).length : ((initial as NSString).deletingPathExtension as NSString).length
         field.currentEditor()?.selectedRange = NSRange(location: 0, length: stem)
     }
 }

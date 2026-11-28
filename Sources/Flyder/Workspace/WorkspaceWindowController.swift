@@ -171,6 +171,22 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
                 reloadSidebar()
                 do { try open(path: path) } catch { presentError(error) }
             }
+        case .newFolder(let folder):
+            fileActions.newFolder(in: absolute(folder), window: window) { [weak self] _ in self?.reloadSidebar() }
+        case .revealInFinder(let path):
+            fileActions.revealInFinder(absolute(path))
+        case .copyPath(let path):
+            fileActions.copyToClipboard(absolute(path))
+        case .copyRelativePath(let path):
+            fileActions.copyToClipboard(path.isEmpty ? "." : path)
+        case .duplicate(let path, let isFolder):
+            fileActions.duplicate(absolute(path), window: window) { [weak self] copy in
+                guard let self else { return }
+                reloadSidebar()
+                if !isFolder {
+                    do { try open(path: copy) } catch { presentError(error) }
+                }
+            }
         case .rename(let path):
             fileActions.rename(absolute(path), window: window) { [weak self] source, destination in
                 guard let self else { return }
@@ -393,8 +409,30 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         delegate?.workspaceDidChange(self)
     }
 
+    // MARK: Active file actions
+
+    /// Opt+Cmd+R, like VS Code.
+    @objc func revealActiveFileInFinder(_ sender: Any?) {
+        tabs.active?.path.map(fileActions.revealInFinder)
+    }
+
+    /// Opt+Cmd+C, like VS Code.
+    @objc func copyActivePath(_ sender: Any?) {
+        tabs.active?.path.map(fileActions.copyToClipboard)
+    }
+
+    /// Opt+Shift+Cmd+C, like VS Code: relative to the folder, or the full path outside it.
+    @objc func copyActiveRelativePath(_ sender: Any?) {
+        guard let path = tabs.active?.path else { return }
+        fileActions.copyToClipboard(folder.flatMap { DisplayPath.relative(path, to: $0) } ?? path)
+    }
+
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         if menuItem.action == #selector(findInFolder(_:)) { return folderIndex != nil }
+        if [#selector(revealActiveFileInFinder(_:)), #selector(copyActivePath(_:)), #selector(copyActiveRelativePath(_:))]
+            .contains(menuItem.action) {
+            return tabs.active?.path != nil
+        }
         if menuItem.action == #selector(toggleFolderSidebar(_:)) {
             menuItem.title = sidebarState.isVisible && sidebar != nil ? "Hide Sidebar" : "Show Sidebar"
             return sidebar != nil

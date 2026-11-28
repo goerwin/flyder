@@ -10,6 +10,10 @@ public protocol FileSystem: Sendable {
     func contents(of folder: String) -> [DirectoryEntry]
     /// Creates an empty file. Fails if something already exists there.
     func createFile(at path: String) throws
+    /// Creates an empty folder. Fails if something already exists there.
+    func createFolder(at path: String) throws
+    /// Copies a file or folder. Fails if the destination already exists.
+    func copy(_ path: String, to destination: String) throws
     /// Renames or moves. Fails if the destination already exists.
     func move(_ path: String, to destination: String) throws
     /// Moves to the Trash, so it can be put back.
@@ -44,6 +48,14 @@ public struct LocalFileSystem: FileSystem {
 
     public func createFile(at path: String) throws {
         try Data().write(to: URL(fileURLWithPath: path), options: .withoutOverwriting)
+    }
+
+    public func createFolder(at path: String) throws {
+        try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: false)
+    }
+
+    public func copy(_ path: String, to destination: String) throws {
+        try FileManager.default.copyItem(atPath: path, toPath: destination)
     }
 
     public func move(_ path: String, to destination: String) throws {
@@ -84,6 +96,20 @@ public enum FileNaming {
         if name == "." || name == ".." { throw .reserved }
         if name.contains("/") { throw .containsSlash }
         return name
+    }
+
+    /// A free name for a copy of `name`, like Finder: "notes copy.md", then "notes copy 2.md".
+    public static func copyName(of name: String, isTaken: (String) -> Bool) -> String {
+        let stem = (name as NSString).deletingPathExtension
+        let suffix = (name as NSString).pathExtension.isEmpty ? "" : "." + (name as NSString).pathExtension
+        // A dotfile like ".env" has no extension: its whole name is the stem.
+        let (base, ext) = stem.isEmpty ? (name, "") : (stem, suffix)
+        var number = 1
+        while true {
+            let candidate = base + (number == 1 ? " copy" : " copy \(number)") + ext
+            if !isTaken(candidate) { return candidate }
+            number += 1
+        }
     }
 }
 

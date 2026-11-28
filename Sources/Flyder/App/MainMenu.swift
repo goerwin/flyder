@@ -35,7 +35,11 @@ enum MainMenu {
             item("Close Tab", #selector(WorkspaceWindowController.closeTab(_:) as (WorkspaceWindowController) -> (Any?) -> Void), "w"),
             item("Close Window", #selector(NSWindow.performClose(_:)), "w", [.command, .shift]),
             item("Save", #selector(WorkspaceWindowController.saveDocument(_:)), "s"),
-            item("Save As...", #selector(WorkspaceWindowController.saveDocumentAs(_:)), "s", [.command, .shift])
+            item("Save As...", #selector(WorkspaceWindowController.saveDocumentAs(_:)), "s", [.command, .shift]),
+            .separator(),
+            item("Reveal in Finder", #selector(WorkspaceWindowController.revealActiveFileInFinder(_:)), "r", [.command, .option]),
+            item("Copy Path", #selector(WorkspaceWindowController.copyActivePath(_:)), "c", [.command, .option]),
+            item("Copy Relative Path", #selector(WorkspaceWindowController.copyActiveRelativePath(_:)), "c", [.command, .option, .shift])
         ])
         menu.addSubmenu("Edit", [
             item("Undo", Selector(("undo:")), "z"),

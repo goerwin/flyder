@@ -8,7 +8,12 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
     /// File operations from the right-click menu (F26). Paths are relative; "" is the root folder.
     enum FileAction: Equatable {
         case newFile(inFolder: String)
+        case newFolder(inFolder: String)
+        case revealInFinder(String)
+        case copyPath(String)
+        case copyRelativePath(String)
         case rename(String)
+        case duplicate(String, isFolder: Bool)
         case trash(String)
     }
 
@@ -206,10 +211,18 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
         let item = outline.item(atRow: outline.clickedRow) as? Item
         let folder = item.map { $0.node.isFolder ? $0.node.path : ($0.node.path as NSString).deletingLastPathComponent } ?? ""
         menu.addItem(menuItem("New File...", .newFile(inFolder: folder)))
+        menu.addItem(menuItem("New Folder...", .newFolder(inFolder: folder)))
+        menu.addItem(.separator())
+        let path = item?.node.path ?? ""
+        menu.addItem(menuItem("Reveal in Finder", .revealInFinder(path)))
+        menu.addItem(.separator())
+        menu.addItem(menuItem("Copy Path", .copyPath(path)))
+        menu.addItem(menuItem("Copy Relative Path", .copyRelativePath(path)))
         guard let item else { return }
         menu.addItem(.separator())
-        menu.addItem(menuItem("Rename...", .rename(item.node.path)))
-        menu.addItem(menuItem("Move to Trash", .trash(item.node.path)))
+        menu.addItem(menuItem("Rename...", .rename(path)))
+        menu.addItem(menuItem("Duplicate", .duplicate(path, isFolder: item.node.isFolder)))
+        menu.addItem(menuItem("Move to Trash", .trash(path)))
     }
 
     private func menuItem(_ title: String, _ action: FileAction) -> NSMenuItem {
