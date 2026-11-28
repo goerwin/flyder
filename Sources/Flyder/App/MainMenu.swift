@@ -2,24 +2,37 @@ import AppKit
 
 @MainActor
 enum MainMenu {
-    static func make() -> NSMenu {
+    /// Kept alive here: NSMenu holds its delegate weakly.
+    private static var recentMenu: RecentMenu?
+
+    static func make(delegate: AppDelegate) -> NSMenu {
+        let recentMenu = RecentMenu(delegate: delegate)
+        Self.recentMenu = recentMenu
+        let openRecent = NSMenuItem(title: "Open Recent", action: nil, keyEquivalent: "")
+        openRecent.submenu = recentMenu.menu
+
         let menu = NSMenu()
         menu.addSubmenu("Flyder", [
             item("About Flyder", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
             .separator(),
-            item("Hide Flyder", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
             item("Show All", #selector(NSApplication.unhideAllApplications(_:))),
             .separator(),
-            item("Quit Flyder", #selector(NSApplication.terminate(_:)), "q")
+            // Cmd+Q hides Flyder and keeps it running, so the next open is instant (F4).
+            item("Quit Flyder", #selector(AppDelegate.hideFlyder(_:)), "q"),
+            item("Quit Flyder Completely", #selector(AppDelegate.quitCompletely(_:)), "q", [.command, .option])
         ])
         menu.addSubmenu("File", [
             item("New Window", #selector(AppDelegate.newWindow(_:)), "n"),
+            item("New Tab", #selector(AppDelegate.newTab(_:)), "t"),
             item("Open...", #selector(AppDelegate.openDocument(_:)), "o"),
+            openRecent,
+            item("Reopen Closed Tab", #selector(WorkspaceWindowController.reopenClosedTab(_:)), "t", [.command, .shift]),
             .separator(),
-            item("Close Window", #selector(NSWindow.performClose(_:)), "w"),
-            item("Save", #selector(EditorWindowController.saveDocument(_:)), "s"),
-            item("Save As...", #selector(EditorWindowController.saveDocumentAs(_:)), "s", [.command, .shift])
+            item("Close Tab", #selector(WorkspaceWindowController.closeTab(_:) as (WorkspaceWindowController) -> (Any?) -> Void), "w"),
+            item("Close Window", #selector(NSWindow.performClose(_:)), "w", [.command, .shift]),
+            item("Save", #selector(WorkspaceWindowController.saveDocument(_:)), "s"),
+            item("Save As...", #selector(WorkspaceWindowController.saveDocumentAs(_:)), "s", [.command, .shift])
         ])
         menu.addSubmenu("Edit", [
             item("Undo", Selector(("undo:")), "z"),
@@ -37,6 +50,16 @@ enum MainMenu {
                 findItem("Use Selection for Find", .setSearchString, "e")
             ])
         ])
+        menu.addSubmenu("Tab", [
+            item("Next Tab", #selector(WorkspaceWindowController.selectNextTab(_:)), "\t", [.control]),
+            item("Previous Tab", #selector(WorkspaceWindowController.selectPreviousTab(_:)), "\t", [.control, .shift]),
+            .separator(),
+            item("Move Tab Left", #selector(WorkspaceWindowController.moveTabLeft(_:)), arrow(NSLeftArrowFunctionKey), [.command, .option, .shift]),
+            item("Move Tab Right", #selector(WorkspaceWindowController.moveTabRight(_:)), arrow(NSRightArrowFunctionKey), [.command, .option, .shift]),
+            item("Move Tab to First", #selector(WorkspaceWindowController.moveTabToFirst(_:))),
+            item("Move Tab to Last", #selector(WorkspaceWindowController.moveTabToLast(_:))),
+            .separator()
+        ] + (1...9).map(tabNumberItem))
         let window = menu.addSubmenu("Window", [
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
             item("Zoom", #selector(NSWindow.performZoom(_:))),
@@ -45,6 +68,17 @@ enum MainMenu {
         ])
         NSApp.windowsMenu = window
         return menu
+    }
+
+    private static func arrow(_ key: Int) -> String {
+        String(Character(UnicodeScalar(UInt16(key))!))
+    }
+
+    /// Cmd+1...9 (Cmd+9 is the last tab).
+    private static func tabNumberItem(_ number: Int) -> NSMenuItem {
+        let item = item(number == 9 ? "Last Tab" : "Tab \(number)", #selector(WorkspaceWindowController.selectTabByNumber(_:)), "\(number)")
+        item.tag = number
+        return item
     }
 
     private static func item(

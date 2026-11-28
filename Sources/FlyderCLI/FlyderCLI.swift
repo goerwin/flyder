@@ -4,12 +4,19 @@ import FlyderCore
 @main
 struct FlyderCLI {
     static let bundleIdentifier = "com.goerwin.Flyder"
-    static let usage = "Usage: flyder [folder] [file ...]"
+    static let usage = """
+        Usage: flyder [folder] [file ...]
+               flyder --quit    Quit Flyder completely
+        """
 
     static func main() {
         let arguments = Array(CommandLine.arguments.dropFirst())
         if arguments.contains("-h") || arguments.contains("--help") {
             print(usage)
+            return
+        }
+        if arguments == ["--quit"] {
+            _ = send(.quit)
             return
         }
 
@@ -27,13 +34,24 @@ struct FlyderCLI {
             exit(1)
         }
 
+        if send(.open(request.paths)) { return }
+        launch(paths: request.paths)
+    }
+
+    /// Sends the message to a running Flyder. Returns false when it isn't running.
+    static func send(_ message: OpenMessage) -> Bool {
+        guard let port = CFMessagePortCreateRemote(nil, OpenMessage.portName as CFString) else { return false }
+        return CFMessagePortSendRequest(port, 0, message.data as CFData, 1, 0, nil, nil) == kCFMessagePortSuccess
+    }
+
+    /// Starts Flyder with the paths. NSWorkspace, not /usr/bin/open, which adds ~110ms.
+    static func launch(paths: [String]) {
         guard let app = appURL() else {
             printError("flyder: Flyder.app not found")
             exit(1)
         }
-        // NSWorkspace instead of /usr/bin/open: spawning `open` adds ~110ms.
         let configuration = NSWorkspace.OpenConfiguration()
-        let urls = request.paths.map { URL(fileURLWithPath: $0) }
+        let urls = paths.map { URL(fileURLWithPath: $0) }
         let done = DispatchSemaphore(value: 0)
         nonisolated(unsafe) var failure: Error?
         let completion: @Sendable (NSRunningApplication?, Error?) -> Void = { _, error in

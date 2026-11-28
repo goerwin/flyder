@@ -8,5 +8,8 @@ protocol EditorEngine: AnyObject {
     var text: String { get set }
     /// Called after the user changes the text (not when `text` is set).
     var onTextChange: (() -> Void)? { get set }
+    /// Cursor position (UTF-16 offset), saved in the session.
+    var selection: Int { get set }
+    var scrollY: Double { get set }
     func focus()
 }

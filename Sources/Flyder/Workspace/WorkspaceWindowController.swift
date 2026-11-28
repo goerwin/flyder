@@ -1,0 +1,336 @@
+import AppKit
+import FlyderCore
+
+@MainActor
+protocol WorkspaceWindowDelegate: AnyObject {
+    /// Something worth saving in the session changed.
+    func workspaceDidChange(_ workspace: WorkspaceWindowController)
+    /// Closing the last visible window hides Flyder instead (F4).
+    func workspaceShouldHideInsteadOfClosing(_ workspace: WorkspaceWindowController) -> Bool
+    func workspaceRequestsHide(_ workspace: WorkspaceWindowController)
+    func workspaceDidClose(_ workspace: WorkspaceWindowController)
+    func workspace(_ workspace: WorkspaceWindowController, didOpen path: String)
+}
+
+/// One window: a folder or loose files, shown as tabs (F7).
+@MainActor
+final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
+    let id: UUID
+    let folder: String?
+    private(set) var tabs: TabList
+    private var documents: [UUID: Document] = [:]
+    /// Session state of tabs not loaded yet. Tabs load lazily when activated (F3, speed).
+    private var pendingStates: [UUID: TabSession]
+    private let workspaceView = WorkspaceView()
+    /// Set once the user confirmed closing, so the close isn't checked again.
+    private var isCloseConfirmed = false
+    weak var delegate: WorkspaceWindowDelegate?
+
+    init(session: WindowSession) {
+        id = session.id
+        folder = session.folder
+        tabs = session.tabs
+        pendingStates = session.tabStates
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 820, height: 640),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+        window.isRestorable = false
+        window.isReleasedWhenClosed = false
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.backgroundColor = .clear
+        window.minSize = NSSize(width: 360, height: 240)
+        window.contentView = workspaceView
+        if let frame = session.frame, frame.count == 4 {
+            window.setFrame(NSRect(x: frame[0], y: frame[1], width: frame[2], height: frame[3]), display: false)
+        } else {
+            window.center()
+        }
+        super.init(window: window)
+        window.delegate = self
+        let tabBar = workspaceView.tabBar
+        tabBar.onSelect = { [weak self] in self?.activate($0) }
+        tabBar.onClose = { [weak self] in self?.closeTab($0) }
+        tabBar.onPromote = { [weak self] in self?.promote($0) }
+        tabBar.onMove = { [weak self] id, index in
+            self?.tabs.move(id, to: index)
+            self?.refresh()
+        }
+        if let active = tabs.active { activate(active.id) }
+        refresh()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    var isDirty: Bool { documents.values.contains(where: \.isDirty) || pendingStates.values.contains { $0.unsaved != nil } }
+
+    var session: WindowSession {
+        var states = pendingStates
+        for (id, document) in documents { states[id] = document.session }
+        let frame = window?.frame ?? .zero
+        return WindowSession(
+            id: id,
+            folder: folder,
+            frame: [frame.origin.x, frame.origin.y, frame.width, frame.height],
+            tabs: tabs,
+            tabStates: states.filter { id, _ in tabs.tabs.contains { $0.id == id } }
+        )
+    }
+
+    // MARK: Opening
+
+    /// Opens `path` as a tab (or focuses its tab). Throws if the file can't be read.
+    func open(path: String, preview: Bool = false) throws {
+        if tabs.tab(withPath: path) == nil {
+            let document = try Document(contentsOf: URL(fileURLWithPath: path))
+            let tab = tabs.open(path: path, preview: preview)
+            add(document, for: tab.id)
+            if preview, let replaced = documents.keys.first(where: { id in !tabs.tabs.contains { $0.id == id } }) {
+                documents[replaced] = nil
+            }
+        } else {
+            tabs.open(path: path, preview: preview)
+        }
+        delegate?.workspace(self, didOpen: path)
+        showActive()
+    }
+
+    func newUntitledTab() {
+        let tab = tabs.openUntitled()
+        add(Document(url: nil, file: TextFile()), for: tab.id)
+        showActive()
+    }
+
+    func activate(_ id: UUID) {
+        tabs.activate(id)
+        showActive()
+    }
+
+    func contains(path: String) -> Bool { tabs.tab(withPath: path) != nil }
+
+    // MARK: Showing
+
+    private func showActive() {
+        guard let tab = tabs.active else {
+            workspaceView.showEditor(nil)
+            refresh()
+            return
+        }
+        guard let document = document(for: tab) else {
+            // The file is gone and there was nothing unsaved: drop the tab.
+            tabs.close(tab.id)
+            showActive()
+            return
+        }
+        workspaceView.showEditor(document.engine.view)
+        document.engine.focus()
+        refresh()
+    }
+
+    /// The tab's document, loading it now if it was restored lazily.
+    private func document(for tab: Tab) -> Document? {
+        if let document = documents[tab.id] { return document }
+        let state = pendingStates.removeValue(forKey: tab.id)
+        let document: Document
+        if let path = tab.path {
+            let url = URL(fileURLWithPath: path)
+            if let loaded = try? Document(contentsOf: url, unsaved: state?.unsaved) {
+                document = loaded
+            } else if let unsaved = state?.unsaved {
+                document = Document(url: url, file: unsaved, unsaved: unsaved)
+            } else {
+                return nil
+            }
+        } else {
+            document = Document(url: nil, file: TextFile(), unsaved: state?.unsaved)
+        }
+        add(document, for: tab.id)
+        if let state {
+            workspaceView.showEditor(document.engine.view)
+            document.engine.selection = state.selection
+            document.engine.scrollY = state.scrollY
+        }
+        return document
+    }
+
+    private func add(_ document: Document, for id: UUID) {
+        documents[id] = document
+        document.onChange = { [weak self, weak document] in
+            guard let self, let document else { return }
+            if document.isDirty, tabs.tabs.first(where: { $0.id == id })?.isPreview == true {
+                tabs.promote(id)
+            }
+            refresh()
+        }
+    }
+
+    private func refresh() {
+        workspaceView.tabBar.update(tabs.tabs.map { tab in
+            let document = documents[tab.id]
+            return TabBarView.Item(
+                id: tab.id,
+                title: document?.title ?? tab.path.map { ($0 as NSString).lastPathComponent } ?? "Untitled",
+                isPreview: tab.isPreview,
+                isDirty: document?.isDirty ?? (pendingStates[tab.id]?.unsaved != nil),
+                isActive: tab.id == tabs.activeID
+            )
+        })
+        let active = tabs.active.flatMap { documents[$0.id] }
+        window?.title = [active?.title, folder.map { ($0 as NSString).lastPathComponent }]
+            .compactMap { $0 }.joined(separator: " - ")
+        window?.isDocumentEdited = isDirty
+        delegate?.workspaceDidChange(self)
+    }
+
+    private func promote(_ id: UUID) {
+        tabs.promote(id)
+        refresh()
+    }
+
+    // MARK: Tab actions
+
+    @objc func selectNextTab(_ sender: Any?) { tabs.activate(offset: 1); showActive() }
+    @objc func selectPreviousTab(_ sender: Any?) { tabs.activate(offset: -1); showActive() }
+    /// Cmd+1...9: the menu item's tag is the number.
+    @objc func selectTabByNumber(_ sender: NSMenuItem) { tabs.activate(number: sender.tag); showActive() }
+    @objc func moveTabLeft(_ sender: Any?) { tabs.moveActive(.left); refresh() }
+    @objc func moveTabRight(_ sender: Any?) { tabs.moveActive(.right); refresh() }
+    @objc func moveTabToFirst(_ sender: Any?) { tabs.moveActive(.first); refresh() }
+    @objc func moveTabToLast(_ sender: Any?) { tabs.moveActive(.last); refresh() }
+
+    @objc func reopenClosedTab(_ sender: Any?) {
+        guard tabs.reopenClosed() != nil else { return NSSound.beep() }
+        showActive()
+    }
+
+    @objc func closeTab(_ sender: Any?) {
+        if let id = tabs.activeID { closeTab(id) }
+    }
+
+    func closeTab(_ id: UUID) {
+        guard let document = documents[id], document.isDirty, let window else { return removeTab(id) }
+        activate(id)
+        confirmSave(of: [document], in: window) { [weak self] in self?.removeTab(id) }
+    }
+
+    private func removeTab(_ id: UUID) {
+        tabs.close(id)
+        documents[id] = nil
+        pendingStates[id] = nil
+        if tabs.isEmpty {
+            window?.performClose(nil)
+        } else {
+            showActive()
+        }
+    }
+
+    // MARK: Saving
+
+    @objc func saveDocument(_ sender: Any?) {
+        guard let id = tabs.activeID, let document = documents[id] else { return }
+        save(document, id: id, completion: nil)
+    }
+
+    @objc func saveDocumentAs(_ sender: Any?) {
+        guard let id = tabs.activeID, let document = documents[id] else { return }
+        chooseLocation(for: document, id: id, completion: nil)
+    }
+
+    private func save(_ document: Document, id: UUID, completion: ((Bool) -> Void)?) {
+        guard document.url != nil else { return chooseLocation(for: document, id: id, completion: completion) }
+        do {
+            try document.save()
+            tabs.promote(id)
+            refresh()
+            completion?(true)
+        } catch {
+            presentError(error)
+            completion?(false)
+        }
+    }
+
+    private func chooseLocation(for document: Document, id: UUID, completion: ((Bool) -> Void)?) {
+        guard let window else { return }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = document.url?.lastPathComponent ?? "Untitled.md"
+        if let folder { panel.directoryURL = URL(fileURLWithPath: folder) }
+        panel.beginSheetModal(for: window) { [weak self] response in
+            guard let self, response == .OK, let url = panel.url else {
+                completion?(false)
+                return
+            }
+            do {
+                try document.save(to: url)
+                tabs.setPath(url.path, for: id)
+                delegate?.workspace(self, didOpen: url.path)
+                refresh()
+                completion?(true)
+            } catch {
+                presentError(error)
+                completion?(false)
+            }
+        }
+    }
+
+    /// Asks Save / Don't Save / Cancel for unsaved documents, then runs `proceed`
+    /// unless the user cancels or a save fails.
+    private func confirmSave(of documents: [Document], in window: NSWindow, proceed: @escaping () -> Void) {
+        let alert = NSAlert()
+        alert.messageText = documents.count == 1
+            ? "Save changes to \"\(documents[0].title)\"?"
+            : "Save changes to \(documents.count) files?"
+        alert.informativeText = "Your changes will be lost if you don't save them."
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Don't Save").hasDestructiveAction = true
+        alert.beginSheetModal(for: window) { [weak self] response in
+            guard let self else { return }
+            switch response {
+            case .alertFirstButtonReturn:
+                saveAll(documents, then: proceed)
+            case .alertThirdButtonReturn:
+                proceed()
+            default:
+                break
+            }
+        }
+    }
+
+    private func saveAll(_ remaining: [Document], then proceed: @escaping () -> Void) {
+        guard let document = remaining.first else { return proceed() }
+        guard let id = documents.first(where: { $0.value === document })?.key else { return }
+        save(document, id: id) { [weak self] saved in
+            if saved { self?.saveAll(Array(remaining.dropFirst()), then: proceed) }
+        }
+    }
+
+    // MARK: Closing
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if isCloseConfirmed { return true }
+        if delegate?.workspaceShouldHideInsteadOfClosing(self) == true {
+            delegate?.workspaceRequestsHide(self)
+            return false
+        }
+        // Load lazily restored tabs with unsaved text so they can be saved.
+        for tab in tabs.tabs where pendingStates[tab.id]?.unsaved != nil { _ = document(for: tab) }
+        let unsaved = tabs.tabs.compactMap { documents[$0.id] }.filter(\.isDirty)
+        guard !unsaved.isEmpty else { return true }
+        confirmSave(of: unsaved, in: sender) { [weak self] in
+            self?.isCloseConfirmed = true
+            sender.performClose(nil)
+        }
+        return false
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        delegate?.workspaceDidClose(self)
+    }
+
+    func windowDidResize(_ notification: Notification) { delegate?.workspaceDidChange(self) }
+    func windowDidMove(_ notification: Notification) { delegate?.workspaceDidChange(self) }
+}

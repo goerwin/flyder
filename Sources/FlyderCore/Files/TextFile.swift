@@ -1,7 +1,7 @@
 import Foundation
 
 /// Line separator used when writing a file back to disk.
-public enum LineEnding: String, Sendable, Equatable {
+public enum LineEnding: String, Sendable, Equatable, Codable {
     case lf = "\n"
     case crlf = "\r\n"
 }
@@ -13,7 +13,7 @@ public enum TextFileError: Error, Equatable {
 
 /// A UTF-8 text file. The editor works with `text` using LF only, and
 /// `encoded()` restores the original line endings and BOM on save.
-public struct TextFile: Sendable, Equatable {
+public struct TextFile: Sendable, Equatable, Codable {
     public var text: String
     public var lineEnding: LineEnding
     public var hasBOM: Bool

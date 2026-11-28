@@ -63,9 +63,11 @@ Measured on 2026-11-28 (cold start, open request -> first window on screen):
 - Every Mac app with a window pays a cold-start floor (~230ms: process start, loading system libraries, connecting to the window server). A different language or GPU drawing doesn't remove it. GPU drawing helps with rendering big content, not with launch.
 - Flyder's own work is ~50-100ms above the floor. Warm opens (app already running) take ~45ms. That's why Flyder stays running hidden instead of quitting.
 - Idle cost measured: 0.1% CPU (blinking cursor), 29MB, 0 idle wakeups with a window open. While hidden, Flyder must do no work at all.
-- Warm open (app running, file opened via `NSWorkspace`): empty app 34ms, Flyder M1 63ms. Flyder's extra is creating and drawing a new window, which tabs (M2) mostly avoid.
+- Warm open (app running, file opened via `NSWorkspace`): empty app 34ms, Flyder M1 63ms (new window per file), Flyder M2 42ms (file opens as a tab in an existing window).
 - Don't touch `NSDocumentController` (e.g. for Open Recent): once it exists, AppKit routes every opened file through it, adding ~12ms per open. Recents are kept by Flyder itself.
-- `/usr/bin/open` alone adds ~110ms, so the CLI uses `NSWorkspace` directly. A fresh CLI process still pays ~90ms to connect to LaunchServices, so the CLI should message a running Flyder directly (M2).
+- `/usr/bin/open` alone adds ~110ms, and a fresh process calling `NSWorkspace` still pays ~90ms to connect to LaunchServices. So the CLI sends paths to a running Flyder over a `CFMessagePort` (36ms end to end) and only uses `NSWorkspace` to launch it.
+- Requests from the message port don't come through LaunchServices, so macOS ignores `NSApp.activate()`. The deprecated `activate(ignoringOtherApps:)` still works (macOS 27) and is used on purpose.
+- Hidden mode keeps windows in memory (`orderOut`) and switches the activation policy to `.accessory`, so showing them again needs no window creation.
 - Like Floater, which feels instant because it's a menu bar app that's always running.
 
 ## Scope cuts (v1)

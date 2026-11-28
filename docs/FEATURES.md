@@ -13,6 +13,8 @@ Targets are relative to an empty AppKit app measured on the same Mac (`BenchBase
 - [ ] Cmd+P results update within 16ms per keystroke on a 50k-file repo.
 - [ ] `make bench` measures all of these and fails when a target is missed.
 
+End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10, F12 and F15-F17.
+
 ### F2 - Quit saves everything (hot exit)
 - [ ] Cmd+Q and Quit Completely never prompt, even with unsaved changes.
 - [ ] Saved state includes windows, frames, tabs (order, active, preview), cursor, scroll, expanded folders, sidebar visibility and unsaved buffers.
@@ -61,7 +63,7 @@ Targets are relative to an empty AppKit app measured on the same Mac (`BenchBase
 - [ ] `flyder <folder> <file...>` focuses or opens the folder window, then opens the files as tabs in it.
 - [ ] `flyder <file...>` follows F8.
 - [ ] `flyder --quit` quits Flyder completely.
-- [ ] The CLI opens paths through `NSWorkspace` directly, not by running `/usr/bin/open` (which adds ~110ms).
+- [ ] When Flyder is running, the CLI sends paths over a message port and Flyder comes to the front. Otherwise it launches Flyder through `NSWorkspace` (never `/usr/bin/open`, which adds ~110ms).
 - [ ] Already-open files are focused, not reopened (F9).
 - [ ] Files opened via the CLI are permanent tabs, never preview tabs.
 

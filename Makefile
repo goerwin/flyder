@@ -7,7 +7,7 @@ SPM_ARGS = --package-path "$(CURDIR)" \
 	--manifest-cache local \
 	--disable-sandbox
 
-.PHONY: help build run install test bench clean
+.PHONY: help build run install test e2e bench clean
 
 help:
 	@printf '%s\n' \
@@ -15,6 +15,7 @@ help:
 		'make run      Quit, rebuild (debug), and launch the app' \
 		'make install  Install Flyder.app in /Applications and the flyder CLI' \
 		'make test     Run the Swift test suite' \
+		'make e2e      Drive the app with real keystrokes (needs Device Control permission)' \
 		'make bench    Build (release) and measure launch and open speed (F1)'
 
 build:
@@ -29,6 +30,9 @@ install:
 test:
 	@mkdir -p .build/module-cache
 	SWIFTPM_MODULECACHE_OVERRIDE="$(CURDIR)/.build/module-cache" swift test $(SPM_ARGS)
+
+e2e:
+	Scripts/e2e.sh
 
 bench:
 	Scripts/bench.sh

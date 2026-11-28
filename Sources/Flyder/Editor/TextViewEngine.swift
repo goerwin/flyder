@@ -38,6 +38,23 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         }
     }
 
+    var selection: Int {
+        get { textView.selectedRange().location }
+        set {
+            let location = min(max(newValue, 0), (textView.string as NSString).length)
+            textView.setSelectedRange(NSRange(location: location, length: 0))
+        }
+    }
+
+    var scrollY: Double {
+        get { scrollView.contentView.bounds.origin.y }
+        set {
+            scrollView.layoutSubtreeIfNeeded()
+            scrollView.contentView.scroll(to: NSPoint(x: 0, y: newValue))
+            scrollView.reflectScrolledClipView(scrollView.contentView)
+        }
+    }
+
     func focus() {
         textView.window?.makeFirstResponder(textView)
     }

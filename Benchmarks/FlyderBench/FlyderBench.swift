@@ -5,6 +5,7 @@ import AppKit
 @main
 struct FlyderBench {
     static let runs = 10
+    static let sessionFolder = FileManager.default.temporaryDirectory.appending(path: "flyder-bench-sessions")
     static let warmOverBaselineTargetMs = 20.0
     static let coldOverBaselineTargetMs = 100.0
 
@@ -65,6 +66,10 @@ struct FlyderBench {
     static func open(_ app: URL, file: URL?, environment: [String: String]) -> Double {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.environment = environment
+        // A fresh session per launch, so runs don't restore each other's tabs (or the real session).
+        if !environment.isEmpty {
+            configuration.environment["FLYDER_SESSION_PATH"] = sessionFolder.appending(path: "\(UUID().uuidString).json").path
+        }
         let start = Date().timeIntervalSince1970
         if let file {
             NSWorkspace.shared.open([file], withApplicationAt: app, configuration: configuration)

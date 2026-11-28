@@ -2,90 +2,267 @@ import AppKit
 import FlyderCore
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var windows: [EditorWindowController] = []
+final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegate {
+    private var windows: [WorkspaceWindowController] = []
+    private var lastActiveID: UUID?
+    private(set) var recents = RecentItems()
+    private let store: SessionStore = {
+        // `make bench` uses its own session so it never touches the real one.
+        if let path = ProcessInfo.processInfo.environment["FLYDER_SESSION_PATH"] {
+            return FileSessionStore(url: URL(fileURLWithPath: path))
+        }
+        return FileSessionStore.applicationSupport()
+    }()
+    private var saveWork: DispatchWorkItem?
+    private var menuBarItem: MenuBarItem?
+    private var messagePort: MessagePortServer?
+    /// Hidden mode (F4): windows are ordered out but kept in memory, so showing them again is instant.
+    private var isHidden = false
+    /// Files and untitled windows opened during launch arrive before didFinishLaunching.
+    private var isLaunched = false
+
+    // MARK: Launch
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSWindow.allowsAutomaticWindowTabbing = false
-        NSApp.mainMenu = MainMenu.make()
+        NSApp.mainMenu = MainMenu.make(delegate: self)
+        restoreSession()
     }
 
-    func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool { true }
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        menuBarItem = MenuBarItem(delegate: self)
+        messagePort = MessagePortServer { [weak self] message in
+            switch message {
+            case .open(let paths):
+                if paths.isEmpty { self?.showAll() } else { self?.open(paths) }
+                LaunchBenchmark.markWindowReady()
+            case .quit:
+                NSApp.terminate(nil)
+            }
+        }
+        isLaunched = true
+        LaunchBenchmark.markWindowReady()
+    }
+
+    func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool { windows.isEmpty }
 
     func applicationOpenUntitledFile(_ sender: NSApplication) -> Bool {
         newWindow(nil)
+        if isLaunched { LaunchBenchmark.markWindowReady() }
         return true
     }
 
-    func application(_ application: NSApplication, open urls: [URL]) {
-        for url in urls {
-            if url.hasDirectoryPath {
-                NSSound.beep() // Folders arrive in M3.
-            } else {
-                open(url)
-            }
-        }
+    /// Clicking the app in Alfred/Spotlight/Finder while hidden shows the windows again.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showAll()
+        return false
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func application(_ application: NSApplication, open urls: [URL]) {
+        open(urls.map { $0.standardizedFileURL.path })
+        if isLaunched { LaunchBenchmark.markWindowReady() }
+    }
 
-    // Temporary until hot exit (M2): quitting with unsaved changes asks first.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard windows.contains(where: \.isDirty) else { return .terminateNow }
-        let alert = NSAlert()
-        alert.messageText = "Quit with unsaved changes?"
-        alert.informativeText = "Unsaved changes will be lost."
-        alert.addButton(withTitle: "Cancel")
-        alert.addButton(withTitle: "Quit").hasDestructiveAction = true
-        return alert.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
+        saveSession()
+        return .terminateNow
+    }
+
+    // MARK: Opening (F8, F9, F10)
+
+    /// `[folder] [file ...]`: a leading folder gets (or reuses) its window and the files open in it.
+    /// Files alone go to the window whose folder contains them, else the last active window.
+    func open(_ paths: [String]) {
+        showAll(createIfEmpty: false)
+        var paths = paths
+        var target: WorkspaceWindowController?
+        if let first = paths.first, isFolder(first) {
+            paths.removeFirst()
+            target = window(forFolder: first)
+        }
+        for path in paths {
+            if isFolder(path) {
+                target = window(forFolder: path)
+                continue
+            }
+            if let existing = windows.first(where: { $0.contains(path: path) }) {
+                try? existing.open(path: path)
+                target = existing
+                continue
+            }
+            let candidates = windows.map { WindowRouter.Candidate(id: $0.id, folder: $0.folder) }
+            let id = target?.id ?? WindowRouter.window(forFile: path, in: candidates, lastActive: lastActiveID)
+            let workspace = windows.first { $0.id == id } ?? makeWindow(WindowSession())
+            do {
+                try workspace.open(path: path)
+                target = workspace
+            } catch {
+                presentOpenError(error, path: path)
+            }
+        }
+        if let target { focus(target) }
+        if windows.isEmpty { newWindow(nil) }
+    }
+
+    private func window(forFolder folder: String) -> WorkspaceWindowController {
+        recents.add(folder)
+        let candidates = windows.map { WindowRouter.Candidate(id: $0.id, folder: $0.folder) }
+        if let id = WindowRouter.window(forFolder: folder, in: candidates), let window = windows.first(where: { $0.id == id }) {
+            return window
+        }
+        return makeWindow(WindowSession(folder: folder))
+    }
+
+    private func isFolder(_ path: String) -> Bool {
+        var isDirectory: ObjCBool = false
+        return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue
     }
 
     // MARK: Actions
 
     @objc func newWindow(_ sender: Any?) {
-        show(EditorWindowController(fileURL: nil, file: TextFile()))
+        showAll(createIfEmpty: false)
+        let workspace = makeWindow(WindowSession())
+        workspace.newUntitledTab()
+        focus(workspace)
+    }
+
+    @objc func newTab(_ sender: Any?) {
+        guard let workspace = activeWindow else { return newWindow(sender) }
+        workspace.newUntitledTab()
     }
 
     @objc func openDocument(_ sender: Any?) {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
-        panel.canChooseDirectories = false
+        panel.canChooseDirectories = true
         guard panel.runModal() == .OK else { return }
-        panel.urls.forEach(open)
+        open(panel.urls.map(\.path))
     }
+
+    @objc func openRecent(_ sender: NSMenuItem) {
+        guard let path = sender.representedObject as? String else { return }
+        open([path])
+    }
+
+    /// Cmd+Q: hide everything and keep running (F4).
+    @objc func hideFlyder(_ sender: Any?) {
+        saveSession()
+        windows.forEach { $0.window?.orderOut(nil) }
+        isHidden = true
+        NSApp.setActivationPolicy(.accessory)
+    }
+
+    @objc func showFlyder(_ sender: Any?) { showAll() }
+
+    @objc func quitCompletely(_ sender: Any?) { NSApp.terminate(sender) }
 
     // MARK: Windows
 
-    private func open(_ url: URL) {
-        let url = url.standardizedFileURL
-        if let existing = windows.first(where: { $0.fileURL?.standardizedFileURL == url }) {
-            existing.window?.makeKeyAndOrderFront(nil)
+    private var activeWindow: WorkspaceWindowController? {
+        windows.first { $0.window?.isKeyWindow == true } ?? windows.first { $0.id == lastActiveID } ?? windows.last
+    }
+
+    private func makeWindow(_ session: WindowSession) -> WorkspaceWindowController {
+        let workspace = WorkspaceWindowController(session: session)
+        workspace.delegate = self
+        if session.frame == nil, let previous = activeWindow?.window, let window = workspace.window {
+            window.setFrameTopLeftPoint(previous.cascadeTopLeft(from: NSPoint(x: previous.frame.minX, y: previous.frame.maxY)))
+        }
+        windows.append(workspace)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(windowDidBecomeKey(_:)),
+            name: NSWindow.didBecomeKeyNotification, object: workspace.window
+        )
+        return workspace
+    }
+
+    @objc private func windowDidBecomeKey(_ notification: Notification) {
+        lastActiveID = windows.first { $0.window === notification.object as? NSWindow }?.id
+    }
+
+    private func focus(_ workspace: WorkspaceWindowController) {
+        workspace.window?.makeKeyAndOrderFront(nil)
+        lastActiveID = workspace.id
+        // Deprecated, but plain activate() is ignored when the request comes from the
+        // `flyder` CLI's message port instead of LaunchServices (checked on macOS 27).
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func showAll(createIfEmpty: Bool = true) {
+        guard isHidden || windows.isEmpty else { return }
+        if isHidden {
+            isHidden = false
+            NSApp.setActivationPolicy(.regular)
+        }
+        if windows.isEmpty {
+            if createIfEmpty { newWindow(nil) }
             return
         }
-        do {
-            show(try EditorWindowController(contentsOf: url))
-        } catch {
-            presentOpenError(error, url: url)
-        }
+        // The last active window ends up in front.
+        for workspace in windows where workspace.id != lastActiveID { workspace.window?.orderFront(nil) }
+        if let active = windows.first(where: { $0.id == lastActiveID }) ?? windows.last { focus(active) }
     }
 
-    private func show(_ controller: EditorWindowController) {
-        let previous = windows.last?.window
-        windows.append(controller)
-        controller.onClose = { [weak self] closed in
-            self?.windows.removeAll { $0 === closed }
-        }
-        controller.show(cascadingFrom: previous)
-    }
-
-    private func presentOpenError(_ error: Error, url: URL) {
+    private func presentOpenError(_ error: Error, path: String) {
         let alert = NSAlert()
-        alert.messageText = "Can't open \"\(url.lastPathComponent)\""
+        alert.messageText = "Can't open \"\((path as NSString).lastPathComponent)\""
         switch error as? TextFileError {
         case .binary: alert.informativeText = "It looks like a binary file. Flyder only opens text files."
         case .notUTF8: alert.informativeText = "It isn't valid UTF-8 text."
         case nil: alert.informativeText = error.localizedDescription
         }
         alert.runModal()
+    }
+
+    // MARK: Session (F2, F3, F6)
+
+    private func restoreSession() {
+        guard let session = store.load() else { return }
+        recents = session.recents
+        for windowSession in session.windows where !windowSession.tabs.isEmpty || windowSession.folder != nil {
+            let workspace = makeWindow(windowSession)
+            workspace.window?.orderFront(nil)
+            lastActiveID = workspace.id
+        }
+    }
+
+    private func scheduleSave() {
+        saveWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.saveSession() }
+        saveWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: work)
+    }
+
+    private func saveSession() {
+        saveWork?.cancel()
+        saveWork = nil
+        // The last active window is restored last, so it ends up in front.
+        let ordered = windows.filter { $0.id != lastActiveID } + windows.filter { $0.id == lastActiveID }
+        do {
+            try store.save(Session(windows: ordered.map(\.session), recents: recents))
+        } catch {
+            NSLog("Flyder: could not save session: \(error)")
+        }
+    }
+
+    // MARK: WorkspaceWindowDelegate
+
+    func workspaceDidChange(_ workspace: WorkspaceWindowController) { scheduleSave() }
+
+    func workspaceShouldHideInsteadOfClosing(_ workspace: WorkspaceWindowController) -> Bool {
+        windows.filter { $0.window?.isVisible == true }.count <= 1
+    }
+
+    func workspaceRequestsHide(_ workspace: WorkspaceWindowController) { hideFlyder(nil) }
+
+    func workspaceDidClose(_ workspace: WorkspaceWindowController) {
+        windows.removeAll { $0 === workspace }
+        NotificationCenter.default.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: workspace.window)
+        scheduleSave()
+    }
+
+    func workspace(_ workspace: WorkspaceWindowController, didOpen path: String) {
+        recents.add(path)
     }
 }
