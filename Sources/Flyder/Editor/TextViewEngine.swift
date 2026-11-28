@@ -20,6 +20,7 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
     override init() {
         scrollView = EditorTextView.scrollableTextView()
         textView = scrollView.documentView as! EditorTextView
+        scrollView.useThinScrollers()
         super.init()
         configure()
         textView.delegate = self
@@ -176,7 +177,6 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         // Transparent so the window's translucent background shows through.
         scrollView.drawsBackground = false
         textView.drawsBackground = false
-        scrollView.scrollerStyle = .overlay
         scrollView.autohidesScrollers = true
         scrollView.automaticallyAdjustsContentInsets = false
 

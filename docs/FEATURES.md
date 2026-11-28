@@ -165,7 +165,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 ### F24 - Minimal chrome
 - [ ] Line numbers are off by default (`"lineNumbers": true` shows them). They sit at the editor's left edge, a wrapped line gets one number, and the current line's number is brighter.
 - [ ] No minimap.
-- [ ] The status bar under the editor shows "Ln 12, Col 5", the selection size ("(3 selected)") and an unsaved dot. Columns and selection count UTF-16 units, like VS Code (an emoji counts 2), so they're instant in any file. `"statusBar": false` hides it.
+- [ ] The full-width status bar at the bottom of the window shows "Ln 12, Col 5", the selection size ("(3 selected)") and an unsaved dot. Columns and selection count UTF-16 units, like VS Code (an emoji counts 2), so they're instant in any file. `"statusBar": false` hides it.
 - [ ] Cmd+= / Cmd+- / Cmd+0 zoom the font in all windows, and Option+Z toggles word wrap. Both are kept in the session, on top of the config file.
 - [ ] Spellcheck, autocorrect, smart quotes, smart dashes, other text substitutions and Writing Tools are off.
 
@@ -237,7 +237,9 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] Search matches are shown with a highlight background, not colored text (blue on gray is hard to read).
 - [ ] Selection (tabs, sidebar, picker) is a background color only, never bolder text or borders.
 - [ ] "Increase contrast" makes muted text and selection stronger; "Reduce transparency" makes the background solid (AppKit).
-- [ ] Layout like VS Code: a full-width title bar (window controls, then the active file's full name and folder, centered), the sidebar below it on the left, and the tab bar above the editor on the right.
+- [ ] Layout like VS Code: a full-width title bar (window controls, then the active file's full name and folder, centered), the sidebar below it on the left, and the tab bar above the editor on the right, with a full-width status bar at the bottom.
+- [ ] The tab bar and editor sit in a rounded card, a little lighter than the translucent frame around it, 10pt from the window's edges.
+- [ ] Scrollbars are thin and square like Cursor's: no rail, a translucent thumb (brighter on hover) that fades when idle.
 - [ ] The title shows the active file's path relative to the folder, then the folder name ("docs/a.md - notes"). Files outside the folder, and files in loose windows, show their full path ("~/x.md").
 - [ ] The title bar drags the window, and double-clicking it follows the system setting (zoom or minimize).
 - [ ] Translucent background (dark: HUD glass, light: frosted popover material) that turns nearly solid when the window isn't focused.

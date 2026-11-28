@@ -74,7 +74,7 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
         scrollView.documentView = table
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true
-        scrollView.scrollerStyle = .overlay
+        scrollView.useThinScrollers()
         scrollView.automaticallyAdjustsContentInsets = false
 
         panel.translatesAutoresizingMaskIntoConstraints = false

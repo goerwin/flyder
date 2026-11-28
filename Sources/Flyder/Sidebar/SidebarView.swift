@@ -78,8 +78,8 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
         scrollView.documentView = outline
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true
+        scrollView.useThinScrollers()
         scrollView.autohidesScrollers = true
-        scrollView.scrollerStyle = .overlay
         scrollView.automaticallyAdjustsContentInsets = false
         scrollView.contentInsets = NSEdgeInsets(top: 6, left: 0, bottom: 6, right: 0)
         for view in [header, scrollView, message] {

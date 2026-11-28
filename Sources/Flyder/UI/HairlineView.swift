@@ -1,15 +1,11 @@
 import AppKit
 
-/// A 1pt separator line that fills exactly its frame. (`NSBox` separators draw their line
-/// somewhere inside a taller frame, so the space around them came out uneven.)
+/// A 1pt horizontal separator line that fills exactly its frame. (`NSBox` separators draw
+/// their line somewhere inside a taller frame, so the space around them came out uneven.)
 @MainActor
 final class HairlineView: NSView {
-    enum Axis { case horizontal, vertical }
-    private let axis: Axis
-
-    init(_ axis: Axis = .horizontal) {
-        self.axis = axis
-        super.init(frame: .zero)
+    override init(frame: NSRect) {
+        super.init(frame: frame)
         wantsLayer = true
     }
 
@@ -17,9 +13,7 @@ final class HairlineView: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     override var intrinsicContentSize: NSSize {
-        axis == .horizontal
-            ? NSSize(width: NSView.noIntrinsicMetric, height: 1)
-            : NSSize(width: 1, height: NSView.noIntrinsicMetric)
+        NSSize(width: NSView.noIntrinsicMetric, height: 1)
     }
 
     override var wantsUpdateLayer: Bool { true }

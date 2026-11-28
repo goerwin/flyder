@@ -1,10 +1,11 @@
 import AppKit
 
-/// The thin bar under the editor (F24): a note (e.g. highlighting is off), an unsaved dot,
-/// and the cursor's line and column.
+/// The thin full-width bar at the bottom of the window (F24), under the editor card: a note
+/// (e.g. highlighting is off), an unsaved dot, and the cursor's line and column.
 @MainActor
 final class StatusBarView: NSView {
-    static let height: CGFloat = 24
+    /// From the card's bottom edge to the window's, so the text sits midway between them.
+    static let height: CGFloat = 28
 
     private let dot = NSTextField(labelWithString: "●")
     private let position = NSTextField(labelWithString: "")

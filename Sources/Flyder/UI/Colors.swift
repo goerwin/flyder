@@ -29,6 +29,28 @@ enum Colors {
         return (isDark ? NSColor.white : NSColor.black).withAlphaComponent(0.05)
     }
 
+    /// Scrollbar thumbs, like Cursor's.
+    static let scrollbarThumb = NSColor(name: "FlyderScrollbarThumb") { appearance in
+        (appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor.white : NSColor.black).withAlphaComponent(0.14)
+    }
+
+    static let scrollbarThumbHover = NSColor(name: "FlyderScrollbarThumbHover") { appearance in
+        (appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor.white : NSColor.black).withAlphaComponent(0.2)
+    }
+
+    /// The editor card (tab bar and editor), a little lighter than the window around it.
+    static let card = NSColor(name: "FlyderCard") { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? NSColor.white.withAlphaComponent(0.05)
+            : NSColor.white.withAlphaComponent(0.7)
+    }
+
+    static let cardBorder = NSColor(name: "FlyderCardBorder") { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? NSColor.white.withAlphaComponent(0.07)
+            : NSColor.black.withAlphaComponent(0.07)
+    }
+
     /// Hover on items that sit next to a selected one (tabs), fainter than `hover`
     /// so the two never look alike.
     static let subtleHover = NSColor(name: "FlyderSubtleHover") { appearance in

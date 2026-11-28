@@ -255,7 +255,8 @@ private final class TabItemView: NSView {
         wantsLayer = true
         layer?.cornerRadius = 6
 
-        label.lineBreakMode = .byTruncatingMiddle
+        // One line, shortened in the middle (see `show`), never wrapped when the tab is squeezed.
+        label.maximumNumberOfLines = 1
 
         closeButton.image = Self.closeImage
         closeButton.isBordered = false
@@ -301,6 +302,10 @@ private final class TabItemView: NSView {
         if let hint = item.hint {
             text.append(NSAttributedString(string: "  " + hint, attributes: [.font: font, .foregroundColor: NSColor.tertiaryLabelColor]))
         }
+        // An attributed string's own paragraph style wins over the label's line break mode.
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineBreakMode = .byTruncatingMiddle
+        text.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: text.length))
         label.attributedStringValue = text
         toolTip = item.toolTip
         setAccessibilityLabel(item.hint.map { "\(item.title) - \($0)" } ?? item.title)

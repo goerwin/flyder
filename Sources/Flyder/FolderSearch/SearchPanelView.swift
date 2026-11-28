@@ -51,21 +51,17 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         scrollView.documentView = outline
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true
+        scrollView.useThinScrollers()
         scrollView.autohidesScrollers = true
-        scrollView.scrollerStyle = .overlay
         scrollView.automaticallyAdjustsContentInsets = false
 
         let options = NSStackView(views: [caseButton, wordButton, regexButton, summary])
         options.spacing = 4
-        let separator = HairlineView(.vertical)
-        for view in [field, options, scrollView, separator] {
+        for view in [field, options, scrollView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
         NSLayoutConstraint.activate([
-            separator.topAnchor.constraint(equalTo: topAnchor),
-            separator.bottomAnchor.constraint(equalTo: bottomAnchor),
-            separator.leadingAnchor.constraint(equalTo: leadingAnchor),
             field.topAnchor.constraint(equalTo: topAnchor, constant: 10),
             field.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
             field.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
