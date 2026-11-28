@@ -109,6 +109,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 
 ### F17 - Closing tabs
 - [ ] Cmd+W closes the active tab and asks Save / Don't Save / Cancel if it has unsaved changes.
+- [ ] Closing the last tab leaves the window open and empty, like VS Code. Cmd+W in an empty window closes the window.
 - [ ] Cmd+Shift+T reopens the most recently closed tab.
 
 ## Editor
@@ -151,7 +152,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] File watching costs nothing while Flyder is hidden (F4): watchers pause and catch up when shown.
 
 ### F24 - Minimal chrome
-- [ ] Line numbers are off by default (`"lineNumbers": true` shows them). They sit just left of the text, a wrapped line gets one number, and the current line's number is brighter.
+- [ ] Line numbers are off by default (`"lineNumbers": true` shows them). They sit at the editor's left edge, a wrapped line gets one number, and the current line's number is brighter.
 - [ ] No minimap.
 - [ ] The status bar under the editor shows "Ln 12, Col 5", the selection size ("(3 selected)") and an unsaved dot. `"statusBar": false` hides it.
 - [ ] Spellcheck, autocorrect, smart quotes, smart dashes and other text substitutions are off.
@@ -226,7 +227,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] The title shows the active file's path relative to the folder, then the folder name ("docs/a.md - notes"). Files outside the folder, and files in loose windows, show their full path ("~/x.md").
 - [ ] The title bar drags the window, and double-clicking it follows the system setting (zoom or minimize).
 - [ ] Translucent background (dark: HUD glass, light: frosted popover material) that turns nearly solid when the window isn't focused.
-- [ ] Default text: SF Mono 15, 1.4 line height, in a centered ~80-character column on wide windows.
+- [ ] Default text: SF Mono 15, 1.4 line height. Text fills the editor's width (wrapping at its edge), like VS Code.
 
 ## Default shortcuts
 

@@ -82,6 +82,17 @@ keys("t", "command down, shift down")
 check("F17 Cmd+Shift+T reopens the closed tab", title() == "gamma.md", title())
 check("F17 reopened tab has the saved text, not the discarded change", "Hello from e2ex" not in open(f"{E}/gamma.md").read())
 
+def tab_count(): return osa('tell application "System Events" to tell process "Flyder" to count radio buttons of tab group 1 of front window')
+def has_editor(): return osa('tell application "System Events" to tell process "Flyder" to exists text area 1 of scroll area 1 of front window') == "true"
+for _ in range(int(tab_count() or 0)): keys("w", "command down"); time.sleep(0.2)
+check("F17 closing the last tab keeps the window open and empty", windows() == "1" and tab_count() == "0" and not has_editor(), (windows(), tab_count(), has_editor()))
+keys("t", "command down, shift down")
+check("F17 Cmd+Shift+T works after closing every tab", tab_count() == "1" and has_editor(), tab_count())
+keys("w", "command down"); keys("w", "command down"); time.sleep(0.5)
+check("F17 Cmd+W in an empty window closes it (hides Flyder, as the last window)", windows() == "0", windows())
+sh("open", "-a", APP); time.sleep(1.0)
+check("F17 reopening shows no stale file without tabs", windows() == "1" and not (tab_count() == "0" and has_editor()), (tab_count(), has_editor()))
+
 sh("killall", "Flyder")
 print("ALL PASS" if ok else "SOME FAILED")
 sys.exit(0 if ok else 1)

@@ -634,8 +634,10 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         showActive()
     }
 
+    /// Cmd+W, like VS Code: closing the last tab leaves the window open and empty;
+    /// Cmd+W in an empty window closes the window.
     @objc func closeTab(_ sender: Any?) {
-        if let id = tabs.activeID { closeTab(id) }
+        if let id = tabs.activeID { closeTab(id) } else { window?.performClose(nil) }
     }
 
     func closeTab(_ id: UUID) {
@@ -650,11 +652,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         pendingStates[id] = nil
         stamps[id] = nil
         conflicts.remove(id)
-        if tabs.isEmpty {
-            window?.performClose(nil)
-        } else {
-            showActive()
-        }
+        showActive()
     }
 
     // MARK: Saving
