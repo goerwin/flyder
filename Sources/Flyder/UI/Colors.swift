@@ -1,13 +1,23 @@
 import AppKit
+import FlyderCore
 
 /// Shared colors. They adapt to light/dark mode and to "Increase contrast", and text
 /// colors keep at least WCAG AA contrast (4.5:1) on the translucent window background.
 @MainActor
 enum Colors {
-    /// Flyder's accent (the caret in the app icon, Resources/Icon/AppIcon.svg): indigo.
-    /// Light mode uses a darker shade so it keeps 4.5:1 on white.
+    /// The appearance settings (F32) the colors follow. Views redraw when it changes
+    /// (`NSView.redrawForAppearanceChange`).
+    static var appearance = AppearanceConfig()
+
+    /// Flyder's accent (the caret in the app icon, Resources/Icon/AppIcon.svg): indigo,
+    /// unless the config sets one. Light mode uses a darker shade so it keeps 4.5:1 on white.
     static let accent = NSColor(name: "FlyderAccent") { appearance in
-        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        if let custom = Colors.appearance.accent {
+            let color = isDark ? custom.dark : custom.light
+            return NSColor(srgbRed: color.red, green: color.green, blue: color.blue, alpha: 1)
+        }
+        return isDark
             ? NSColor(srgbRed: 0x7C / 255, green: 0x83 / 255, blue: 1, alpha: 1)
             : NSColor(srgbRed: 0x4F / 255, green: 0x56 / 255, blue: 0xD9 / 255, alpha: 1)
     }
@@ -29,12 +39,33 @@ enum Colors {
         }
     }
 
-    /// Background of selected rows and the active tab. Selection is shown by background
-    /// only, never by font weight or borders, so nothing changes size.
+    /// Background of selected rows. Selection is shown by background only, never by font
+    /// weight or borders, so nothing changes size.
     static let selection = NSColor(name: "FlyderSelection") { appearance in
-        let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         let isHighContrast = appearance.name.rawValue.contains("HighContrast")
+        if Colors.appearance.accentDetails {
+            return accent.resolved(for: appearance).withAlphaComponent(isHighContrast ? 0.4 : 0.26)
+        }
+        let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         return (isDark ? NSColor.white : NSColor.black).withAlphaComponent(isHighContrast ? 0.22 : 0.1)
+    }
+
+    /// Background of the active tab: like `selection`, fainter with accent details.
+    static let activeTab = NSColor(name: "FlyderActiveTab") { appearance in
+        guard Colors.appearance.accentDetails else { return selection.resolved(for: appearance) }
+        let isHighContrast = appearance.name.rawValue.contains("HighContrast")
+        return accent.resolved(for: appearance).withAlphaComponent(isHighContrast ? 0.3 : 0.16)
+    }
+
+    /// Sidebar icons: muted, or the accent with accent details.
+    static let folderIcon = NSColor(name: "FlyderFolderIcon") { appearance in
+        (Colors.appearance.accentDetails ? accent : secondaryText).resolved(for: appearance)
+    }
+
+    static let fileIcon = NSColor(name: "FlyderFileIcon") { appearance in
+        guard Colors.appearance.accentDetails else { return secondaryText.resolved(for: appearance) }
+        let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        return accent.resolved(for: appearance).blended(withFraction: 0.4, of: isDark ? .white : .black) ?? accent
     }
 
     static let hover = NSColor(name: "FlyderHover") { appearance in
@@ -63,6 +94,13 @@ enum Colors {
         appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
             ? NSColor.white.withAlphaComponent(0.025)
             : NSColor.white.withAlphaComponent(0.35)
+    }
+
+    /// The solid window background, as opaque as the `windowOpacity` setting.
+    static let windowBase = NSColor(name: "FlyderWindowBase") { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? NSColor(srgbRed: 0x1B / 255, green: 0x1C / 255, blue: 0x1F / 255, alpha: 1)
+            : NSColor(srgbRed: 0xEC / 255, green: 0xEC / 255, blue: 0xEE / 255, alpha: 1)
     }
 
     static let cardBorder = NSColor(name: "FlyderCardBorder") { appearance in
@@ -96,6 +134,16 @@ enum Colors {
     /// accent-colored text on gray only reaches about 2-3:1.
     static let matchHighlight = NSColor(name: "FlyderMatchHighlight") { appearance in
         accent.resolved(for: appearance).withAlphaComponent(0.3)
+    }
+}
+
+extension NSView {
+    /// Redraws this view and everything in it, so colors that depend on
+    /// `Colors.appearance` pick up a change.
+    func redrawForAppearanceChange() {
+        needsDisplay = true
+        needsLayout = true
+        subviews.forEach { $0.redrawForAppearanceChange() }
     }
 }
 

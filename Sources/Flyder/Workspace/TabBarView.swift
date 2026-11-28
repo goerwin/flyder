@@ -231,6 +231,8 @@ private final class TabItemView: NSView {
     private let label = NSTextField(labelWithString: "")
     private let closeButton = NSButton()
     private let dirtyDot = NSView()
+    /// Under the active tab when the accent details setting is on.
+    private let accentBar = NSView()
     private var isHovered = false { didSet { updateState() } }
     private var dragStart: NSPoint?
     private var frameStartX: CGFloat = 0
@@ -275,7 +277,10 @@ private final class TabItemView: NSView {
         dirtyDot.wantsLayer = true
         dirtyDot.layer?.cornerRadius = 3.5
 
-        for view in [label, closeButton, dirtyDot] {
+        accentBar.wantsLayer = true
+        accentBar.layer?.cornerRadius = 1
+
+        for view in [label, closeButton, dirtyDot, accentBar] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -291,7 +296,11 @@ private final class TabItemView: NSView {
             dirtyDot.centerXAnchor.constraint(equalTo: closeButton.centerXAnchor),
             dirtyDot.centerYAnchor.constraint(equalTo: closeButton.centerYAnchor),
             dirtyDot.widthAnchor.constraint(equalToConstant: 7),
-            dirtyDot.heightAnchor.constraint(equalToConstant: 7)
+            dirtyDot.heightAnchor.constraint(equalToConstant: 7),
+            accentBar.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
+            accentBar.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
+            accentBar.bottomAnchor.constraint(equalTo: bottomAnchor),
+            accentBar.heightAnchor.constraint(equalToConstant: 2)
         ])
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
@@ -343,8 +352,10 @@ private final class TabItemView: NSView {
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
-        layer?.backgroundColor = (item.isActive ? Colors.selection : isHovered ? Colors.subtleHover : .clear).cgColor
+        layer?.backgroundColor = (item.isActive ? Colors.activeTab : isHovered ? Colors.subtleHover : .clear).cgColor
         dirtyDot.layer?.backgroundColor = Colors.secondaryText.cgColor
+        accentBar.isHidden = !(item.isActive && Colors.appearance.accentDetails)
+        accentBar.layer?.backgroundColor = Colors.accent.cgColor
     }
 
     private func updateState() {

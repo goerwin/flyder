@@ -236,6 +236,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] It contains only overrides, and missing keys use defaults.
 - [ ] Invalid JSON, wrong types, unknown settings, fonts or command names show a plain error and keep the last valid config.
 - [ ] Settings: `fontFamily`, `fontSize`, `wrap` (default on), `tabWidth`, `lineNumbers`, `statusBar` (default on), `includeIgnoredFiles` (Cmd+P and folder search), `launchAtLogin` (default off), `shortcuts` (by command palette name, e.g. `"Edit: Move Line Up": "ctrl+shift+u"`; `""` removes one).
+- [ ] Appearance settings, applied live: `layout` (`"cards"` default, `"flush"` like Cursor, `"editorCard"`, `"glow"`), `accentColor` (`"#7c83ff"`, or `{ "light": ..., "dark": ... }`), `tint` (0-1, the accent over the window), `accentDetails` (accent selection, active tab and icons), `windowOpacity` (0 frosted glass, default; 1 solid).
 
 ### F33 - Appearance
 - [ ] Light/dark follow the system appearance, with no themes.

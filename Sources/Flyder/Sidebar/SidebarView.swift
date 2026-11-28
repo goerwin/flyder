@@ -60,6 +60,7 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
         outline.outlineTableColumn = column
         outline.headerView = nil
         outline.style = .sourceList
+        outline.selectionHighlightStyle = .none  // SelectionRowView draws it.
         outline.backgroundColor = .clear
         outline.rowHeight = 26
         outline.indentationPerLevel = 14
@@ -119,6 +120,15 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
     }()
 
     private static let fadeHeight: CGFloat = 5
+    /// Taller when nothing marks where the list ends (no card or line below it), so rows
+    /// fade out there instead of being cut off.
+    var bottomFadeHeight: CGFloat = fadeHeight {
+        didSet {
+            // Space below the last row, so at the end of the list it isn't faded.
+            scrollView.contentInsets.bottom = max(bottomFadeHeight, 6)
+            needsLayout = true
+        }
+    }
 
     override func layout() {
         super.layout()
@@ -127,8 +137,10 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         edgeFade.frame = bounds
-        let edge = min(Self.fadeHeight / bounds.height, 0.5)
-        edgeFade.locations = [0, edge, 1 - edge, 1].map { NSNumber(value: Double($0)) }
+        let top = min(Self.fadeHeight / bounds.height, 0.5)
+        let bottom = min(bottomFadeHeight / bounds.height, 0.5)
+        // The scroll view's layer is flipped: 0 is the list's top.
+        edgeFade.locations = [0, top, 1 - bottom, 1].map { NSNumber(value: Double($0)) }
         CATransaction.commit()
     }
 
@@ -402,7 +414,6 @@ private final class SidebarCell: NSTableCellView {
         // white) in selected rows, and selection must only change the background.
         label.textColor = .labelColor
         icon.symbolConfiguration = .init(pointSize: 12, weight: .regular)
-        icon.contentTintColor = Colors.secondaryText
         label.font = .systemFont(ofSize: 13)
         label.lineBreakMode = .byTruncatingMiddle
         for view in [icon, label] {
@@ -428,6 +439,7 @@ private final class SidebarCell: NSTableCellView {
         label.textColor = node.isIgnored ? Colors.secondaryText : .labelColor
         label.setAccessibilityHelp(node.isIgnored ? "Ignored" : nil)
         icon.image = NSImage(systemSymbolName: node.isFolder ? "folder" : "doc.text", accessibilityDescription: nil)
+        icon.contentTintColor = node.isFolder ? Colors.folderIcon : Colors.fileIcon
     }
 }
 

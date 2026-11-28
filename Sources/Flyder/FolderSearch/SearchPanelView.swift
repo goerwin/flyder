@@ -40,6 +40,7 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         outline.outlineTableColumn = column
         outline.headerView = nil
         outline.style = .plain
+        outline.selectionHighlightStyle = .none  // SelectionRowView draws it.
         outline.backgroundColor = .clear
         outline.rowHeight = 22
         outline.indentationPerLevel = 10

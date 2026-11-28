@@ -68,6 +68,7 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
         table.rowHeight = Self.rowHeight
         table.intercellSpacing = .zero
         table.style = .plain
+        table.selectionHighlightStyle = .none  // SelectionRowView draws it.
         table.dataSource = self
         table.delegate = self
         table.target = self

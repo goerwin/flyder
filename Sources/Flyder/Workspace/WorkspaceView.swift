@@ -1,9 +1,10 @@
 import AppKit
+import FlyderCore
 
 /// Window layout, like VS Code: a full-width title bar (window controls and the
-/// active file's full name), then the sidebar card on the left and, to its right, a rounded
-/// card holding the tab bar and the active editor, and a full-width status bar at the
-/// bottom. The frame is translucent; the cards are a little lighter.
+/// active file's full name), then the sidebar on the left and, to its right, the tab bar
+/// and the active editor, and a full-width status bar at the bottom. The frame is
+/// translucent. The `layout` setting (F32) picks cards, margins and hairlines.
 @MainActor
 final class WorkspaceView: NSVisualEffectView {
     static let titleBarHeight: CGFloat = 38
@@ -19,20 +20,29 @@ final class WorkspaceView: NSVisualEffectView {
     var onDropPaths: (([String]) -> Void)?
     /// Called while the user drags the sidebar edge, with the new width.
     var onSidebarResize: ((CGFloat) -> Void)?
-    /// The sidebar's own card, fainter than the editor's.
-    private let sidebarSlot = CardView(background: Colors.sidebarCard)
+    /// Behind everything: the solid background (window opacity), the accent tint and glow.
+    private let frameBackground = FrameBackgroundView()
+    /// The sidebar, in its own card (fainter than the editor's) in the cards layout.
+    private let sidebarSlot = CardView()
+    private var sidebarLeading: NSLayoutConstraint!
+    /// Hairlines of the flush layout: under the title bar, above the status bar, right of the sidebar.
+    private let titleLine = HairlineView()
+    private let statusLine = HairlineView()
+    private let sidebarLine = HairlineView()
     private let resizeHandle = SidebarResizeHandle()
     private var sidebarWidth: NSLayoutConstraint!
     static let rightPanelWidth: CGFloat = 340
     /// Holds the folder search panel (F28), on the right below the title bar.
     private let rightSlot = NSView()
     private var rightWidth: NSLayoutConstraint!
-    /// Space between the cards, and between them and the window's edges.
-    static let cardMargin: CGFloat = 10
-    /// The rounded card around the tab bar and the editor.
-    private let card = CardView(background: Colors.card)
-    /// The card's left edge: `cardMargin` after the sidebar card, or on the hidden one's spot.
+    /// Margins and cards of the current layout.
+    private var geometry = Geometry(.cards)
+    /// The card around the tab bar and the editor.
+    private let card = CardView()
+    /// The card's left edge: `geometry.gap` after the sidebar, or on the hidden one's spot.
     private var cardLeading: NSLayoutConstraint!
+    private var cardTrailing: NSLayoutConstraint!
+    private var handleCenter: NSLayoutConstraint!
     /// Holds the tab bar and the editor, inside the card.
     private let mainColumn = NSView()
     private var editor: NSView?
@@ -45,7 +55,7 @@ final class WorkspaceView: NSVisualEffectView {
         blendingMode = .behindWindow
         state = .followsWindowActiveState
         registerForDraggedTypes([.fileURL])
-        for view in [titleBar, sidebarSlot, card, rightSlot, resizeHandle, statusBar] {
+        for view in [frameBackground, titleBar, sidebarSlot, card, rightSlot, titleLine, statusLine, sidebarLine, resizeHandle, statusBar] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -66,27 +76,44 @@ final class WorkspaceView: NSVisualEffectView {
         resizeHandle.onDrag = { [weak self] x in
             guard let self else { return }
             let maxWidth = min(Self.sidebarWidthRange.upperBound, bounds.width - 300)
-            let width = min(max(x - Self.cardMargin, Self.sidebarWidthRange.lowerBound), max(maxWidth, Self.sidebarWidthRange.lowerBound))
+            let width = min(max(x - geometry.margin, Self.sidebarWidthRange.lowerBound), max(maxWidth, Self.sidebarWidthRange.lowerBound))
             sidebarWidth.constant = width
             onSidebarResize?(width)
         }
+        sidebarLeading = sidebarSlot.leadingAnchor.constraint(equalTo: leadingAnchor)
+        cardTrailing = card.trailingAnchor.constraint(equalTo: rightSlot.leadingAnchor)
+        // In the gap between the sidebar and the editor.
+        handleCenter = resizeHandle.centerXAnchor.constraint(equalTo: sidebarSlot.trailingAnchor)
         NSLayoutConstraint.activate([
+            frameBackground.topAnchor.constraint(equalTo: topAnchor),
+            frameBackground.bottomAnchor.constraint(equalTo: bottomAnchor),
+            frameBackground.leadingAnchor.constraint(equalTo: leadingAnchor),
+            frameBackground.trailingAnchor.constraint(equalTo: trailingAnchor),
+            titleLine.topAnchor.constraint(equalTo: titleBar.bottomAnchor),
+            titleLine.leadingAnchor.constraint(equalTo: leadingAnchor),
+            titleLine.trailingAnchor.constraint(equalTo: trailingAnchor),
+            statusLine.bottomAnchor.constraint(equalTo: statusBar.topAnchor),
+            statusLine.leadingAnchor.constraint(equalTo: leadingAnchor),
+            statusLine.trailingAnchor.constraint(equalTo: trailingAnchor),
+            sidebarLine.topAnchor.constraint(equalTo: titleBar.bottomAnchor),
+            sidebarLine.bottomAnchor.constraint(equalTo: statusBar.topAnchor),
+            sidebarLine.trailingAnchor.constraint(equalTo: sidebarSlot.trailingAnchor),
+            sidebarLine.widthAnchor.constraint(equalToConstant: 1),
             titleBar.topAnchor.constraint(equalTo: topAnchor),
             titleBar.leadingAnchor.constraint(equalTo: leadingAnchor),
             titleBar.trailingAnchor.constraint(equalTo: trailingAnchor),
             titleBar.heightAnchor.constraint(equalToConstant: Self.titleBarHeight),
             sidebarSlot.topAnchor.constraint(equalTo: titleBar.bottomAnchor),
-            sidebarSlot.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.cardMargin),
+            sidebarLeading,
             sidebarSlot.bottomAnchor.constraint(equalTo: statusBar.topAnchor),
             sidebarWidth,
             resizeHandle.topAnchor.constraint(equalTo: titleBar.bottomAnchor),
             resizeHandle.bottomAnchor.constraint(equalTo: statusBar.topAnchor),
-            // In the gap between the two cards.
-            resizeHandle.centerXAnchor.constraint(equalTo: sidebarSlot.trailingAnchor, constant: Self.cardMargin / 2),
+            handleCenter,
             resizeHandle.widthAnchor.constraint(equalToConstant: 8),
             card.topAnchor.constraint(equalTo: titleBar.bottomAnchor),
             cardLeading,
-            card.trailingAnchor.constraint(equalTo: rightSlot.leadingAnchor, constant: -Self.cardMargin),
+            cardTrailing,
             card.bottomAnchor.constraint(equalTo: statusBar.topAnchor),
             mainColumn.topAnchor.constraint(equalTo: card.topAnchor),
             mainColumn.leadingAnchor.constraint(equalTo: card.leadingAnchor),
@@ -109,6 +136,51 @@ final class WorkspaceView: NSVisualEffectView {
             statusBar.bottomAnchor.constraint(equalTo: bottomAnchor),
             statusHeight
         ])
+        apply(AppearanceConfig())
+    }
+
+    /// Margins and cards for a layout. Changing it only moves views; nothing extra is
+    /// drawn per frame.
+    private struct Geometry {
+        /// Space between the window's left edge and the sidebar.
+        var margin: CGFloat
+        /// Space between the sidebar and the editor.
+        var gap: CGFloat
+        /// Space right of the editor.
+        var trailing: CGFloat
+        /// Corner radius of the sidebar's card; nil: no card.
+        var sidebarRadius: CGFloat?
+        /// Corner radius of the editor's card; nil: flat.
+        var editorRadius: CGFloat?
+        var hairlines: Bool
+
+        init(_ layout: AppearanceConfig.Layout) {
+            switch layout {
+            case .cards: (margin, gap, trailing, sidebarRadius, editorRadius, hairlines) = (10, 10, 10, 9, 9, false)
+            case .flush: (margin, gap, trailing, sidebarRadius, editorRadius, hairlines) = (0, 0, 0, nil, nil, true)
+            case .editorCard, .glow: (margin, gap, trailing, sidebarRadius, editorRadius, hairlines) = (0, 0, 6, nil, 8, false)
+            }
+        }
+    }
+
+    func apply(_ appearance: AppearanceConfig) {
+        geometry = Geometry(appearance.layout)
+        sidebarLeading.constant = geometry.margin
+        cardTrailing.constant = -geometry.trailing
+        handleCenter.constant = geometry.gap / 2
+        sidebarSlot.style(background: geometry.sidebarRadius == nil ? nil : Colors.sidebarCard, radius: geometry.sidebarRadius)
+        card.style(background: Colors.card, radius: geometry.editorRadius)
+        titleLine.isHidden = !geometry.hairlines
+        statusLine.isHidden = !geometry.hairlines
+        updateSidebarLine()
+        frameBackground.apply(appearance)
+        // A solid window doesn't need macOS to keep blurring what's behind it.
+        state = appearance.windowOpacity >= 1 ? .inactive : .followsWindowActiveState
+        if !sidebarSlot.isHidden { cardLeading.constant = geometry.gap }
+    }
+
+    private func updateSidebarLine() {
+        sidebarLine.isHidden = !geometry.hairlines || sidebarSlot.isHidden
     }
 
     @available(*, unavailable)
@@ -131,7 +203,8 @@ final class WorkspaceView: NSVisualEffectView {
         sidebarSlot.isHidden = width == nil
         resizeHandle.isHidden = width == nil
         sidebarWidth.constant = width ?? 0
-        cardLeading.constant = width == nil ? 0 : Self.cardMargin
+        cardLeading.constant = width == nil ? 0 : geometry.gap
+        updateSidebarLine()
     }
 
     /// Shows `panel` on the right, or hides the right panel when nil.
@@ -285,28 +358,84 @@ private final class SidebarResizeHandle: NSView {
 
 }
 
-/// A rounded, slightly lighter card (around the sidebar, and the tab bar and editor).
+/// A rounded, slightly lighter card (around the sidebar, and the tab bar and editor), or a
+/// flat area when it has no radius.
 @MainActor
 private final class CardView: NSView {
-    private let background: NSColor
+    private var background: NSColor?
 
-    init(background: NSColor) {
-        self.background = background
-        super.init(frame: .zero)
+    override init(frame: NSRect) {
+        super.init(frame: frame)
         wantsLayer = true
-        layer?.cornerRadius = 9
         layer?.cornerCurve = .continuous
         layer?.masksToBounds = true
-        layer?.borderWidth = 1
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    func style(background: NSColor?, radius: CGFloat?) {
+        self.background = background
+        layer?.cornerRadius = radius ?? 0
+        layer?.borderWidth = radius == nil ? 0 : 1
+        needsDisplay = true
+    }
+
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
-        layer?.backgroundColor = background.cgColor
+        layer?.backgroundColor = background?.cgColor
         layer?.borderColor = Colors.cardBorder.cgColor
+    }
+}
+
+/// The window's own background, over macOS's frosted glass: a solid color as opaque as
+/// `windowOpacity`, an accent wash as strong as `tint`, and the glow layout's gradient.
+/// Static layers, composited by the GPU; they're only redrawn when the settings change.
+@MainActor
+private final class FrameBackgroundView: NSView {
+    private let solid = CALayer()
+    private let wash = CALayer()
+    private let glow = CAGradientLayer()
+    private var settings = AppearanceConfig()
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        for sublayer in [solid, wash, glow] { layer?.addSublayer(sublayer) }
+        // About 160 degrees: from the top left, fading out by 70% of the way down.
+        glow.startPoint = CGPoint(x: 0.32, y: 1)
+        glow.endPoint = CGPoint(x: 0.68, y: 0)
+        glow.locations = [0, 0.7]
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func apply(_ appearance: AppearanceConfig) {
+        settings = appearance
+        needsDisplay = true
+    }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        solid.backgroundColor = Colors.windowBase.withAlphaComponent(settings.windowOpacity).cgColor
+        wash.backgroundColor = Colors.accent.withAlphaComponent(0.14 * settings.tint).cgColor
+        glow.isHidden = settings.layout != .glow
+        glow.colors = [Colors.accent.withAlphaComponent(0.22).cgColor, Colors.accent.withAlphaComponent(0).cgColor]
+        CATransaction.commit()
+    }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for sublayer in [solid, wash, glow] { sublayer.frame = bounds }
+        CATransaction.commit()
     }
 }

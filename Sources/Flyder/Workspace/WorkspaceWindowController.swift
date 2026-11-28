@@ -64,6 +64,10 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             folderIndex?.includeIgnored = config.includeIgnoredFiles
             folderSearch?.includeIgnored = config.includeIgnoredFiles
             workspaceView.showStatusBar(config.statusBar)
+            if config.appearance != oldValue.appearance {
+                applyAppearance()
+                workspaceView.redrawForAppearanceChange()
+            }
         }
     }
 
@@ -120,6 +124,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             self?.refresh()
         }
         workspaceView.showStatusBar(config.statusBar)
+        applyAppearance()
         setUpSidebar()
         if folder != nil, folderStamp == nil { setFolderGone(true) }
         if let active = tabs.active { activate(active.id) }
@@ -705,6 +710,12 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
                 documents[tab.id]?.engine.focus()
             }
         )
+    }
+
+    private func applyAppearance() {
+        workspaceView.apply(config.appearance)
+        // In these layouts the sidebar has no card or line below it.
+        sidebar?.bottomFadeHeight = [.editorCard, .glow].contains(config.appearance.layout) ? 24 : 5
     }
 
     /// Cmd+Option+N, like VS Code's "New File...": picks a folder (the active file's, the last

@@ -11,8 +11,66 @@ public struct Config: Equatable, Sendable {
     public var launchAtLogin = false
     /// Palette command title ("Edit: Move Line Up") to its shortcut; nil removes it.
     public var shortcuts: [String: Shortcut?] = [:]
+    public var appearance = AppearanceConfig()
 
     public init() {}
+}
+
+/// How the window looks: layout, accent and background. None of it is redrawn per frame.
+public struct AppearanceConfig: Equatable, Sendable {
+    public enum Layout: String, CaseIterable, Sendable {
+        /// Sidebar and editor in separate rounded cards (the default).
+        case cards
+        /// No cards or margins, split by hairlines, like Cursor.
+        case flush
+        /// The sidebar sits on the window; only the editor is a card.
+        case editorCard
+        /// Like `editorCard`, over a soft accent glow in the top left.
+        case glow
+    }
+
+    public var layout = Layout.cards
+    /// Nil: Flyder's indigo.
+    public var accent: ThemeColor?
+    /// How much the accent colors the window around the editor, 0...1.
+    public var tint = 0.0
+    /// The accent on selected rows, the active tab and folder icons, instead of gray.
+    public var accentDetails = false
+    /// 0 is macOS's frosted glass; 1 is a solid background.
+    public var windowOpacity = 0.0
+
+    public init() {}
+}
+
+/// A color for light and dark mode.
+public struct ThemeColor: Equatable, Sendable {
+    public var light: RGBColor
+    public var dark: RGBColor
+
+    public init(light: RGBColor, dark: RGBColor) {
+        self.light = light
+        self.dark = dark
+    }
+}
+
+/// An sRGB color, 0...1 per channel.
+public struct RGBColor: Equatable, Sendable {
+    public var red: Double
+    public var green: Double
+    public var blue: Double
+
+    public init(red: Double, green: Double, blue: Double) {
+        self.red = red
+        self.green = green
+        self.blue = blue
+    }
+
+    /// "#7C83FF" or "7c83ff".
+    public init?(hex: String) {
+        let digits = hex.hasPrefix("#") ? hex.dropFirst() : Substring(hex)
+        guard digits.count == 6, let value = UInt32(digits, radix: 16) else { return nil }
+        self.init(red: Double(value >> 16 & 0xFF) / 255, green: Double(value >> 8 & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
+    }
 }
 
 public struct EditorConfig: Equatable, Sendable {
@@ -82,6 +140,21 @@ extension Config {
                 config.statusBar = try bool(value, key)
             case "launchAtLogin":
                 config.launchAtLogin = try bool(value, key)
+            case "layout":
+                let name = try string(value, key)
+                guard let layout = AppearanceConfig.Layout(rawValue: name) else {
+                    let names = AppearanceConfig.Layout.allCases.map { "\"\($0.rawValue)\"" }.joined(separator: ", ")
+                    throw ConfigError(message: "\"layout\" must be one of \(names).")
+                }
+                config.appearance.layout = layout
+            case "accentColor":
+                config.appearance.accent = try themeColor(value, key)
+            case "tint":
+                config.appearance.tint = try fraction(value, key)
+            case "accentDetails":
+                config.appearance.accentDetails = try bool(value, key)
+            case "windowOpacity":
+                config.appearance.windowOpacity = try fraction(value, key)
             case "shortcuts":
                 guard let shortcuts = value as? [String: Any] else {
                     throw ConfigError(message: "\"shortcuts\" must be an object, like { \"Edit: Move Line Up\": \"alt+k\" }.")
@@ -108,6 +181,25 @@ extension Config {
             throw ConfigError(message: "\"\(key)\" must be a number.")
         }
         return number.doubleValue
+    }
+
+    private static func fraction(_ value: Any, _ key: String) throws(ConfigError) -> Double {
+        let number = try number(value, key)
+        guard (0...1).contains(number) else { throw ConfigError(message: "\"\(key)\" must be between 0 and 1.") }
+        return number
+    }
+
+    /// "#7c83ff" for both modes, or { "light": "#4f56d9", "dark": "#7c83ff" }.
+    private static func themeColor(_ value: Any, _ key: String) throws(ConfigError) -> ThemeColor {
+        let message = "\"\(key)\" must be a color like \"#7c83ff\", or { \"light\": \"#4f56d9\", \"dark\": \"#7c83ff\" }."
+        if let hex = value as? String {
+            guard let color = RGBColor(hex: hex) else { throw ConfigError(message: message) }
+            return ThemeColor(light: color, dark: color)
+        }
+        guard let modes = value as? [String: Any], Set(modes.keys) == ["light", "dark"],
+              let light = (modes["light"] as? String).flatMap(RGBColor.init(hex:)),
+              let dark = (modes["dark"] as? String).flatMap(RGBColor.init(hex:)) else { throw ConfigError(message: message) }
+        return ThemeColor(light: light, dark: dark)
     }
 
     private static func bool(_ value: Any, _ key: String) throws(ConfigError) -> Bool {

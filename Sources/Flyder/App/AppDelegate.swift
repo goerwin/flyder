@@ -301,6 +301,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             let loginChanged = loaded.launchAtLogin != config.launchAtLogin
             config = loaded
             shortcuts.apply(loaded.shortcuts)
+            Colors.appearance = loaded.appearance
             windows.forEach { $0.config = windowConfig }
             if loginChanged, isLaunched { syncLoginItem() }
         case .failure(let error):
