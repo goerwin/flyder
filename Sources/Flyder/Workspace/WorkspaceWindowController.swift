@@ -29,7 +29,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     /// Session state of tabs not loaded yet. Tabs load lazily when activated (F3, speed).
     private var pendingStates: [UUID: TabSession]
     private let workspaceView = WorkspaceView()
-    private let palette = Palette()
+    private let palette: Palette
     /// Folder windows only.
     private let folderIndex: FolderIndex?
     private let sidebar: SidebarView?
@@ -60,8 +60,12 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         }
     }
 
-    init(session: WindowSession, config: Config, fileLister: FileLister, fileSystem: FileSystem, searcher: ContentSearcher) {
+    init(
+        session: WindowSession, config: Config, fileLister: FileLister, fileMatcher: FileMatcher,
+        fileSystem: FileSystem, searcher: ContentSearcher
+    ) {
         self.config = config
+        palette = Palette(fileMatcher: fileMatcher)
         fileActions = FileActions(fileSystem: fileSystem)
         self.fileSystem = fileSystem
         folderStamp = session.folder.flatMap(fileSystem.stamp)

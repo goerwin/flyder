@@ -41,6 +41,11 @@ public struct FileFinder: Sendable {
         }
     }
 
+    /// Where `query` matches in `path`, as character offsets.
+    public func highlights(of query: String, in path: String) -> [Range<Int>] {
+        offsets(of: matcher.highlight(path, against: matcher.prepare(query)) ?? [], in: path)
+    }
+
     private func offsets(of ranges: [Range<String.Index>], in path: String) -> [Range<Int>] {
         ranges.map { range in
             let lower = path.distance(from: path.startIndex, to: range.lowerBound)

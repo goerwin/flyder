@@ -33,7 +33,7 @@ A very fast, lean macOS text editor (mainly markdown/txt). Open a file from Alfr
 
 - **Swappable engines:** a thin `EditorEngine` interface (text load/get, selection, move line, go to line, find, highlighting, font/wrap, change notifications). Grow it only when a second engine needs more. Tab text lives in Flyder's document model, not in the engine.
 - **macOS 26 gotcha:** reading `NSTextView.layoutManager` quietly falls back to TextKit 1. Never touch it.
-- **Search backends** (file listing, fuzzy matching) sit behind small interfaces, selectable in config.
+- **Search backends** (file listing, fuzzy matching, content search) sit behind small interfaces and are picked in one place in code (`AppDelegate`). It's not a user setting. On 20,000 files, `fd` lists in about 40ms vs about 100ms for `rg --files`. The built-in matcher takes about 7ms per query vs about 30ms for `fzf` (a process per query).
 - **One command list** drives menus, shortcuts and the palette. Shortcut config only remaps keys to commands.
 
 ## Windows, tabs, session

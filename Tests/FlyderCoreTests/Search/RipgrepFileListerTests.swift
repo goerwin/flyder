@@ -24,6 +24,16 @@ final class RipgrepFileListerTests: XCTestCase {
         XCTAssertEqual(Set(files), ["notes/a.md", "notes/b.txt", ".hidden.md", ".gitignore"])
     }
 
+    func testFdListsTheSameFilesAsRipgrep() async throws {
+        guard let fd = ExternalTool.find("fd") else { throw XCTSkip("fd isn't installed") }
+        let fdLister = FdFileLister(executable: fd)
+        for includeIgnored in [false, true] {
+            let expected = try await lister.files(in: folder.path, includeIgnored: includeIgnored)
+            let listed = try await fdLister.files(in: folder.path, includeIgnored: includeIgnored)
+            XCTAssertEqual(Set(listed), Set(expected), "includeIgnored: \(includeIgnored)")
+        }
+    }
+
     func testIncludeIgnoredListsEverythingExceptGitInternals() async throws {
         let files = try await lister.files(in: folder.path, includeIgnored: true)
         XCTAssertEqual(Set(files), ["notes/a.md", "notes/b.txt", "build/out.log", ".hidden.md", ".gitignore"])

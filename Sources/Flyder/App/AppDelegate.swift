@@ -190,9 +190,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
 
     // MARK: Windows
 
+    // Search backends (F30): the one place that picks them. Alternatives behind the same
+    // interfaces: `FdFileLister`, `FzfMatcher` (`make bench` compares them).
     /// `rg` ships inside the app bundle, next to the Flyder binary (see Scripts/build-app.sh).
     private let ripgrep = Bundle.main.executableURL!.deletingLastPathComponent().appending(path: "rg")
-    private lazy var fileLister = RipgrepFileLister(executable: ripgrep)
+    private lazy var fileLister: FileLister = RipgrepFileLister(executable: ripgrep)
+    private let fileMatcher: FileMatcher = FileFinder()
+    private lazy var contentSearcher: ContentSearcher = RipgrepContentSearcher(executable: ripgrep)
 
     private var activeWindow: WorkspaceWindowController? {
         windows.first { $0.window?.isKeyWindow == true } ?? windows.first { $0.id == lastActiveID } ?? windows.last
@@ -200,8 +204,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WorkspaceWindowDelegat
 
     private func makeWindow(_ session: WindowSession) -> WorkspaceWindowController {
         let workspace = WorkspaceWindowController(
-            session: session, config: config, fileLister: fileLister, fileSystem: LocalFileSystem(),
-            searcher: RipgrepContentSearcher(executable: ripgrep)
+            session: session, config: config, fileLister: fileLister, fileMatcher: fileMatcher,
+            fileSystem: LocalFileSystem(), searcher: contentSearcher
         )
         workspace.delegate = self
         if session.frame == nil, let previous = activeWindow?.window, let window = workspace.window {

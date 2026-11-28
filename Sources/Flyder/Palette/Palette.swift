@@ -12,13 +12,19 @@ final class Palette {
 
     static let commandPrefix = ">"
 
+    /// Matches commands; they're few and fixed, so they don't need a swappable backend.
     private let finder = FileFinder()
+    private let fileMatcher: FileMatcher
     private var view: PaletteView?
     /// Snapshot taken when the palette opens, while the editor still has focus, so
     /// commands like Copy are validated against the editor, not the search field.
     private var commands: [MenuCommand] = []
 
     var isShown: Bool { view != nil }
+
+    init(fileMatcher: FileMatcher) {
+        self.fileMatcher = fileMatcher
+    }
 
     /// - Parameters:
     ///   - index: the window's folder files, or nil for a loose-file window (searches `openPaths` only).
@@ -97,8 +103,8 @@ final class Palette {
         // Uses the last listing right away; `refresh` reruns the query when a fresh one lands.
         let files = index?.searchableFiles ?? openPaths
         let pinned = openPaths.map { index?.relativePath(of: $0) ?? $0 }
-        let finder = finder
-        let matches = await Task.detached { finder.search(query, in: files, pinned: pinned) }.value
+        let matcher = fileMatcher
+        let matches = await Task.detached { try? await matcher.matches(for: query, in: files, pinned: pinned, limit: 50) }.value ?? []
         return matches.map { match in
             let path = match.path as NSString
             let name = path.lastPathComponent
