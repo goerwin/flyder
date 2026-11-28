@@ -37,7 +37,7 @@ final class EditorTextView: NSTextView {
     /// Starts following edits to keep `lineIndex` current.
     func trackLines() {
         guard let storage = textStorage else { return }
-        lineIndex = LineIndex(storage.string as NSString)
+        lineIndex = LineIndex(storage.mutableString)
         addSubview(gutter)
         NotificationCenter.default.addObserver(
             self, selector: #selector(storageDidProcessEditing(_:)),
@@ -48,7 +48,8 @@ final class EditorTextView: NSTextView {
     @objc private func storageDidProcessEditing(_ notification: Notification) {
         guard let storage = notification.object as? NSTextStorage, storage.editedMask.contains(.editedCharacters) else { return }
         let lineCount = lineIndex.lineCount
-        lineIndex.update(editedRange: storage.editedRange, changeInLength: storage.changeInLength, in: storage.string as NSString)
+        // `mutableString`, not `string`: bridging `string` copies the whole text.
+        lineIndex.update(editedRange: storage.editedRange, changeInLength: storage.changeInLength, in: storage.mutableString)
         if lineIndex.lineCount != lineCount { updateGutter() }
         redrawLineNumbers()
     }

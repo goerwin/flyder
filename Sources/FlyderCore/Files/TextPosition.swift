@@ -56,11 +56,10 @@ public struct LineIndex: Sendable {
     }
 
     /// 1-based column of `offset` in characters, as people count them ("é" or "😀" is one).
-    public func column(at offset: Int, in text: String) -> Int {
-        let utf16 = text.utf16
-        let start = utf16.index(utf16.startIndex, offsetBy: starts[line(at: offset) - 1])
-        let end = utf16.index(utf16.startIndex, offsetBy: min(offset, utf16.count))
-        return text[start..<end].count + 1
+    /// Only the text before `offset` on its line is read.
+    public func column(at offset: Int, in text: NSString) -> Int {
+        let start = starts[line(at: offset) - 1]
+        return text.substring(with: NSRange(location: start, length: min(offset, text.length) - start)).count + 1
     }
 
     /// The index of the first start greater than `offset`.
@@ -85,5 +84,23 @@ public struct LineIndex: Sendable {
             location += length
         }
         return starts
+    }
+}
+
+/// The cursor as the status bar shows it (F24), like VS Code: "Ln 12, Col 5 (3 selected)".
+public struct CursorPosition: Equatable, Sendable, CustomStringConvertible {
+    public var line: Int
+    public var column: Int
+    /// Selected characters, as people count them.
+    public var selected: Int
+
+    public init(line: Int, column: Int, selected: Int = 0) {
+        self.line = line
+        self.column = column
+        self.selected = selected
+    }
+
+    public var description: String {
+        "Ln \(line), Col \(column)" + (selected > 0 ? " (\(selected) selected)" : "")
     }
 }

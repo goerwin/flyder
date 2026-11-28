@@ -153,7 +153,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 ### F24 - Minimal chrome
 - [ ] Line numbers are off by default (`"lineNumbers": true` shows them). They sit just left of the text, a wrapped line gets one number, and the current line's number is brighter.
 - [ ] No minimap.
-- [ ] The status bar shows line:column and an unsaved dot, and can be hidden.
+- [ ] The status bar under the editor shows "Ln 12, Col 5", the selection size ("(3 selected)") and an unsaved dot. `"statusBar": false` hides it.
 - [ ] Spellcheck, autocorrect, smart quotes, smart dashes and other text substitutions are off.
 
 ## Sidebar & search
@@ -212,8 +212,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] Saving it applies changes immediately, without a restart.
 - [ ] It contains only overrides, and missing keys use defaults.
 - [ ] Invalid JSON, wrong types, unknown settings, fonts or command names show a plain error and keep the last valid config.
-- [ ] Settings: `fontFamily`, `fontSize`, `wrap` (default on), `tabWidth`, `lineNumbers`, `includeIgnoredFiles` (Cmd+P and folder search), `launchAtLogin` (default off), `shortcuts` (by command palette name, e.g. `"Edit: Move Line Up": "ctrl+shift+u"`; `""` removes one).
-- [ ] The status bar gets its setting when it's built.
+- [ ] Settings: `fontFamily`, `fontSize`, `wrap` (default on), `tabWidth`, `lineNumbers`, `statusBar` (default on), `includeIgnoredFiles` (Cmd+P and folder search), `launchAtLogin` (default off), `shortcuts` (by command palette name, e.g. `"Edit: Move Line Up": "ctrl+shift+u"`; `""` removes one).
 
 ### F33 - Appearance
 - [ ] Light/dark follow the system appearance, with no themes.

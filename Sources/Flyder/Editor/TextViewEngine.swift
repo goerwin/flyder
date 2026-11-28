@@ -12,6 +12,7 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
     private let scrollView: NSScrollView
     private let textView: EditorTextView
     var onTextChange: (() -> Void)?
+    var onSelectionChange: (() -> Void)?
     /// Plain text attributes, set in `configure`.
     private var baseAttributes: [NSAttributedString.Key: Any] = [:]
     private var styler: MarkdownStyler?
@@ -99,6 +100,21 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
 
     func textDidChange(_ notification: Notification) {
         onTextChange?()
+    }
+
+    func textViewDidChangeSelection(_ notification: Notification) {
+        onSelectionChange?()
+    }
+
+    var cursor: CursorPosition {
+        guard let text = textView.textStorage?.mutableString else { return CursorPosition(line: 1, column: 1) }
+        let range = textView.selectedRange()
+        let index = textView.lineIndex
+        return CursorPosition(
+            line: index.line(at: range.location),
+            column: index.column(at: range.location, in: text),
+            selected: range.length == 0 ? 0 : text.substring(with: range).count
+        )
     }
 
     func apply(_ config: EditorConfig) {

@@ -12,6 +12,8 @@ final class WorkspaceView: NSVisualEffectView {
 
     let titleBar = TitleBarView()
     let tabBar = TabBarView()
+    let statusBar = StatusBarView()
+    private var statusHeight: NSLayoutConstraint!
     /// Files or folders dropped on the window.
     var onDropPaths: (([String]) -> Void)?
     /// Called while the user drags the sidebar edge, with the new width.
@@ -39,11 +41,12 @@ final class WorkspaceView: NSVisualEffectView {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
-        for view in [tabBar, barSlot] {
+        for view in [tabBar, barSlot, statusBar] {
             view.translatesAutoresizingMaskIntoConstraints = false
             mainColumn.addSubview(view)
         }
         barHeight = barSlot.heightAnchor.constraint(equalToConstant: 0)
+        statusHeight = statusBar.heightAnchor.constraint(equalToConstant: StatusBarView.height)
         sidebarWidth = sidebarSlot.widthAnchor.constraint(equalToConstant: 0)
         sidebarSlot.isHidden = true
         rightWidth = rightSlot.widthAnchor.constraint(equalToConstant: 0)
@@ -84,7 +87,11 @@ final class WorkspaceView: NSVisualEffectView {
             barSlot.topAnchor.constraint(equalTo: tabBar.bottomAnchor),
             barSlot.leadingAnchor.constraint(equalTo: mainColumn.leadingAnchor),
             barSlot.trailingAnchor.constraint(equalTo: mainColumn.trailingAnchor),
-            barHeight
+            barHeight,
+            statusBar.leadingAnchor.constraint(equalTo: mainColumn.leadingAnchor),
+            statusBar.trailingAnchor.constraint(equalTo: mainColumn.trailingAnchor),
+            statusBar.bottomAnchor.constraint(equalTo: mainColumn.bottomAnchor),
+            statusHeight
         ])
     }
 
@@ -142,6 +149,12 @@ final class WorkspaceView: NSVisualEffectView {
         ])
     }
 
+    /// Shows or hides the status bar under the editor (F24).
+    func showStatusBar(_ isShown: Bool) {
+        statusBar.isHidden = !isShown
+        statusHeight.constant = isShown ? StatusBarView.height : 0
+    }
+
     /// Shows `view` as the editor, replacing the previous one.
     func showEditor(_ view: NSView?) {
         guard view !== editor else { return }
@@ -154,7 +167,7 @@ final class WorkspaceView: NSVisualEffectView {
             view.topAnchor.constraint(equalTo: barSlot.bottomAnchor),
             view.leadingAnchor.constraint(equalTo: mainColumn.leadingAnchor),
             view.trailingAnchor.constraint(equalTo: mainColumn.trailingAnchor),
-            view.bottomAnchor.constraint(equalTo: mainColumn.bottomAnchor)
+            view.bottomAnchor.constraint(equalTo: statusBar.topAnchor)
         ])
     }
 

@@ -6,6 +6,8 @@ public struct Config: Equatable, Sendable {
     public var editor = EditorConfig()
     /// Cmd+P and folder search also look in gitignored files (F29).
     public var includeIgnoredFiles = false
+    /// Line and column under the editor (F24).
+    public var statusBar = true
     public var launchAtLogin = false
     /// Palette command title ("Edit: Move Line Up") to its shortcut; nil removes it.
     public var shortcuts: [String: Shortcut?] = [:]
@@ -72,6 +74,8 @@ extension Config {
                 config.editor.tabWidth = Int(width)
             case "includeIgnoredFiles":
                 config.includeIgnoredFiles = try bool(value, key)
+            case "statusBar":
+                config.statusBar = try bool(value, key)
             case "launchAtLogin":
                 config.launchAtLogin = try bool(value, key)
             case "shortcuts":

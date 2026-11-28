@@ -30,6 +30,7 @@ Cmd+, opens `~/.config/flyder/config.json`. Add only what you want to change; sa
   "wrap": true,
   "tabWidth": 4,
   "lineNumbers": false,
+  "statusBar": true,
   "includeIgnoredFiles": false,
   "launchAtLogin": true,
   "shortcuts": { "Edit: Move Line Up": "ctrl+shift+u", "File: New Tab": "" }

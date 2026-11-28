@@ -57,6 +57,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             if config.editor != oldValue.editor { documents.values.forEach { $0.engine.apply(config.editor) } }
             folderIndex?.includeIgnored = config.includeIgnoredFiles
             folderSearch?.includeIgnored = config.includeIgnoredFiles
+            workspaceView.showStatusBar(config.statusBar)
         }
     }
 
@@ -111,6 +112,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             self?.tabs.move(id, to: index)
             self?.refresh()
         }
+        workspaceView.showStatusBar(config.statusBar)
         setUpSidebar()
         if folder != nil, folderStamp == nil { setFolderGone(true) }
         if let active = tabs.active { activate(active.id) }
@@ -510,6 +512,14 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             }
             refresh()
         }
+        document.engine.onSelectionChange = { [weak self] in
+            if self?.tabs.activeID == id { self?.updateStatusBar() }
+        }
+    }
+
+    private func updateStatusBar() {
+        let document = tabs.activeID.flatMap { documents[$0] }
+        workspaceView.statusBar.update(position: document?.engine.cursor.description, isDirty: document?.isDirty ?? false)
     }
 
     private func refresh() {
@@ -536,6 +546,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         window?.isDocumentEdited = isDirty
         sidebar?.reveal(tabs.active?.path.flatMap { folderIndex?.relativePath(of: $0) })
         updateChangedBar()
+        updateStatusBar()
         delegate?.workspaceDidChange(self)
     }
 

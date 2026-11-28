@@ -14,6 +14,8 @@ final class ConfigTests: XCTestCase {
         XCTAssertEqual(Config().editor.fontSize, 15)
         XCTAssertTrue(Config().editor.wrap)
         XCTAssertFalse(Config().editor.lineNumbers)
+        XCTAssertTrue(Config().statusBar)
+        XCTAssertFalse(try parse(#"{"statusBar": false}"#).statusBar)
         XCTAssertFalse(Config().launchAtLogin)
     }
 

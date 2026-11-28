@@ -11,7 +11,7 @@ final class LineIndexTests: XCTestCase {
         XCTAssertEqual(index.line(at: 4), 2)
         XCTAssertEqual(index.line(at: 8), 3)
         XCTAssertEqual(index.line(at: 13), 4, "the end of the text")
-        XCTAssertEqual(index.column(at: 6, in: text), 3)
+        XCTAssertEqual(index.column(at: 6, in: text as NSString), 3)
     }
 
     func testATrailingNewlineStartsAnEmptyLastLine() {
@@ -21,7 +21,12 @@ final class LineIndexTests: XCTestCase {
 
     func testColumnsCountCharactersNotUTF16() {
         let text = "😀é x\n"
-        XCTAssertEqual(LineIndex(text).column(at: (("😀é " as NSString).length), in: text), 4)
+        XCTAssertEqual(LineIndex(text).column(at: (("😀é " as NSString).length), in: text as NSString), 4)
+    }
+
+    func testCursorPositionText() {
+        XCTAssertEqual(CursorPosition(line: 12, column: 5).description, "Ln 12, Col 5")
+        XCTAssertEqual(CursorPosition(line: 1, column: 1, selected: 3).description, "Ln 1, Col 1 (3 selected)")
     }
 
     func testEditsMatchAFullRebuild() {

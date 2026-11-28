@@ -14,6 +14,10 @@ protocol EditorEngine: AnyObject {
     var scrollY: Double { get set }
     /// The selected text, or "" when nothing is selected.
     var selectedText: String { get }
+    /// Line, column and selection size, for the status bar (F24).
+    var cursor: CursorPosition { get }
+    /// Called when the cursor moves or the selection changes.
+    var onSelectionChange: (() -> Void)? { get set }
     /// Colors Markdown (F19). Off: plain monospaced text.
     var highlightsMarkdown: Bool { get set }
     /// Font, size, wrap and tab width from the config file (F32).
