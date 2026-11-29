@@ -44,23 +44,6 @@ final class FileSessionStoreTests: XCTestCase {
         XCTAssertEqual(session.backupIDs, [backup, fileBackup])
     }
 
-    func testUnsavedTextOfFilesKeptInTheirTabsByOlderVersionsMovesToUnsavedFiles() throws {
-        let store = FileSessionStore(url: folder.appending(path: "session.json"))
-        var tabs = TabList()
-        let file = tabs.open(path: "/notes/a.md")
-        let untitled = tabs.openUntitled()
-        let (fileBackup, untitledBackup) = (UUID(), UUID())
-        try store.save(Session(windows: [WindowSession(tabs: tabs, tabStates: [
-            file.id: TabSession(unsaved: UnsavedText(backup: fileBackup), selection: 4),
-            untitled.id: TabSession(unsaved: UnsavedText(backup: untitledBackup))
-        ])]))
-
-        let loaded = try XCTUnwrap(store.load())
-        XCTAssertEqual(loaded.unsavedFiles, ["/notes/a.md": UnsavedText(backup: fileBackup)])
-        XCTAssertEqual(loaded.windows[0].tabStates[file.id], TabSession(selection: 4))
-        XCTAssertEqual(loaded.windows[0].tabStates[untitled.id]?.unsaved?.backup, untitledBackup)
-    }
-
     func testOpeningPathsAtLaunchRestoresOnlyWindowsWithUnsavedUntitledText() {
         var withDraft = TabList()
         let draft = withDraft.openUntitled()
@@ -86,39 +69,6 @@ final class FileSessionStoreTests: XCTestCase {
         store.removeBackups(except: [kept])
         XCTAssertEqual(store.readBackup(kept), "kept")
         XCTAssertNil(store.readBackup(dropped))
-    }
-
-    func testUnsavedTextKeptInlineByOlderVersionsMovesToABackup() throws {
-        let store = FileSessionStore(url: folder.appending(path: "session.json"))
-        let tab = UUID()
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let old = """
-        {"windows":[{"id":"\(UUID().uuidString)","tabs":{"tabs":[],"closedPaths":[]},
-        "tabStates":["\(tab.uuidString)",{"unsaved":{"text":"old draft","lineEnding":"\\r\\n","hasBOM":true},"selection":3,"scrollY":0}]}],
-        "recents":{"paths":[]}}
-        """
-        try Data(old.utf8).write(to: store.url)
-
-        let state = try XCTUnwrap(store.load()?.windows.first?.tabStates[tab])
-        let unsaved = try XCTUnwrap(state.unsaved)
-        XCTAssertEqual(store.readBackup(unsaved.backup), "old draft")
-        XCTAssertEqual(unsaved.lineEnding, .crlf)
-        XCTAssertTrue(unsaved.hasBOM)
-        XCTAssertEqual(state.selection, 3)
-    }
-
-    func testSessionSavedBeforeTheSidebarExistedStillLoads() throws {
-        let url = folder.appending(path: "old.json")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let store = FileSessionStore(url: url)
-        try store.save(Session(windows: [WindowSession(folder: "/notes")], recents: RecentItems()))
-        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
-        var windows = try XCTUnwrap(json["windows"] as? [[String: Any]])
-        windows[0]["sidebar"] = nil
-        json["windows"] = windows
-        try JSONSerialization.data(withJSONObject: json).write(to: url)
-
-        XCTAssertEqual(store.load()?.windows.first?.folder, "/notes")
     }
 
     func testMissingOrCorruptFileLoadsAsNil() throws {

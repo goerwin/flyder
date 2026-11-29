@@ -60,7 +60,7 @@ final class OpenTabs {
     init(session: WindowSession, editor: EditorConfig, fileSystem: FileSystem, store: SessionStore, unsavedFiles: UnsavedFiles) {
         list = session.tabs
         states = session.tabStates.mapValues { State(restored: $0) }
-        recentPaths = session.recentPaths ?? []
+        recentPaths = session.recentPaths
         self.editor = editor
         self.fileSystem = fileSystem
         self.store = store

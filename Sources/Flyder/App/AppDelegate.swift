@@ -329,7 +329,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     private func loadSession() {
         guard let session = store.load() else { return }
         recents = session.recents
-        settings.view = session.view ?? ViewState()
+        settings.view = session.view
         unsavedFiles.byPath = session.unsavedFiles
         launchSession = session
     }

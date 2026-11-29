@@ -4,28 +4,19 @@ import Foundation
 public struct Session: Codable, Equatable, Sendable {
     public var windows: [WindowSession]
     public var recents: RecentItems
-    /// Nil in sessions saved before zoom and the wrap toggle existed.
-    public var view: ViewState?
+    public var view: ViewState
     /// Unsaved text of files, by path. It outlives the file's tab and window: opening the
     /// file again, in any window, brings it back. Untitled tabs keep theirs in `tabStates`.
     public var unsavedFiles: [String: UnsavedText]
 
     public init(
-        windows: [WindowSession] = [], recents: RecentItems = RecentItems(), view: ViewState? = nil,
+        windows: [WindowSession] = [], recents: RecentItems = RecentItems(), view: ViewState = ViewState(),
         unsavedFiles: [String: UnsavedText] = [:]
     ) {
         self.windows = windows
         self.recents = recents
         self.view = view
         self.unsavedFiles = unsavedFiles
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        windows = try container.decode([WindowSession].self, forKey: .windows)
-        recents = try container.decode(RecentItems.self, forKey: .recents)
-        view = try container.decodeIfPresent(ViewState.self, forKey: .view)
-        unsavedFiles = try container.decodeIfPresent([String: UnsavedText].self, forKey: .unsavedFiles) ?? [:]
     }
 
     /// The backups of unsaved text this session refers to.
@@ -38,17 +29,6 @@ public struct Session: Codable, Equatable, Sendable {
     public func windowsToRestore(openingPaths: Bool) -> [WindowSession] {
         let windows = windows.filter { !$0.tabs.tabs.isEmpty || $0.folder != nil }
         return openingPaths ? windows.filter(\.hasUnsavedUntitledText) : windows
-    }
-
-    /// Sessions saved before `unsavedFiles` existed kept a file's unsaved text in its tab.
-    mutating func moveUnsavedTextToFiles() {
-        for index in windows.indices {
-            for tab in windows[index].tabs.tabs {
-                guard let path = tab.path, let unsaved = windows[index].tabStates[tab.id]?.unsaved else { continue }
-                unsavedFiles[path] = unsaved
-                windows[index].tabStates[tab.id]?.unsaved = nil
-            }
-        }
     }
 }
 
@@ -86,14 +66,14 @@ public struct WindowSession: Codable, Equatable, Sendable {
     public var frame: [Double]?
     public var tabs: TabList
     public var tabStates: [UUID: TabSession]
-    /// Nil in sessions saved before the sidebar existed.
+    /// Nil for windows without a folder.
     public var sidebar: SidebarSession?
-    /// Files shown in the window, most recent first, for Cmd+P. Nil in older sessions.
-    public var recentPaths: [String]?
+    /// Files shown in the window, most recent first, for Cmd+P.
+    public var recentPaths: [String]
 
     public init(
         id: UUID = UUID(), folder: String? = nil, frame: [Double]? = nil, tabs: TabList = TabList(),
-        tabStates: [UUID: TabSession] = [:], sidebar: SidebarSession? = nil, recentPaths: [String]? = nil
+        tabStates: [UUID: TabSession] = [:], sidebar: SidebarSession? = nil, recentPaths: [String] = []
     ) {
         self.id = id
         self.folder = folder
@@ -133,31 +113,6 @@ public struct TabSession: Codable, Equatable, Sendable {
         self.unsaved = unsaved
         self.selection = selection
         self.scrollY = scrollY
-    }
-
-    /// Sessions before backups existed kept the unsaved text inline. Read only, to move it to a backup.
-    var inlineUnsaved: TextFile?
-
-    private enum CodingKeys: String, CodingKey {
-        case unsaved, selection, scrollY
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        selection = try container.decode(Int.self, forKey: .selection)
-        scrollY = try container.decode(Double.self, forKey: .scrollY)
-        if let unsaved = try? container.decodeIfPresent(UnsavedText.self, forKey: .unsaved) {
-            self.unsaved = unsaved
-        } else {
-            inlineUnsaved = try container.decodeIfPresent(TextFile.self, forKey: .unsaved)
-        }
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encodeIfPresent(unsaved, forKey: .unsaved)
-        try container.encode(selection, forKey: .selection)
-        try container.encode(scrollY, forKey: .scrollY)
     }
 }
 
@@ -208,21 +163,8 @@ public struct FileSessionStore: SessionStore {
     var backups: URL { url.deletingLastPathComponent().appending(path: "backups", directoryHint: .isDirectory) }
 
     public func load() -> Session? {
-        guard let data = try? Data(contentsOf: url),
-              var session = try? JSONDecoder().decode(Session.self, from: data) else { return nil }
-        // Moves unsaved text kept inline by older versions into backups.
-        for (windowIndex, window) in session.windows.enumerated() {
-            for (id, state) in window.tabStates {
-                guard let inline = state.inlineUnsaved else { continue }
-                let backup = UUID()
-                guard (try? writeBackup(backup, text: inline.text)) != nil else { continue }
-                var migrated = TabSession(selection: state.selection, scrollY: state.scrollY)
-                migrated.unsaved = UnsavedText(backup: backup, lineEnding: inline.lineEnding, hasBOM: inline.hasBOM)
-                session.windows[windowIndex].tabStates[id] = migrated
-            }
-        }
-        session.moveUnsavedTextToFiles()
-        return session
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(Session.self, from: data)
     }
 
     public func save(_ session: Session) throws {
