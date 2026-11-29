@@ -57,7 +57,7 @@ final class FileTreeDriver {
 
     // MARK: What it shows
 
-    private var outline: NSOutlineView { Self.find(NSOutlineView.self, in: controller.view)! }
+    private var outline: NSOutlineView { controller.view.firstDescendant(of: NSOutlineView.self)! }
 
     /// The rows' names, top to bottom.
     var rows: [String] { (0..<outline.numberOfRows).map { label(ofRow: $0).stringValue } }
@@ -109,11 +109,6 @@ final class FileTreeDriver {
 
     private func label(ofRow row: Int) -> NSTextField {
         let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: true)!
-        return Self.find(NSTextField.self, in: cell)!
-    }
-
-    private static func find<T: NSView>(_ type: T.Type, in view: NSView) -> T? {
-        if let view = view as? T { return view }
-        return view.subviews.lazy.compactMap { find(type, in: $0) }.first
+        return cell.firstDescendant(of: NSTextField.self)!
     }
 }

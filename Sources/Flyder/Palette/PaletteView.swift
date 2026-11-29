@@ -124,8 +124,9 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
         runSearch()
     }
 
-    /// Reruns the current query, e.g. after the file list refreshed.
-    func refresh() { runSearch() }
+    /// Reruns the current query, e.g. after the file list refreshed. The row the user is on
+    /// stays selected (a new query starts at the top).
+    func refresh() { runSearch(keepingSelection: true) }
 
     func setQuery(_ query: String) {
         field.stringValue = query
@@ -138,31 +139,32 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
         if !panel.frame.contains(convert(event.locationInWindow, from: nil)) { onClose?() }
     }
 
-    private func runSearch() {
+    private func runSearch(keepingSelection: Bool = false) {
         let query = field.stringValue
         searchTask?.cancel()
         switch search?(query) {
         case .now(let rows):
-            show(rows)
+            show(rows, keepingSelection: keepingSelection)
         case .later(let rows):
             searchTask = Task { [weak self] in
                 let results = await rows()
                 guard !Task.isCancelled else { return }
-                self?.show(results)
+                self?.show(results, keepingSelection: keepingSelection)
             }
         case nil:
             break
         }
     }
 
-    private func show(_ results: [Row]) {
+    private func show(_ results: [Row], keepingSelection: Bool = false) {
+        let selected = keepingSelection && self.results.indices.contains(table.selectedRow) ? self.results[table.selectedRow] : nil
         self.results = results
         table.reloadData()
         heightConstraint.constant = CGFloat(min(results.count, Self.maxVisibleRows)) * Self.rowHeight
-        if !results.isEmpty {
-            table.selectRowIndexes([0], byExtendingSelection: false)
-            table.scrollRowToVisible(0)
-        }
+        guard !results.isEmpty else { return }
+        let row = selected.flatMap { selected in results.firstIndex { $0.title == selected.title && $0.detail == selected.detail } } ?? 0
+        table.selectRowIndexes([row], byExtendingSelection: false)
+        table.scrollRowToVisible(row)
     }
 
     @objc private func openClickedRow() {

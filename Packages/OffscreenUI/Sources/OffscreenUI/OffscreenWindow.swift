@@ -249,3 +249,11 @@ public struct Drawing {
         return total == 0 ? 0 : Double(count) / Double(total)
     }
 }
+
+extension NSView {
+    /// The first view of `type` in this view's tree (itself included), depth first.
+    public func firstDescendant<T: NSView>(of type: T.Type) -> T? {
+        if let view = self as? T { return view }
+        return subviews.lazy.compactMap { $0.firstDescendant(of: type) }.first
+    }
+}
