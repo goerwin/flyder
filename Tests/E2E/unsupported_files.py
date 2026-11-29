@@ -21,9 +21,9 @@ PNG = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + bytes(range(256)) * 4
 open(f"{P}/photo.png", "wb").write(PNG)
 open(f"{P}/latin1.txt", "wb").write("caf\xe9".encode("latin-1"))
 open(f"{P}/notes.md", "w").write("# notes")
-sh("killall", "Flyder"); time.sleep(0.5)
+quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); time.sleep(1.5)
+sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); wait_launched()
 
 sh(CLI, P, f"{P}/photo.png")
 check("an image opens in a tab, not an error", lambda: title().startswith("photo.png") and alerts() == "0/0", lambda: f"{title()} {alerts()}")
@@ -37,15 +37,14 @@ check("a text file still opens in the editor", lambda: title().startswith("notes
 
 keys("1", "command down")
 keys("s", "command down")
-sh(CLI, "--quit")
+close_app()
 check("the image is never written", lambda: open(f"{P}/photo.png", "rb").read() == PNG)
 
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); time.sleep(1.5)
+sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); wait_launched()
 sh(CLI, P); time.sleep(0.8)
 keys("1", "command down")
 check("a restored image tab shows the placeholder again", lambda: title().startswith("photo.png") and placeholder(), lambda: title())
 keys("w", "command down")
 check("Cmd+W closes it", lambda: not title().startswith("photo.png"), lambda: title())
 
-sh(CLI, "--quit"); time.sleep(0.8)
 finish()

@@ -18,9 +18,9 @@ L = f"{E}/longtree"
 os.makedirs(f"{L}/zdeep", exist_ok=True)
 for i in range(1, 61): open(f"{L}/file-{i:02}.md", "w").write(f"# {i}\n")
 open(f"{L}/zdeep/last.md", "w").write("# deep\n")
-sh("killall", "Flyder"); time.sleep(0.5)
+quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); time.sleep(1.5)
+sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); wait_launched()
 sh(CLI, L, f"{L}/file-60.md", f"{L}/zdeep/last.md"); time.sleep(1.0)
 
 keys("1", "command down")
@@ -41,5 +41,4 @@ check("F25 switching back to a file in a collapsed folder expands it", lambda: s
 tip = ui('get help of radio button 1 of tab group 1 of front window')
 check("F13 hovering a tab shows the file's full path", lambda: os.path.realpath(tip.split(", ")[0]) == os.path.realpath(f"{L}/file-60.md"), lambda: tip)
 
-sh(CLI, "--quit"); time.sleep(0.8)
 finish()

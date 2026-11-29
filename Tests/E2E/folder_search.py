@@ -17,9 +17,9 @@ def selected_text(): return ui('get value of attribute "AXSelectedText" of text 
 F = f"{E}/fs"
 for path, text in {"notes/list.md": "# Groceries\n- buy milk\n", "story.md": "The milkman came.\n", "build/x.md": "milk\n", ".gitignore": "build/\n"}.items():
     os.makedirs(os.path.dirname(f"{F}/{path}"), exist_ok=True); open(f"{F}/{path}", "w").write(text)
-sh("killall", "Flyder"); time.sleep(0.5)
+quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); time.sleep(1.5)
+sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); wait_launched()
 sh(CLI, F, f"{F}/story.md"); time.sleep(0.8)
 
 keys("f", "command down, shift down")
@@ -52,5 +52,4 @@ keys("n", "command down")
 enabled = ui('get enabled of menu item "Find in Folder..." of menu 1 of menu item "Find" of menu "Edit" of menu bar 1')
 check("F28 folder search is disabled in loose-file windows", lambda: enabled == "false", lambda: enabled)
 
-sh(CLI, "--quit"); time.sleep(0.8)
 finish()

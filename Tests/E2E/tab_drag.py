@@ -14,9 +14,9 @@ def center(name):
 def mouse(step, x, y): sh(f"{E}/mouse", step, str(x), str(y)); time.sleep(0.3)
 
 for name in ["one", "two", "three"]: open(f"{E}/{name}.md", "w").write(f"# {name}\n")
-sh("killall", "Flyder"); time.sleep(0.5)
+quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", f"{E}/one.md"); time.sleep(1.5)
+sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", f"{E}/one.md"); wait_launched()
 for name in ["two", "three"]: sh(CLI, f"{E}/{name}.md"); time.sleep(0.5)
 ui("set frontmost to true")
 check("three tabs to start", lambda: names() == ["one.md", "two.md", "three.md"], lambda: names())
@@ -39,5 +39,4 @@ for folder in ["work", "home"]:
     sh(CLI, f"{E}/{folder}/one.md")
 check("tabs with the same file name show their parent folder", lambda: {"one.md - work", "one.md - home"} <= set(names()) and "two.md" in names(), lambda: names())
 
-sh(CLI, "--quit"); time.sleep(0.8)
 finish()

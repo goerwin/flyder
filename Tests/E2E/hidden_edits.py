@@ -10,9 +10,9 @@ def texts(): return ui('get value of every text area of every scroll area of eve
 H = f"{E}/hidden"
 for path, text in {"one/a.md": "# a\n", "two/b.md": "# b\n", "three/c.md": "# c\n"}.items():
     os.makedirs(os.path.dirname(f"{H}/{path}"), exist_ok=True); open(f"{H}/{path}", "w").write(text)
-sh("killall", "Flyder"); time.sleep(0.5)
+quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", f"{H}/one/a.md"); time.sleep(1.5)
+sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", f"{H}/one/a.md"); wait_launched()
 keys("edit-in-one ")
 sh(CLI, f"{H}/two", f"{H}/two/b.md"); time.sleep(0.8)
 keys("edit-in-two ")
@@ -24,5 +24,4 @@ sh(CLI, f"{H}/three", f"{H}/three/c.md")
 check("F4 opening another folder shows the hidden windows too, plus the new one", lambda: len(titles()) == 3, lambda: titles())
 check("F2 unsaved edits in the hidden windows are all still there", lambda: "edit-in-one" in texts() and "edit-in-two" in texts(), lambda: texts())
 
-sh(CLI, "--quit"); time.sleep(0.8)
 finish()

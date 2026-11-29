@@ -14,10 +14,10 @@ def running(): return sh("pgrep", "-x", "Flyder") != ""
 os.makedirs(f"{E}/notes", exist_ok=True)
 for f in ["one", "two"]: open(f"{E}/notes/{f}.md", "w").write(f"# {f}\n")
 for f in ["alpha", "beta"]: open(f"{E}/{f}.md", "w").write(f"# {f}\n")  # don't rely on other tests' files
-sh("killall", "Flyder"); time.sleep(0.5)
+quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
 
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", f"{E}/alpha.md"); time.sleep(1.5)
+sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", f"{E}/alpha.md"); wait_launched()
 keys("n", "command down")
 check("F7 Cmd+N opens a second window", lambda: len(titles()) == 2, lambda: titles())
 keys("w", "command down, shift down")

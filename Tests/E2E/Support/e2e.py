@@ -41,18 +41,21 @@ def wait_until(condition, timeout=3.0):
         if value or time.time() > deadline: return value
         time.sleep(0.05)
 
-def launch(session, *paths, config=None):
-    """Starts Flyder from scratch with its own session (and config next to it), then opens `paths`."""
+def quit_app():
+    """Force-quits Flyder and waits until it's gone."""
     sh("killall", "Flyder"); wait_until(lambda: not sh("pgrep", "-x", "Flyder"), 5)
-    if os.path.exists(session): os.remove(session)
-    if config is not None: open(os.path.join(os.path.dirname(session), "config.json"), "w").write(config)
-    sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={session}")
-    wait_until(lambda: ui("count windows") not in ("", "0") or sh("pgrep", "-x", "Flyder"), 10)
-    time.sleep(0.5)  # the launch window settles
-    if paths:
-        sh(CLI, *paths)
-        wait_until(lambda: ui("count windows") not in ("", "0"), 5)
-        time.sleep(0.3)
+
+def close_app():
+    """Quits Flyder normally (it saves its session) and waits until it's gone, so a launch
+    right after starts a new copy instead of reaching the one still quitting."""
+    sh(CLI, "--quit")
+    if not wait_until(lambda: not sh("pgrep", "-x", "Flyder"), 5): quit_app()
+
+def wait_launched():
+    """Waits until a just-opened Flyder answers Accessibility and shows its first window
+    (restored or opened), at most as long as the old fixed wait when it shows none."""
+    wait_until(lambda: ui("exists menu bar 1") == "true", 10)
+    wait_until(lambda: ui("count windows") not in ("", "0"), 1.5); time.sleep(0.2)
 
 ok = True
 def check(name, condition, detail="", timeout=3.0):
@@ -66,6 +69,6 @@ def check(name, condition, detail="", timeout=3.0):
     print(("PASS " if result else "FAIL ") + name + (f"  [{shown}]" if shown != "" else ""))
 
 def finish():
-    sh(CLI, "--quit"); time.sleep(0.5)
+    close_app()
     print("ALL PASS" if ok else "SOME FAILED")
     sys.exit(0 if ok else 1)

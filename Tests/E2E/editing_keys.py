@@ -19,9 +19,9 @@ def load(content):
 LEFT, RIGHT, DELETE, HOME, END = 123, 124, 51, 115, 119
 
 open(PATH, "w").write("")
-sh("killall", "Flyder"); time.sleep(0.5)
+quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", PATH); time.sleep(1.5)
+sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", PATH); wait_launched()
 
 load("see [link](url) x")
 stops = []
@@ -102,5 +102,4 @@ check("Page Up moves it back up", lambda: selection() == (0, 0), lambda: selecti
 code(PAGE_DOWN, "shift down")
 check("Shift+Page Down selects a page", lambda: selection()[0] == 0 and selection()[1] > 100, lambda: selection())
 
-sh(CLI, "--quit"); time.sleep(0.8)
 finish()

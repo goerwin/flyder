@@ -10,9 +10,9 @@ def selected(): return ui(f'get value of attribute "AXSelectedText" of {EDITOR}'
 
 path = f"{E}/lines.md"
 open(path, "w").write("one\ntwo\nthree\nfour\n")
-sh("killall", "Flyder"); time.sleep(0.5)
+quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", path); time.sleep(1.5)
+sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", path); wait_launched()
 
 keys("p", "command down"); keys(":2"); key_code(36)
 keys("k", "option down")
@@ -33,5 +33,4 @@ check("F20 lines stop at the top", lambda: text() == "two\nthree\none\nfour", la
 keys("e", "option down"); keys("e"); key_code(19, "option down")  # Option+2
 check("F20 other Option keys still type characters (é, ™)", lambda: text().startswith("é™"), lambda: text())
 
-sh(CLI, "--quit"); time.sleep(0.8)
 finish()

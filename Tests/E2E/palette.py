@@ -17,9 +17,9 @@ def results(): return osa('tell application "System Events" to tell process "Fly
 P = f"{E}/proj"
 for path, text in {"README.md": "# readme", "docs/notes/meeting.md": "# meeting", "build/out.md": "junk", "lines.md": "one\ntwo\nthree\nfour\nfive", ".gitignore": "build/\n"}.items():
     os.makedirs(os.path.dirname(f"{P}/{path}"), exist_ok=True); open(f"{P}/{path}", "w").write(text)
-sh("killall", "Flyder"); time.sleep(0.5)
+quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); time.sleep(1.5)
+sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); wait_launched()
 sh(CLI, P, f"{P}/README.md"); time.sleep(0.8)
 
 keys("p", "command down")
@@ -125,5 +125,4 @@ key_code(116)  # Page Up
 check("Page Up moves it back", lambda: selected_row() == 0, lambda: selected_row())
 key_code(53)
 
-sh(CLI, "--quit"); time.sleep(0.8)
 finish()

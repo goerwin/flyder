@@ -22,9 +22,9 @@ def press(button): ui(f'click button "{button}" of (first group of front window 
 P = f"{E}/proj"
 for path, text in {"a.md": "# a\n", "b.md": "# b\n", "docs/c.md": "# c\n"}.items():
     os.makedirs(os.path.dirname(f"{P}/{path}"), exist_ok=True); open(f"{P}/{path}", "w").write(text)
-sh("killall", "Flyder"); time.sleep(0.5)
+quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); time.sleep(1.5)
+sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); wait_launched()
 sh(CLI, P, f"{P}/a.md", f"{P}/b.md", f"{P}/docs/c.md"); time.sleep(1.0)
 
 write(f"{P}/docs/c.md", "# c, edited elsewhere\n")
@@ -72,10 +72,10 @@ sheet = ui("get value of every static text of sheet 1 of front window")
 check("F23 saving explains the folder is gone and offers Save As", lambda: "Can't save" in sheet and "no longer exists" in sheet, lambda: sheet)
 ui('click button "Cancel" of sheet 1 of front window'); time.sleep(0.3)
 
-sh(CLI, "--quit"); time.sleep(1.0)
+close_app()
 sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}")
 check("F23 on launch, a window whose folder is gone opens in the same state", lambda: "This folder was deleted" in ui("get value of every static text of front window") and "kept" in editor_text(), lambda: (title(), editor_text()))
 
-sh(CLI, "--quit"); time.sleep(0.8)
+close_app()
 shutil.rmtree(f"{E}/.Trash", ignore_errors=True)
 finish()

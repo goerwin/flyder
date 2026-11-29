@@ -12,9 +12,9 @@ def unsaved(): return "●" in labels()
 path = f"{E}/status.md"
 open(path, "w").write("one\ntwo 😀é\nthree\n")
 if os.path.exists(CONFIG): os.remove(CONFIG)
-sh("killall", "Flyder"); time.sleep(0.5)
+quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", path); time.sleep(1.5)
+sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", path); wait_launched()
 
 check("F24 the status bar shows the cursor's line and column", lambda: position() == "Ln 1, Col 1", lambda: position())
 check("F24 no unsaved dot for a saved file", lambda: not unsaved(), lambda: labels())
@@ -43,5 +43,4 @@ big = f"{E}/big-status.md"
 open(big, "w").write("- item **bold** `code`\n" * 260_000)  # ~6 MB, above the 5 MB limit
 sh(CLI, big)
 check("F22 a Markdown file over 5 MB opens with highlighting off, and says so", lambda: "Highlighting off (large file)" in labels(), lambda: labels())
-sh(CLI, "--quit"); time.sleep(0.8)
 finish()

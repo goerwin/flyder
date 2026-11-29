@@ -10,9 +10,9 @@ def tabs(): return ui("get description of every radio button of tab group 1 of f
 D = f"{E}/drop"
 for path, text in {"proj/a.md": "# a", "loose.md": "# loose", "other/o.md": "# o"}.items():
     os.makedirs(os.path.dirname(f"{D}/{path}"), exist_ok=True); open(f"{D}/{path}", "w").write(text)
-sh("killall", "Flyder"); time.sleep(0.5)
+quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", f"{D}/proj"); time.sleep(1.5)
+sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", f"{D}/proj"); wait_launched()
 sh(CLI, f"{D}/proj", f"{D}/proj/a.md"); time.sleep(0.8)
 
 ui("set frontmost to true"); time.sleep(0.3)
@@ -26,5 +26,4 @@ check("F8 each dropped folder opens in its own window", lambda: len(titles()) ==
 sh(CLI, f"{D}/proj")
 check("dropped files open as tabs in the window they were dropped on", lambda: tabs() == ["a.md", "loose.md"], lambda: tabs())
 
-sh(CLI, "--quit"); time.sleep(0.8)
 finish()

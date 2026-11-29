@@ -18,8 +18,8 @@ for path, body in {"lines.md": "one\ntwo\n", "build/ignored.md": "x\n", ".gitign
     os.makedirs(os.path.dirname(f"{P}/{path}"), exist_ok=True); open(f"{P}/{path}", "w").write(body)
 for path in [SESSION, CONFIG]:
     if os.path.exists(path): os.remove(path)
-sh("killall", "Flyder"); time.sleep(0.5)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); time.sleep(1.5)
+quit_app()
+sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); wait_launched()
 sh(CLI, P, f"{P}/lines.md")
 check("F32 the default font size is 15", lambda: font_size() == "15", lambda: font_size())
 
@@ -63,6 +63,6 @@ check("F24 Option+Z turns word wrap off (it's on by default), and zoom and wrap 
 keys("0", "command down"); keys("z", "option down")
 check("F24 Cmd+0 resets the zoom, Option+Z turns wrap back on", lambda: font_size() == "15" and view_state() == {"fontZoom": 0, "wrap": True}, lambda: (font_size(), view_state()))
 
-sh(CLI, "--quit"); time.sleep(0.8)
+close_app()
 os.remove(CONFIG)
 finish()

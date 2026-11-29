@@ -18,9 +18,9 @@ def answer(name): keys(name); key_code(36); time.sleep(0.6)  # type into the nam
 F = f"{E}/ops"
 for path, text in {"docs/a.md": "# a", "b.md": "# b"}.items():
     os.makedirs(os.path.dirname(f"{F}/{path}"), exist_ok=True); open(f"{F}/{path}", "w").write(text)
-sh("killall", "Flyder"); time.sleep(0.5)
+quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); time.sleep(1.5)
+sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); wait_launched()
 sh(CLI, F, f"{F}/docs/a.md"); time.sleep(0.8)
 
 menu_on("a.md", "Rename...")
@@ -54,5 +54,4 @@ check("F2 renames the active file", lambda: os.path.exists(f"{F}/c2.md") and tit
 front(); ui('click menu item "Delete File" of menu "File" of menu bar 1')
 check("File > Delete File trashes the active file and closes its tab", lambda: not os.path.exists(f"{F}/c2.md") and "c2.md" not in tabs(), lambda: tabs())
 
-sh(CLI, "--quit"); time.sleep(0.8)
 finish()

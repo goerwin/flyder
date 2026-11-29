@@ -14,9 +14,9 @@ P = f"{E}/proj"
 for path, text in {"docs/a.md": "# a\n", "build/out.md": "x\n", "node_modules/pkg/index.md": "x\n", ".gitignore": "build/\nnode_modules/\n.env\n",
                    ".env": "S=1\n", "README.md": "# r\n", ".DS_Store": "", ".git/HEAD": "ref\n"}.items():
     os.makedirs(os.path.dirname(f"{P}/{path}"), exist_ok=True); open(f"{P}/{path}", "w").write(text)
-sh("killall", "Flyder"); time.sleep(0.5)
+quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); time.sleep(1.5)
+sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); wait_launched()
 sh(CLI, P, f"{P}/README.md"); time.sleep(1.0)
 
 check("F29 the sidebar shows ignored files and dotfiles, but not .git or .DS_Store",
@@ -37,5 +37,4 @@ sh(CLI, f"{P}/build/out.md"); time.sleep(0.8)
 selected = ui(f"get value of static text 1 of UI element 1 of (first row of {OUTLINE} whose selected is true)")
 check("F25 opening an ignored file reveals it in the sidebar", lambda: selected == "out.md", lambda: selected)
 
-sh(CLI, "--quit"); time.sleep(0.8)
 finish()

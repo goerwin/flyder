@@ -17,9 +17,9 @@ def sidebar_menu(): return ui('get {name, enabled} of (first menu item of menu "
 P = f"{E}/side"
 for path, text in {"README.md": "# readme", "docs/notes/meeting.md": "# meeting", "src/main.swift": "x", "build/out.md": "junk", ".gitignore": "build/\n"}.items():
     os.makedirs(os.path.dirname(f"{P}/{path}"), exist_ok=True); open(f"{P}/{path}", "w").write(text)
-sh("killall", "Flyder"); time.sleep(0.5)
+quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); time.sleep(1.5)
+sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); wait_launched()
 sh(CLI, P, f"{P}/docs/notes/meeting.md"); time.sleep(1.0)
 
 check("F25 the sidebar shows the folder tree, folders first (gitignored ones too, muted: F29)",
@@ -62,18 +62,17 @@ keys("e", "command down")
 check("Cmd+E focuses the editor", lambda: focused_role() == "AXTextArea", lambda: focused_role())
 keys("b", "command down")
 
-sh(CLI, "--quit"); time.sleep(1.0)
+close_app()
 w = next(w for w in json.load(open(SESSION))["windows"] if w.get("folder"))
 check("F25 sidebar visibility and expanded folders are saved", lambda: w["sidebar"]["isVisible"] is False and {"docs", "docs/notes", "src"} <= set(w["sidebar"]["expanded"]), lambda: w.get("sidebar"))
 tabs = w["tabs"]["tabs"]
 check("F14 a single click opens a preview tab", lambda: any(t.get("path", "").endswith("README.md") and t["isPreview"] for t in tabs), lambda: tabs)
 
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); time.sleep(1.5)
+sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); wait_launched()
 sh(CLI, P); time.sleep(0.6)  # focus the restored folder window
 keys("b", "command down")
 check("F25 the restored window reopens its sidebar with the same expanded folders", lambda: rows() == ["build", "docs", "notes", "meeting.md", "src", "main.swift", ".gitignore", "README.md"], lambda: rows())
 keys("n", "command down")
 check("F25 Cmd+B is disabled in loose-file windows", lambda: sidebar_menu().endswith("false"), lambda: sidebar_menu())
 
-sh(CLI, "--quit"); time.sleep(0.8)
 finish()

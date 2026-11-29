@@ -16,9 +16,9 @@ BOLD = ("Bold", "Semibold")
 
 open(f"{E}/notes.md", "w").write("# Title\nplain\n*slanted* and `code`\n")
 open(f"{E}/notes.txt", "w").write("# Title\nplain\n")
-sh("killall", "Flyder"); time.sleep(0.5)
+quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", f"{E}/notes.md"); time.sleep(1.5)
+sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", f"{E}/notes.md"); wait_launched()
 
 plain, code = style("plain"), style("code")
 check("F19 .md files highlight headings, emphasis and code",
@@ -47,5 +47,4 @@ result = open(f"{E}/lists.md").read()
 check("F35 Markdown lists continue on Enter, and an empty item ends them", lambda: result.startswith("- [x] one\n- [ ] two\n1. a\n2. b\n"), lambda: repr(result))
 check("F35 Markdown files indent with 2 spaces by default", lambda: result.endswith("\n  x"), lambda: repr(result))
 
-sh(CLI, "--quit"); time.sleep(0.8)
 finish()

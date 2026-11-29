@@ -21,9 +21,9 @@ F = os.path.realpath(f"{E}/actions")
 sh("rm", "-rf", F)
 for path, text in {"docs/a.md": "# a", "b.md": "# b"}.items():
     os.makedirs(os.path.dirname(f"{F}/{path}"), exist_ok=True); open(f"{F}/{path}", "w").write(text)
-sh("killall", "Flyder"); time.sleep(0.5)
+quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); time.sleep(1.5)
+sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); wait_launched()
 sh(CLI, F, f"{F}/docs/a.md"); time.sleep(0.8)
 
 menu_on("docs", "New Folder...")
@@ -62,5 +62,4 @@ check("Reveal in Finder opens the file's folder in Finder", lambda: finder == "d
 osa('tell application "System Events" to tell process "Finder" to keystroke "w" using command down')
 
 subprocess.run(["pbcopy"], input=saved_clipboard, text=True)
-sh(CLI, "--quit"); time.sleep(0.8)
 finish()

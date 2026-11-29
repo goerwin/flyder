@@ -21,12 +21,12 @@ def unsaved(s):
     backups = os.path.join(os.path.dirname(SESSION), "backups")  # unsaved text lives in backup files
     return [open(os.path.join(backups, v["unsaved"]["backup"] + ".txt")).read() for v in states if v.get("unsaved")]
 
-sh("killall", "Flyder"); time.sleep(0.5)
+quit_app()
 for f, t in [("alpha", "# Alpha\n\nFirst file.\n"), ("beta", "# Beta\n\nSecond file.\n"), ("gamma", "# Gamma\n\nThird file.\n")]:
     open(f"{E}/{f}.md", "w").write(t)
 if os.path.exists(SESSION): os.remove(SESSION)
 
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", f"{E}/alpha.md"); time.sleep(1.5)
+sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", f"{E}/alpha.md"); wait_launched()
 sh("open", "-a", APP, f"{E}/beta.md"); time.sleep(0.6)
 sh("open", "-a", APP, f"{E}/gamma.md")
 check("F8/F9 three files open as tabs in one window", lambda: windows() == "1" and title() == "gamma.md", lambda: f"windows={windows()} title={title()}")
