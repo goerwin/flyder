@@ -1,5 +1,6 @@
 import AppKit
 import FlyderCore
+import FlyderEditor
 
 /// One open file (or untitled buffer) and the engine editing it.
 @MainActor
@@ -32,7 +33,7 @@ final class Document {
         backupID = backup ?? UUID()
         if unsaved != nil, backup != nil { backedUpVersion = version }
         savedLength = file.text.utf16.count
-        engine.apply(editor)
+        engine.apply(editor.settings)
         engine.text = (unsaved ?? file).text
         isDirty = unsaved != nil
         updateHighlighting()

@@ -43,7 +43,7 @@ Without `tabWidth`, files that aren't indented yet use 2 spaces in Markdown and 
 
 ```sh
 make run    # rebuild and launch
-make test   # unit tests
+make test   # unit tests (app and editor package)
 make e2e    # end-to-end tests (drives the real app)
 make bench  # launch and open speed
 make docs   # regenerate docs/COMMANDS.md from the app menus

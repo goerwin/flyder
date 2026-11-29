@@ -32,7 +32,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     private let palette: Palette
     /// Folder windows only.
     private let folderIndex: FolderIndex?
-    private let sidebar: SidebarView?
+    private let fileTree: FileTreeView?
     /// Files shown in this window, most recent first, for Cmd+P.
     private var recentPaths: [String] = []
     /// The folder "New File..." used last (relative; "" is the root).
@@ -63,7 +63,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     /// Settings from the config file (F32). Changing it applies to every open tab.
     var config: Config {
         didSet {
-            if config.editor != oldValue.editor { documents.values.forEach { $0.engine.apply(config.editor) } }
+            if config.editor != oldValue.editor { documents.values.forEach { $0.engine.apply(config.editor.settings) } }
             folderIndex?.includeIgnored = config.includeIgnoredFiles
             folderSearch?.includeIgnored = config.includeIgnoredFiles
             workspaceView.showStatusBar(config.statusBar)
@@ -90,7 +90,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         folderIndex?.includeIgnored = config.includeIgnoredFiles
         sidebarState = session.sidebar ?? SidebarSession()
         let expanded = Set(sidebarState.expanded)
-        sidebar = session.folder.map { SidebarView(folder: $0, expanded: expanded) }
+        fileTree = session.folder.map { FileTreeView(folder: $0, expanded: expanded) }
         id = session.id
         folder = session.folder
         tabs = session.tabs
@@ -137,35 +137,35 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     }
 
     private func setUpSidebar() {
-        guard let sidebar, let folderIndex else { return }
-        workspaceView.setSidebar(sidebar)
+        guard let fileTree, let folderIndex else { return }
+        workspaceView.setSidebar(fileTree)
         workspaceView.showSidebar(width: sidebarState.isVisible ? sidebarState.width : nil)
-        sidebar.onOpen = { [weak self] path, preview in
+        fileTree.onOpen = { [weak self] path, preview in
             guard let self else { return }
             let clickTime = SwitchBenchmark.eventTime
             defer { SwitchBenchmark.markShown(since: clickTime) }
             do {
                 try open(path: folderIndex.absolutePath(of: path), preview: preview)
                 // A single click previews and keeps the keyboard in the tree, like VS Code.
-                if preview { sidebar.focus() }
+                if preview { fileTree.focus() }
             } catch {
                 presentError(error)
             }
         }
-        sidebar.onExpandedChange = { [weak self] in
+        fileTree.onExpandedChange = { [weak self] in
             guard let self else { return }
-            sidebarState.expanded = sidebar.expanded.sorted()
+            sidebarState.expanded = fileTree.expanded.sorted()
             delegate?.workspaceDidChange(self)
         }
-        sidebar.onFileAction = { [weak self] action in self?.perform(action, in: folderIndex) }
-        sidebar.onMove = { [weak self] path, folder in
+        fileTree.onFileAction = { [weak self] action in self?.perform(action, in: folderIndex) }
+        fileTree.onMove = { [weak self] path, folder in
             guard let self, let window else { return false }
             let target = folder.isEmpty ? folderIndex.folder : folderIndex.absolutePath(of: folder)
             return fileActions.move(folderIndex.absolutePath(of: path), into: target, window: window) { source, destination in
                 moved(source, to: destination)
             }
         }
-        sidebar.onRename = { [weak self] path, name in
+        fileTree.onRename = { [weak self] path, name in
             guard let self, let window else { return nil }
             var renamed: String?
             fileActions.rename(folderIndex.absolutePath(of: path), to: name, window: window) { source, destination in
@@ -174,7 +174,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             }
             return renamed
         }
-        sidebar.readFolder = { [fileSystem] folder in
+        fileTree.readFolder = { [fileSystem] folder in
             fileSystem.contents(of: folder.isEmpty ? folderIndex.folder : folderIndex.absolutePath(of: folder))
         }
         workspaceView.onSidebarResize = { [weak self] width in
@@ -188,15 +188,15 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     /// Lists the folder again and redraws the tree: when something changes on disk,
     /// the window becomes active, or the sidebar is shown.
     private func reloadSidebar() {
-        guard let sidebar, let folderIndex, sidebarState.isVisible, !isFolderGone else { return }
+        guard let fileTree, let folderIndex, sidebarState.isVisible, !isFolderGone else { return }
         Task {
             let files = await folderIndex.refresh()
             let tree = await Task.detached { FileTree.build(from: files) }.value
-            sidebar.show(tree)
+            fileTree.show(tree)
         }
     }
 
-    private func perform(_ action: SidebarView.FileAction, in index: FolderIndex) {
+    private func perform(_ action: FileTreeView.FileAction, in index: FolderIndex) {
         guard let window else { return }
         func absolute(_ relative: String) -> String { relative.isEmpty ? index.folder : index.absolutePath(of: relative) }
         switch action {
@@ -227,13 +227,13 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
 
     /// In place in the tree when the file shows there, like Cursor; otherwise in a sheet.
     private func rename(_ path: String, window: NSWindow) {
-        if sidebarState.isVisible, let relative = folderIndex?.relativePath(of: path), sidebar?.beginRename(relative) == true { return }
+        if sidebarState.isVisible, let relative = folderIndex?.relativePath(of: path), fileTree?.beginRename(relative) == true { return }
         fileActions.rename(path, window: window) { [weak self] source, destination in self?.moved(source, to: destination) }
     }
 
     private func moved(_ source: String, to destination: String) {
         if let from = folderIndex?.relativePath(of: source), let to = folderIndex?.relativePath(of: destination) {
-            sidebar?.pathDidMove(from: from, to: to)
+            fileTree?.pathDidMove(from: from, to: to)
         }
         delegate?.workspace(self, didMove: source, to: destination)
         reloadSidebar()
@@ -308,7 +308,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         folder = destination
         folderIndex?.folder = destination
         folderSearch?.folder = destination
-        sidebar?.title = (destination as NSString).lastPathComponent
+        fileTree?.title = (destination as NSString).lastPathComponent
         folderStamp = fileSystem.stamp(of: destination)
         setFolderGone(false)
         pathDidMove(from: source, to: destination)
@@ -318,7 +318,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     private func setFolderGone(_ gone: Bool) {
         guard gone != isFolderGone else { return }
         isFolderGone = gone
-        sidebar?.showMessage(gone ? "This folder was deleted or moved to the Trash. Unsaved changes are kept." : nil)
+        fileTree?.showMessage(gone ? "This folder was deleted or moved to the Trash. Unsaved changes are kept." : nil)
         if !gone { reloadSidebar() }
     }
 
@@ -464,7 +464,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
 
     /// Cmd+B (F25), folder windows only.
     @objc func toggleFolderSidebar(_ sender: Any?) {
-        guard sidebar != nil else { return }
+        guard fileTree != nil else { return }
         sidebarState.isVisible.toggle()
         workspaceView.showSidebar(width: sidebarState.isVisible ? sidebarState.width : nil)
         reloadSidebar()
@@ -473,9 +473,9 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
 
     /// Cmd+Shift+E, like VS Code: shows the sidebar if it's hidden and moves the keyboard to it.
     @objc func focusSidebar(_ sender: Any?) {
-        guard let sidebar else { return }
+        guard let fileTree else { return }
         if !sidebarState.isVisible { toggleFolderSidebar(sender) }
-        sidebar.focus()
+        fileTree.focus()
     }
 
     /// Cmd+E: moves the keyboard to the active tab's editor.
@@ -488,41 +488,41 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
 
     /// These act on the sidebar's selected file or folder while the sidebar has the keyboard,
     /// and on the active tab's file otherwise, like VS Code. Returns false when the sidebar isn't focused.
-    private func performOnSidebarSelection(_ action: (String) -> SidebarView.FileAction) -> Bool {
-        guard let path = sidebar?.focusedPath, let folderIndex else { return false }
+    private func performOnFileTreeSelection(_ action: (String) -> FileTreeView.FileAction) -> Bool {
+        guard let path = fileTree?.focusedPath, let folderIndex else { return false }
         perform(action(path), in: folderIndex)
         return true
     }
 
     /// Opt+Cmd+R, like VS Code.
     @objc func revealActiveFileInFinder(_ sender: Any?) {
-        if performOnSidebarSelection(SidebarView.FileAction.revealInFinder) { return }
+        if performOnFileTreeSelection(FileTreeView.FileAction.revealInFinder) { return }
         tabs.active?.path.map(fileActions.revealInFinder)
     }
 
     /// Opt+Cmd+C, like VS Code.
     @objc func copyActivePath(_ sender: Any?) {
-        if performOnSidebarSelection(SidebarView.FileAction.copyPath) { return }
+        if performOnFileTreeSelection(FileTreeView.FileAction.copyPath) { return }
         tabs.active?.path.map(fileActions.copyToClipboard)
     }
 
     /// Opt+Shift+Cmd+C, like VS Code: relative to the folder, or the full path outside it.
     @objc func copyActiveRelativePath(_ sender: Any?) {
-        if performOnSidebarSelection(SidebarView.FileAction.copyRelativePath) { return }
+        if performOnFileTreeSelection(FileTreeView.FileAction.copyRelativePath) { return }
         guard let path = tabs.active?.path else { return }
         fileActions.copyToClipboard(folder.flatMap { DisplayPath.relative(path, to: $0) } ?? path)
     }
 
     /// F2, like VS Code's rename in the explorer.
     @objc func renameActiveFile(_ sender: Any?) {
-        if performOnSidebarSelection(SidebarView.FileAction.rename) { return }
+        if performOnFileTreeSelection(FileTreeView.FileAction.rename) { return }
         guard let path = tabs.active?.path, let window else { return }
         rename(path, window: window)
     }
 
     /// No shortcut: Cmd+Delete deletes to the line start in the editor (it trashes in the sidebar).
     @objc func trashActiveFile(_ sender: Any?) {
-        if performOnSidebarSelection(SidebarView.FileAction.trash) { return }
+        if performOnFileTreeSelection(FileTreeView.FileAction.trash) { return }
         guard let path = tabs.active?.path, let window else { return }
         trash(path, window: window)
     }
@@ -532,13 +532,13 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         if [#selector(revealActiveFileInFinder(_:)), #selector(copyActivePath(_:)), #selector(copyActiveRelativePath(_:)),
             #selector(renameActiveFile(_:)), #selector(trashActiveFile(_:))]
             .contains(menuItem.action) {
-            return sidebar?.focusedPath != nil || tabs.active?.path != nil
+            return fileTree?.focusedPath != nil || tabs.active?.path != nil
         }
-        if menuItem.action == #selector(focusSidebar(_:)) { return sidebar != nil }
+        if menuItem.action == #selector(focusSidebar(_:)) { return fileTree != nil }
         if menuItem.action == #selector(newFileInFolder(_:)) { return folderIndex != nil }
         if menuItem.action == #selector(toggleFolderSidebar(_:)) {
-            menuItem.title = sidebarState.isVisible && sidebar != nil ? "Hide Sidebar" : "Show Sidebar"
-            return sidebar != nil
+            menuItem.title = sidebarState.isVisible && fileTree != nil ? "Hide Sidebar" : "Show Sidebar"
+            return fileTree != nil
         }
         return true
     }
@@ -749,7 +749,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         window?.title = title
         workspaceView.titleBar.title = title
         window?.isDocumentEdited = isDirty
-        sidebar?.reveal(tabs.active?.path.flatMap { folderIndex?.relativePath(of: $0) })
+        fileTree?.reveal(tabs.active?.path.flatMap { folderIndex?.relativePath(of: $0) })
         updateChangedBar()
         updateStatusBar()
         delegate?.workspaceDidChange(self)
@@ -792,7 +792,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     private func applyAppearance() {
         workspaceView.apply(config.appearance)
         // In these layouts the sidebar has no card or line below it.
-        sidebar?.bottomFadeHeight = [.editorCard, .glow].contains(config.appearance.layout) ? 24 : 5
+        fileTree?.bottomFadeHeight = [.editorCard, .glow].contains(config.appearance.layout) ? 24 : 5
     }
 
     /// Cmd+Option+N, like VS Code's "New File...": picks a folder (the active file's, the last

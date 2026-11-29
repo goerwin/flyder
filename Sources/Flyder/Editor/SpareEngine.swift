@@ -1,4 +1,5 @@
 import AppKit
+import FlyderEditor
 
 /// An editor made ahead of time, while the app is idle, so opening a file doesn't pay for
 /// creating its text view (about 1ms of the click).
@@ -13,13 +14,19 @@ enum SpareEngine {
             self.spare = nil
             return spare
         }
-        return TextViewEngine()
+        return make()
+    }
+
+    private static func make() -> TextViewEngine {
+        let engine = TextViewEngine(theme: .flyder)
+        engine.view.useThinScrollers()
+        return engine
     }
 
     private static func prepareSoon() {
         // Later than this run loop pass, so it never delays the frame showing the file.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            if spare == nil { spare = TextViewEngine() }
+            if spare == nil { spare = make() }
         }
     }
 }

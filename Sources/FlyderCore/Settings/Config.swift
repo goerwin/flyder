@@ -91,8 +91,6 @@ public struct EditorConfig: Equatable, Sendable {
     public var caretWidth = 2.0
 
     public init() {}
-
-    public func tabWidth(markdown: Bool) -> Int { tabWidth ?? (markdown ? 2 : 4) }
 }
 
 public struct ConfigError: Error, Equatable, LocalizedError {

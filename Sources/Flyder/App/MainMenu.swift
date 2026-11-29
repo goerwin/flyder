@@ -1,4 +1,5 @@
 import AppKit
+import FlyderEditor
 
 @MainActor
 enum MainMenu {
@@ -54,18 +55,18 @@ enum MainMenu {
             keysOnly(item("Paste", #selector(NSText.paste(_:)), "v")),
             keysOnly(item("Select All", #selector(NSText.selectAll(_:)), "a")),
             .separator(),
-            item("Move Line Up", #selector(EditorTextView.moveLineUp(_:)), "k", .option),
-            item("Move Line Down", #selector(EditorTextView.moveLineDown(_:)), "j", .option),
-            item("Copy Line Up", #selector(EditorTextView.copyLineUp(_:)), arrow(NSUpArrowFunctionKey), [.option, .shift]),
-            item("Copy Line Down", #selector(EditorTextView.copyLineDown(_:)), arrow(NSDownArrowFunctionKey), [.option, .shift]),
-            keysOnly(item("Delete Line", #selector(EditorTextView.deleteLine(_:)), "k", [.command, .shift])),
+            item("Move Line Up", #selector(EditorActions.moveLineUp(_:)), "k", .option),
+            item("Move Line Down", #selector(EditorActions.moveLineDown(_:)), "j", .option),
+            item("Copy Line Up", #selector(EditorActions.copyLineUp(_:)), arrow(NSUpArrowFunctionKey), [.option, .shift]),
+            item("Copy Line Down", #selector(EditorActions.copyLineDown(_:)), arrow(NSDownArrowFunctionKey), [.option, .shift]),
+            keysOnly(item("Delete Line", #selector(EditorActions.deleteLine(_:)), "k", [.command, .shift])),
             item("Select Line", #selector(NSResponder.selectLine(_:)), "l"),
-            item("Cursor Undo", #selector(EditorTextView.cursorUndo(_:)), "u"),
-            item("Cursor Redo", #selector(EditorTextView.cursorRedo(_:)), "u", [.command, .shift]),
-            item("Insert Line Below", #selector(EditorTextView.insertLineBelow(_:)), "\r"),
-            item("Insert Line Above", #selector(EditorTextView.insertLineAbove(_:)), "\r", [.command, .shift]),
-            item("Indent Lines", #selector(EditorTextView.indentLines(_:)), "]"),
-            item("Outdent Lines", #selector(EditorTextView.outdentLines(_:)), "["),
+            item("Cursor Undo", #selector(EditorActions.cursorUndo(_:)), "u"),
+            item("Cursor Redo", #selector(EditorActions.cursorRedo(_:)), "u", [.command, .shift]),
+            item("Insert Line Below", #selector(EditorActions.insertLineBelow(_:)), "\r"),
+            item("Insert Line Above", #selector(EditorActions.insertLineAbove(_:)), "\r", [.command, .shift]),
+            item("Indent Lines", #selector(EditorActions.indentLines(_:)), "]"),
+            item("Outdent Lines", #selector(EditorActions.outdentLines(_:)), "["),
             .separator(),
             submenu("Find", [
                 findItem("Find...", .showFindInterface, "f"),

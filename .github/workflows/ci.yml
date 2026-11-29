@@ -25,7 +25,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: .build
-          key: build-${{ runner.os }}-${{ hashFiles('Package.resolved', 'Package.swift', 'Scripts/fetch-tool.sh') }}
+          key: build-${{ runner.os }}-${{ hashFiles('Package.resolved', 'Package.swift', 'Packages/*/Package.swift', 'Scripts/fetch-tool.sh') }}
           restore-keys: build-${{ runner.os }}-
 
       - name: Build the app

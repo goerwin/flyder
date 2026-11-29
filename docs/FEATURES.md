@@ -277,6 +277,8 @@ Every command and its shortcut: [COMMANDS.md](COMMANDS.md), generated from the a
 ### F34 - Build & structure
 - [ ] SPM package targeting macOS 26 and Swift 6.
 - [ ] Targets: `FlyderCore` (logic, unit tested), `Flyder` (app), `flyder` (CLI), plus tests and benchmarks.
+- [ ] The editor is its own package, `Packages/FlyderEditor` (text view, Markdown highlighting, editing commands, with its own tests). The app uses only its public API: `EditorEngine`, `EditorSettings`, `EditorTheme`, `EditorActions`.
+- [ ] App code is grouped by feature: `FileTree/` (the sidebar's folder tree), `Tabs/`, `Editor/` (documents on top of FlyderEditor), `Palette/`, `FolderSearch/`, `Workspace/` (the window that ties them together).
 - [ ] The Makefile provides `build`, `run`, `install`, `test`, `bench` and `docs`.
 - [ ] `rg` is bundled in the app.
 

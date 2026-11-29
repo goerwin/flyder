@@ -1,11 +1,13 @@
 SHELL := /bin/bash
 
-SPM_ARGS = --package-path "$(CURDIR)" \
-	--cache-path "$(CURDIR)/.build/spm-cache" \
+SPM_OPTIONS = --cache-path "$(CURDIR)/.build/spm-cache" \
 	--config-path "$(CURDIR)/.build/spm-config" \
 	--security-path "$(CURDIR)/.build/spm-security" \
 	--manifest-cache local \
 	--disable-sandbox
+SPM_ARGS = --package-path "$(CURDIR)" $(SPM_OPTIONS)
+# The editor is its own package (Packages/FlyderEditor), so its tests run separately.
+EDITOR_SPM_ARGS = --package-path "$(CURDIR)/Packages/FlyderEditor" $(SPM_OPTIONS)
 
 .PHONY: help build run install test test-release e2e bench docs clean
 
@@ -14,7 +16,7 @@ help:
 		'make build    Build build/Flyder.app (release)' \
 		'make run      Quit, rebuild (debug), and launch the app' \
 		'make install  Install Flyder.app in /Applications and the flyder CLI' \
-		'make test     Run the Swift test suite' \
+		'make test     Run the Swift test suites (app and editor)' \
 		'make test-release  Run the tests optimized (checks speed budgets)' \
 		'make e2e      Drive the app with real keystrokes (needs Device Control permission)' \
 		'make bench    Build (release) and measure launch and open speed (F1)' \
@@ -32,10 +34,12 @@ install:
 test:
 	@mkdir -p .build/module-cache
 	SWIFTPM_MODULECACHE_OVERRIDE="$(CURDIR)/.build/module-cache" swift test $(SPM_ARGS)
+	SWIFTPM_MODULECACHE_OVERRIDE="$(CURDIR)/.build/module-cache" swift test $(EDITOR_SPM_ARGS)
 
 test-release:
 	@mkdir -p .build/module-cache
 	SWIFTPM_MODULECACHE_OVERRIDE="$(CURDIR)/.build/module-cache" swift test $(SPM_ARGS) -c release -Xswiftc -enable-testing
+	SWIFTPM_MODULECACHE_OVERRIDE="$(CURDIR)/.build/module-cache" swift test $(EDITOR_SPM_ARGS) -c release -Xswiftc -enable-testing
 
 e2e:
 	Scripts/e2e.sh
