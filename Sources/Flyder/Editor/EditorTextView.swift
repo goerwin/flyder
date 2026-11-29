@@ -163,12 +163,15 @@ final class EditorTextView: NSTextView {
     /// Room the numbers need left of the text, including the gap. 0 when hidden.
     private(set) var gutterWidth: CGFloat = 0
     private lazy var gutter = LineNumberGutter(textView: self)
+    private lazy var selectionView = SelectionView(textView: self)
 
     /// Starts following edits to keep `lineIndex` current.
     func trackLines() {
         guard let storage = textStorage else { return }
         lineIndex = LineIndex(storage.mutableString)
         addSubview(gutter)
+        selectionView.frame = bounds
+        addSubview(selectionView, positioned: .below, relativeTo: nil)
         NotificationCenter.default.addObserver(
             self, selector: #selector(storageDidProcessEditing(_:)),
             name: NSTextStorage.didProcessEditingNotification, object: storage
@@ -186,24 +189,49 @@ final class EditorTextView: NSTextView {
 
     override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
         super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
-        highlightSelection()
+        selectionView.setNeedsDisplay(visibleRect)
         // The current line's number is brighter.
         redrawLineNumbers()
     }
 
-    /// Like VS Code, the selection is drawn only behind the selected characters, not to the
-    /// end of each line, so spaces at a line's end show. AppKit's own selection is clear
-    /// (`selectedTextAttributes`); this is a rendering attribute, which redraws only the
-    /// visible lines it touches.
-    private func highlightSelection() {
-        guard let layout = textLayoutManager, let content = layout.textContentManager else { return }
-        let document = content.documentRange
-        layout.removeRenderingAttribute(.backgroundColor, for: document)
-        for range in selectedRanges.map(\.rangeValue) where range.length > 0 {
-            guard let start = content.location(document.location, offsetBy: range.location),
-                  let end = content.location(start, offsetBy: range.length),
-                  let textRange = NSTextRange(location: start, end: end) else { continue }
-            layout.addRenderingAttribute(.backgroundColor, value: Colors.textSelection, for: textRange)
+    /// Draws the selection in `rect`, like VS Code: behind the selected characters only (so
+    /// spaces at a line's end show), the full height of each line (no gaps between lines),
+    /// and one space wide for a selected line break (so empty lines show too). AppKit's own
+    /// selection is clear (`selectedTextAttributes`). Only laid-out (visible) lines are drawn.
+    fileprivate func drawSelection(in rect: NSRect) {
+        let ranges = selectedRanges.map(\.rangeValue).filter { $0.length > 0 }
+        guard !ranges.isEmpty, let layout = textLayoutManager, let content = layout.textContentManager,
+              let text = textStorage?.mutableString else { return }
+        let origin = textContainerOrigin
+        let documentStart = layout.documentRange.location
+        let breakWidth = (" " as NSString).size(withAttributes: [.font: font ?? NSFont.systemFont(ofSize: 13)]).width
+        Colors.textSelection.setFill()
+
+        let top = layout.textLayoutFragment(for: CGPoint(x: 0, y: max(rect.minY - origin.y, 0)))
+        layout.enumerateTextLayoutFragments(from: top?.rangeInElement.location ?? documentStart) { fragment in
+            let frame = fragment.layoutFragmentFrame
+            if frame.minY + origin.y > rect.maxY { return false }
+            guard frame.maxY + origin.y >= rect.minY else { return true }
+            let fragmentStart = content.offset(from: documentStart, to: fragment.rangeInElement.location)
+            for line in fragment.textLineFragments where line.characterRange.length > 0 {
+                let start = fragmentStart + line.characterRange.location
+                var end = start + line.characterRange.length
+                let endsWithBreak = text.character(at: end - 1) == 10
+                if endsWithBreak { end -= 1 }
+                for range in ranges {
+                    let from = max(range.location, start), to = min(NSMaxRange(range), end)
+                    let selectsBreak = endsWithBreak && range.location <= end && NSMaxRange(range) > end
+                    guard from < to || selectsBreak else { continue }
+                    let bounds = line.typographicBounds
+                    let minX = line.locationForCharacter(at: from - fragmentStart).x
+                    let maxX = line.locationForCharacter(at: max(from, to) - fragmentStart).x + (selectsBreak ? breakWidth : 0)
+                    NSRect(
+                        x: origin.x + frame.minX + bounds.minX + minX, y: origin.y + frame.minY + bounds.minY,
+                        width: maxX - minX, height: bounds.height
+                    ).fill()
+                }
+            }
+            return true
         }
     }
 
@@ -221,6 +249,7 @@ final class EditorTextView: NSTextView {
     /// Sizes the numbers' view to the space left of the text. Call after changing the inset.
     func layoutGutter() {
         gutter.frame = NSRect(x: 0, y: 0, width: textContainerOrigin.x, height: bounds.height)
+        selectionView.needsDisplay = true
     }
 
     private static let gutterGap: CGFloat = 20
@@ -347,6 +376,30 @@ final class EditorTextView: NSTextView {
     override func concludeDragOperation(_ sender: NSDraggingInfo?) {
         if let sender, isFileDrag(sender) { return }
         super.concludeDragOperation(sender)
+    }
+}
+
+/// Behind the text, the selection (see `drawSelection`). A subview of the text view (same
+/// coordinates), so it scrolls with the text. Clicks pass through to the text.
+@MainActor
+private final class SelectionView: NSView {
+    private unowned let textView: EditorTextView
+
+    init(textView: EditorTextView) {
+        self.textView = textView
+        super.init(frame: .zero)
+        autoresizingMask = [.width, .height]
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    override var isFlipped: Bool { true }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func draw(_ dirtyRect: NSRect) {
+        textView.drawSelection(in: dirtyRect)
     }
 }
 
