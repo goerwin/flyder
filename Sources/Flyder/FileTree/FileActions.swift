@@ -55,7 +55,7 @@ struct FileActions {
     func rename(_ path: String, window: NSWindow, moved: @escaping (_ from: String, _ to: String) -> Void) {
         let name = (path as NSString).lastPathComponent
         askName(title: "Rename", message: "Enter a new name for \"\(name)\".", initial: name, window: window) { newName in
-            try move(path, to: newName, moved: moved)
+            _ = try move(path, to: newName, moved: moved)  // the same name: nothing to do
         }
     }
 

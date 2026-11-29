@@ -1,0 +1,77 @@
+import XCTest
+import FlyderCore
+@testable import Flyder
+
+/// Edge cases of restored tabs and changes on disk that the e2e suite doesn't reach.
+@MainActor
+final class OpenTabsTests: XCTestCase {
+    func testATabReadToAskAboutItKeepsItsRestoredPlaceUntilShown() throws {
+        let fixture = try Fixture(self)
+        let path = try fixture.write("on disk", to: "a.md")
+        fixture.unsavedFiles.byPath[path] = try fixture.backup("unsaved text")
+        var list = TabList()
+        let tab = list.open(path: path)
+        let tabs = fixture.restore(list, states: [tab.id: TabSession(selection: 4, scrollY: 0)])
+        XCTAssertTrue(tabs.hasUnsaved(tab), "known before reading the file")
+
+        // Closing the window reads it to ask about saving, without showing it.
+        let document = try XCTUnwrap(tabs.document(loading: tab))
+        XCTAssertEqual(document.engine.text, "unsaved text")
+        var backups: [UUID: String] = [:]
+        XCTAssertEqual(tabs.session(backups: &backups)[tab.id]?.selection, 4, "a session saved now keeps the place")
+
+        guard case .document(_, let restored) = tabs.show(tab.id) else { return XCTFail("not shown") }
+        XCTAssertEqual(restored?.selection, 4, "put back the first time it's shown")
+        guard case .document(_, nil) = tabs.show(tab.id) else { return XCTFail("put back only once") }
+    }
+
+    func testARestoredTabWhoseFileIsGoneClosesUnlessItHasUnsavedText() throws {
+        let fixture = try Fixture(self)
+        let kept = fixture.path("kept.md")
+        fixture.unsavedFiles.byPath[kept] = try fixture.backup("only copy")
+        var list = TabList()
+        let gone = list.open(path: fixture.path("gone.md"))
+        let withText = list.open(path: kept)
+        let tabs = fixture.restore(list)
+
+        XCTAssertNil(tabs.show(gone.id))
+        XCTAssertEqual(tabs.list.tabs.map(\.id), [withText.id])
+        guard case .document(let document, _) = tabs.show(withText.id) else { return XCTFail("not shown") }
+        XCTAssertEqual(document.engine.text, "only copy")
+        XCTAssertEqual(document.url?.path, kept, "saving recreates the file")
+    }
+
+    func testTabsNotReadYetFollowTheirFilesOnDisk() throws {
+        let fixture = try Fixture(self)
+        var list = TabList()
+        let tab = list.open(path: try fixture.write("first", to: "a.md"))
+        let tabs = fixture.restore(list)
+        tabs.checkFiles()  // after launch: stamps the files
+
+        try FileManager.default.moveItem(atPath: fixture.path("a.md"), toPath: fixture.path("b.md"))
+        tabs.checkFiles()
+        XCTAssertEqual(tabs.list.tabs.first?.path, fixture.path("b.md"))
+
+        try fixture.write("second", to: "b.md")
+        tabs.checkFiles()
+        XCTAssertFalse(tabs.hasConflict(tab.id), "nothing read, nothing to conflict with")
+        guard case .document(let document, _) = tabs.show(tab.id) else { return XCTFail("not shown") }
+        XCTAssertEqual(document.engine.text, "second")
+    }
+
+    func testTrashingAFolderClosesItsCleanTabsAndKeepsUnsavedOnes() throws {
+        let fixture = try Fixture(self)
+        let unsaved = try fixture.write("disk", to: "docs/unsaved.md")
+        fixture.unsavedFiles.byPath[unsaved] = try fixture.backup("mine")
+        var list = TabList()
+        let clean = list.open(path: try fixture.write("x", to: "docs/clean.md"))
+        let kept = list.open(path: unsaved)
+        let outside = list.open(path: try fixture.write("y", to: "docs-old.md"))
+        let tabs = fixture.restore(list)
+
+        tabs.pathWasTrashed(fixture.path("docs"))
+        XCTAssertEqual(tabs.list.tabs.map(\.id), [kept.id, outside.id], "a sibling with a similar name stays")
+        XCTAssertNil(tabs.list.tabs.first { $0.id == clean.id })
+        XCTAssertTrue(tabs.isDeleted(try XCTUnwrap(tabs.list.tabs.first)))
+    }
+}

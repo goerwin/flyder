@@ -90,5 +90,24 @@ check("F17 Cmd+W in an empty window closes it (hides Flyder, as the last window)
 open_app()
 check("F17 reopening shows no stale file without tabs", lambda: windows() == "1" and not (tab_count() == "0" and has_editor()), lambda: (tab_count(), has_editor()))
 
+# Closing a window reads its restored tabs that have unsaved text, to ask about them, without
+# showing them: after Cancel the window still shows its active tab.
+sh(CLI, f"{E}/alpha.md"); sh(CLI, f"{E}/beta.md"); time.sleep(0.5)
+keys("draft ")
+sh(CLI, f"{E}/alpha.md"); time.sleep(0.3)
+keys("n", "command down"); time.sleep(0.5)  # a second window, so closing the first one asks
+keys("q", "command down, option down")
+check("F4 Quit Completely exits (second time)", lambda: not running())
+open_app()
+check("F3 both windows come back", lambda: windows() == "2", windows)
+ui('perform action "AXRaise" of (first window whose name contains "alpha.md")')
+keys("w", "command down, shift down"); time.sleep(0.5)
+def sheet_text(): return ui("get value of every static text of sheet 1 of front window")
+check("F17 closing the window asks about the restored tab's unsaved text", lambda: 'Save changes to "beta.md"?' in sheet_text(), sheet_text)
+key_code(53)  # Escape: Cancel
+def editor_text(): return ui("get value of text area 1 of last scroll area of front window")
+check("F17 after Cancel the window still shows its active tab", lambda: title().startswith("alpha.md") and "First file." in editor_text(),
+      lambda: (title(), editor_text()))
+
 sh("killall", "Flyder")
 finish()

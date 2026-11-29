@@ -1,0 +1,338 @@
+import AppKit
+import FlyderCore
+
+/// The tabs of one window and what each one holds (F7): a document, a file that isn't
+/// text, or a tab restored from the session that's read only when needed (F3, speed).
+/// It keeps their unsaved text (F2) and follows their files on disk (F23).
+@MainActor
+final class OpenTabs {
+    /// A tab ready to be shown.
+    enum Shown {
+        /// `restored`: the selection and scroll to put back, the first time it's shown.
+        case document(Document, restored: TabSession?)
+        case unsupported(UnsupportedFileView)
+    }
+
+    private enum Content {
+        /// Not read yet.
+        case notLoaded
+        case document(Document)
+        /// Not text (an image, a PDF...): the tab says so.
+        case unsupported(UnsupportedFileView)
+    }
+
+    private struct State {
+        var content = Content.notLoaded
+        /// From the session, until the tab is first shown: its unsaved text (until read) and
+        /// the selection and scroll to put back.
+        var restored: TabSession?
+        /// The file on disk when last read, saved or checked (F23).
+        var stamp: FileStamp?
+        /// Unsaved changes, and the file also changed on disk: "Reload / Keep Mine".
+        var hasConflict = false
+        /// Gone from disk with its unsaved changes kept: saving recreates it.
+        var isDeleted = false
+    }
+
+    /// Any change that closes tabs also drops what they held, so nothing outlives its tab.
+    var list: TabList {
+        didSet { states = states.filter { id, _ in list.tabs.contains { $0.id == id } } }
+    }
+    private var states: [UUID: State]
+    /// Files shown in this window, most recent first, for Cmd+P.
+    private(set) var recentPaths: [String]
+    /// Font and layout of every document (F32).
+    var editor: EditorConfig {
+        didSet { if editor != oldValue { documents.forEach { $0.engine.apply(editor.settings) } } }
+    }
+    /// A document became dirty or clean, was renamed or reloaded.
+    var onChange: (() -> Void)?
+    /// The cursor moved in the tab with this ID.
+    var onSelectionChange: ((UUID) -> Void)?
+
+    private let fileSystem: FileSystem
+    /// Reads the backups of unsaved text (F2).
+    private let store: SessionStore
+    private let unsavedFiles: UnsavedFiles
+
+    init(session: WindowSession, editor: EditorConfig, fileSystem: FileSystem, store: SessionStore, unsavedFiles: UnsavedFiles) {
+        list = session.tabs
+        states = session.tabStates.mapValues { State(restored: $0) }
+        recentPaths = session.recentPaths ?? []
+        self.editor = editor
+        self.fileSystem = fileSystem
+        self.store = store
+        self.unsavedFiles = unsavedFiles
+    }
+
+    // MARK: Reading
+
+    /// The documents read so far.
+    var documents: [Document] {
+        list.tabs.compactMap { document($0.id) }
+    }
+
+    /// The tab's document, if it has been read.
+    func document(_ id: UUID) -> Document? {
+        if case .document(let document) = states[id]?.content { return document }
+        return nil
+    }
+
+    func unsupportedView(_ id: UUID) -> UnsupportedFileView? {
+        if case .unsupported(let view) = states[id]?.content { return view }
+        return nil
+    }
+
+    func title(of tab: Tab) -> String {
+        document(tab.id)?.title ?? tab.path.map { ($0 as NSString).lastPathComponent } ?? "Untitled"
+    }
+
+    func isDeleted(_ tab: Tab) -> Bool { states[tab.id]?.isDeleted == true }
+    func hasConflict(_ id: UUID) -> Bool { states[id]?.hasConflict == true }
+
+    var isDirty: Bool { list.tabs.contains(where: hasUnsaved) }
+
+    /// Unsaved untitled text exists nowhere else, so its window is kept when Flyder opens other paths.
+    var hasUnsavedUntitledText: Bool { list.tabs.contains { $0.path == nil && hasUnsaved($0) } }
+
+    /// Also true for a restored tab that hasn't been read yet.
+    func hasUnsaved(_ tab: Tab) -> Bool {
+        if let document = document(tab.id) { return document.isDirty }
+        return states[tab.id]?.restored?.unsaved != nil || tab.path.map { unsavedFiles.byPath[$0] != nil } == true
+    }
+
+    /// The tab showing `path`, also when it's opened through a symlink or with different
+    /// letter case (F9).
+    func tab(showing path: String) -> Tab? {
+        if let tab = list.tab(withPath: path) { return tab }
+        guard let stamp = fileSystem.stamp(of: path) else { return nil }
+        return list.tabs.first { states[$0.id]?.stamp?.isSameFile(as: stamp) == true }
+    }
+
+    // MARK: Opening
+
+    /// Opens `path` as a tab, or makes its tab active. Throws if the file can't be read.
+    @discardableResult
+    func open(path: String, preview: Bool = false) throws -> Tab {
+        if let existing = tab(showing: path), let existingPath = existing.path {
+            return list.open(path: existingPath, preview: preview)
+        }
+        // Stamped before reading, so a change made meanwhile is caught by the next check.
+        var state = State(stamp: fileSystem.stamp(of: path))
+        let kept = unsavedFiles.byPath[path]
+        do {
+            let document = try Document(contentsOf: URL(fileURLWithPath: path), unsaved: kept.flatMap(unsavedText), backup: kept?.backup, editor: editor)
+            state.content = .document(document)
+        } catch is TextFileError {
+            state.content = .unsupported(UnsupportedFileView(path: path))
+        }
+        let tab = list.open(path: path, preview: preview)
+        set(state, for: tab.id)
+        return tab
+    }
+
+    @discardableResult
+    func openUntitled() -> Tab {
+        let tab = list.openUntitled()
+        set(State(content: .document(Document(url: nil, file: TextFile(), editor: editor))), for: tab.id)
+        return tab
+    }
+
+    /// The tab, read if needed, to be shown now. Nil when its file is gone and nothing was
+    /// unsaved: the tab is closed.
+    func show(_ id: UUID) -> Shown? {
+        guard let tab = list.tabs.first(where: { $0.id == id }) else { return nil }
+        if let view = unsupportedView(id) { return .unsupported(view) }
+        guard let document = document(loading: tab) else {
+            if let path = tab.path, UnsupportedFileView.isUnsupported(path) {
+                let view = UnsupportedFileView(path: path)
+                states[id, default: State()].content = .unsupported(view)
+                states[id]?.restored = nil
+                return .unsupported(view)
+            }
+            list.close(id)
+            return nil
+        }
+        if let path = tab.path {
+            recentPaths.removeAll { $0 == path }
+            recentPaths.insert(path, at: 0)
+            if recentPaths.count > 30 { recentPaths.removeLast() }
+        }
+        let restored = states[id]?.restored
+        states[id]?.restored = nil
+        return .document(document, restored: restored)
+    }
+
+    /// The tab's document, read now if it was restored and not shown yet (to save it or ask
+    /// about closing it). Showing it is separate: what's on screen doesn't change.
+    func document(loading tab: Tab) -> Document? {
+        if let document = document(tab.id) { return document }
+        if unsupportedView(tab.id) != nil { return nil }
+        // Unsaved text is read from its backup only now.
+        let kept = states[tab.id]?.restored?.unsaved ?? tab.path.flatMap { unsavedFiles.byPath[$0] }
+        let backup = kept?.backup
+        let unsaved = kept.flatMap(unsavedText)
+        let document: Document
+        if let path = tab.path {
+            let url = URL(fileURLWithPath: path)
+            states[tab.id, default: State()].stamp = fileSystem.stamp(of: path)
+            if let read = try? Document(contentsOf: url, unsaved: unsaved, backup: backup, editor: editor) {
+                document = read
+            } else if let unsaved {
+                document = Document(url: url, file: unsaved, unsaved: unsaved, backup: backup, editor: editor)
+            } else {
+                return nil
+            }
+        } else {
+            document = Document(url: nil, file: TextFile(), unsaved: unsaved, backup: backup, editor: editor)
+        }
+        states[tab.id, default: State()].content = .document(document)
+        observe(document, id: tab.id)
+        return document
+    }
+
+    private func unsavedText(_ unsaved: UnsavedText) -> TextFile? {
+        store.readBackup(unsaved.backup).map(unsaved.file)
+    }
+
+    private func set(_ state: State, for id: UUID) {
+        states[id] = state
+        if case .document(let document) = state.content { observe(document, id: id) }
+    }
+
+    private func observe(_ document: Document, id: UUID) {
+        document.onChange = { [weak self, weak document] in
+            guard let self, let document else { return }
+            // Editing a preview tab keeps it, like VS Code.
+            if document.isDirty, list.tabs.first(where: { $0.id == id })?.isPreview == true { list.promote(id) }
+            onChange?()
+        }
+        document.engine.onSelectionChange = { [weak self] in self?.onSelectionChange?(id) }
+    }
+
+    // MARK: Closing and saving
+
+    /// Closed after "Don't Save" or a save: opening the file again shows it as on disk.
+    func close(_ id: UUID) {
+        if let path = list.tabs.first(where: { $0.id == id })?.path { unsavedFiles.byPath[path] = nil }
+        list.close(id)
+    }
+
+    /// The window closes after its unsaved text was saved or discarded.
+    func forgetUnsavedFiles() {
+        for path in list.tabs.compactMap(\.path) { unsavedFiles.byPath[path] = nil }
+    }
+
+    /// Writes the tab's document to its file, which must have one.
+    func save(_ id: UUID) throws {
+        guard let document = document(id), let path = document.url?.path else { return }
+        try document.save()
+        states[id]?.stamp = fileSystem.stamp(of: path)
+        states[id]?.isDeleted = false
+        states[id]?.hasConflict = false
+        list.promote(id)
+    }
+
+    /// Save As: the tab now shows `url`.
+    func save(_ id: UUID, to url: URL) throws {
+        guard let document = document(id) else { return }
+        try document.save(to: url)
+        if let old = list.tabs.first(where: { $0.id == id })?.path { unsavedFiles.byPath[old] = nil }
+        list.setPath(url.path, for: id)
+        states[id]?.stamp = fileSystem.stamp(of: url.path)
+        states[id]?.isDeleted = false
+        states[id]?.hasConflict = false
+    }
+
+    /// "Reload" or "Keep Mine" on the changed-on-disk bar. The bar goes away even if
+    /// reloading fails.
+    func resolveConflict(_ id: UUID, reload: Bool) throws {
+        defer { states[id]?.hasConflict = false }
+        if reload { try document(id)?.reload() }
+    }
+
+    /// The window's tabs for the session. Unsaved text that changed since its last backup is
+    /// added to `backups`; files' unsaved text goes to `unsavedFiles` (kept by path).
+    func session(backups: inout [UUID: String]) -> [UUID: TabSession] {
+        var sessions: [UUID: TabSession] = [:]
+        for tab in list.tabs {
+            guard let state = states[tab.id] else { continue }
+            switch state.content {
+            case .document(let document):
+                var session = document.session(backups: &backups)
+                // Read to be saved but never shown: it keeps the restored place.
+                if let restored = state.restored {
+                    session.selection = restored.selection
+                    session.scrollY = restored.scrollY
+                }
+                if let path = document.url?.path {
+                    unsavedFiles.byPath[path] = session.unsaved
+                    session.unsaved = nil
+                }
+                sessions[tab.id] = session
+            case .notLoaded:
+                sessions[tab.id] = state.restored
+            case .unsupported:
+                break
+            }
+        }
+        return sessions
+    }
+
+    // MARK: Changes on disk (F23)
+
+    /// Tabs follow a renamed or moved file, or files inside a renamed folder.
+    func pathDidMove(from source: String, to destination: String) {
+        for tab in list.tabs {
+            guard let path = tab.path, let moved = PathMove.moved(path, from: source, to: destination) else { continue }
+            list.setPath(moved, for: tab.id)
+            document(tab.id)?.fileDidMove(to: URL(fileURLWithPath: moved))
+        }
+        recentPaths = recentPaths.map { PathMove.moved($0, from: source, to: destination) ?? $0 }
+    }
+
+    /// Tabs of trashed files close, unless they have unsaved changes: those stay, marked
+    /// deleted, and saving recreates the file (F26).
+    func pathWasTrashed(_ trashed: String) {
+        for tab in list.tabs {
+            guard let path = tab.path, PathMove.moved(path, from: trashed, to: trashed) != nil else { continue }
+            if hasUnsaved(tab) {
+                states[tab.id, default: State()].isDeleted = true
+            } else {
+                list.close(tab.id)
+            }
+        }
+    }
+
+    /// Catches up with each tab's file: edited, renamed, moved or deleted outside Flyder.
+    func checkFiles() {
+        for tab in list.tabs {
+            guard let path = tab.path else { continue }
+            guard let known = states[tab.id]?.stamp else {
+                // Restored tabs are stamped on the first check, after launch.
+                states[tab.id, default: State()].stamp = fileSystem.stamp(of: path)
+                continue
+            }
+            switch DiskCheck.change(of: path, known: known, in: fileSystem) {
+            case .unchanged:
+                break
+            case .moved(let destination):
+                list.setPath(destination, for: tab.id)
+                document(tab.id)?.fileDidMove(to: URL(fileURLWithPath: destination))
+                states[tab.id]?.isDeleted = false
+            case .deleted:
+                states[tab.id]?.isDeleted = true
+            case .modified(let stamp):
+                states[tab.id]?.stamp = stamp
+                states[tab.id]?.isDeleted = false
+                // Tabs not read yet read the file when shown.
+                guard let document = document(tab.id) else { continue }
+                if document.isDirty {
+                    states[tab.id]?.hasConflict = true
+                } else {
+                    try? document.reload()
+                }
+            }
+        }
+    }
+}

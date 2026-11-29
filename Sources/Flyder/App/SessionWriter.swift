@@ -18,7 +18,7 @@ final class SessionWriter: Sendable {
     ///   - wait: true when quitting or hiding, so everything is on disk before returning.
     func save(_ session: Session, backups: [UUID: String], wait: Bool) {
         let store = store
-        let work = {
+        let work: @Sendable () -> Void = {
             do {
                 for (id, text) in backups { try store.writeBackup(id, text: text) }
                 try store.save(session)
