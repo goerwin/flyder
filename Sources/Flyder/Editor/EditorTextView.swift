@@ -282,6 +282,7 @@ final class EditorTextView: NSTextView {
 
     @objc private func storageDidProcessEditing(_ notification: Notification) {
         guard let storage = notification.object as? NSTextStorage, storage.editedMask.contains(.editedCharacters) else { return }
+        textEdits += 1
         let lineCount = lineIndex.lineCount
         // `mutableString`, not `string`: bridging `string` copies the whole text.
         lineIndex.update(editedRange: storage.editedRange, changeInLength: storage.changeInLength, in: storage.mutableString)
@@ -293,6 +294,7 @@ final class EditorTextView: NSTextView {
         super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
         selectionView.setNeedsDisplay(visibleRect)
         updateCaret()
+        if !stillSelecting { recordSelectionChange() }
         // The current line's number is brighter.
         redrawLineNumbers()
     }
@@ -354,6 +356,36 @@ final class EditorTextView: NSTextView {
         gutter.frame = NSRect(x: 0, y: 0, width: textContainerOrigin.x, height: bounds.height)
         selectionView.needsDisplay = true
         updateCaret()
+    }
+
+    // MARK: Cursor Undo / Redo (Cmd+U, Cmd+Shift+U), like VS Code
+
+    private var selectionHistory = SelectionHistory()
+    /// Edits to the text so far, to tell selection changes made by edits from moves.
+    private var textEdits = 0
+    /// The selection after the last finished change (a mouse drag finishes on release), and `textEdits` then.
+    private var settledSelection: (range: NSRange, edits: Int)?
+    private var isRestoringSelection = false
+
+    private func recordSelectionChange() {
+        let range = selectedRange()
+        if let settled = settledSelection, settled.edits == textEdits, settled.range != range, !isRestoringSelection {
+            selectionHistory.record(settled.range)
+        }
+        settledSelection = (range, textEdits)
+    }
+
+    @objc func cursorUndo(_ sender: Any?) { restoreSelection(selectionHistory.undo(from: selectedRange())) }
+    @objc func cursorRedo(_ sender: Any?) { restoreSelection(selectionHistory.redo(from: selectedRange())) }
+
+    private func restoreSelection(_ range: NSRange?) {
+        guard let range else { return }
+        // Edits since may have shortened the text.
+        let length = textStorage?.length ?? 0
+        let location = min(range.location, length)
+        isRestoringSelection = true
+        defer { isRestoringSelection = false }
+        scrollingSmoothly { setSelectedRange(NSRange(location: location, length: min(range.length, length - location))) }
     }
 
     // MARK: Caret

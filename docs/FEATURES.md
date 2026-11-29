@@ -178,6 +178,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] Cmd+B toggles the sidebar in folder windows. It is disabled in loose-file windows.
 - [ ] Files that aren't text (images, PDFs, non-UTF-8) open in a tab saying "No preview available", with "Open in Default App". They are never saved or reloaded.
 - [ ] Page Up / Page Down move the caret by a page in the editor (Shift selects), and the selection by a page in the palette and the sidebar, like VS Code.
+- [ ] Cursor Undo (Cmd+U) and Cursor Redo (Cmd+Shift+U) step back and forward through earlier carets and selections (the last 50), without changing the text, like VS Code. Moves made by typing or editing aren't steps.
 - [ ] When the keyboard moves the caret (arrows, Page Up/Down, Cmd+Up/Down, Home/End, word moves, line commands), the editor keeps 5 lines in view past it and scrolls smoothly (125ms), like Cursor with smooth scrolling. Long jumps animate only their start and end.
 - [ ] Cmd+Shift+E focuses the sidebar (showing it if hidden), like VS Code; Cmd+E focuses the editor.
 - [ ] Hovering a row shows its full path, like tabs (long names are cut with "...").

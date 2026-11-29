@@ -60,6 +60,8 @@ enum MainMenu {
             item("Copy Line Down", #selector(EditorTextView.copyLineDown(_:)), arrow(NSDownArrowFunctionKey), [.option, .shift]),
             keysOnly(item("Delete Line", #selector(EditorTextView.deleteLine(_:)), "k", [.command, .shift])),
             item("Select Line", #selector(NSResponder.selectLine(_:)), "l"),
+            item("Cursor Undo", #selector(EditorTextView.cursorUndo(_:)), "u"),
+            item("Cursor Redo", #selector(EditorTextView.cursorRedo(_:)), "u", [.command, .shift]),
             item("Insert Line Below", #selector(EditorTextView.insertLineBelow(_:)), "\r"),
             item("Insert Line Above", #selector(EditorTextView.insertLineAbove(_:)), "\r", [.command, .shift]),
             item("Indent Lines", #selector(EditorTextView.indentLines(_:)), "]"),

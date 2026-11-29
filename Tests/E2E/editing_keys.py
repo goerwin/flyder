@@ -92,6 +92,21 @@ check("Cmd+Option+F replaces in the file, like VS Code", lambda: text() == "cow 
 
 PAGE_DOWN, PAGE_UP = 121, 116
 code(53)  # close the replace bar so keys reach the editor
+# Cursor Undo / Redo step through earlier carets and selections, not edits, like VS Code.
+load("one two three")
+code(126, "command down")
+code(RIGHT, "option down"); code(RIGHT, "option down"); code(END, "shift down")  # carets 3, 7, then 7-13 selected
+keys("u", "command down")
+check("Cmd+U goes back to the previous caret", lambda: selection() == (7, 0), selection)
+keys("u", "command down")
+check("and again to the one before", lambda: selection() == (3, 0), selection)
+keys("u", "command down, shift down"); keys("u", "command down, shift down")
+check("Cmd+Shift+U goes forward again, up to the selection", lambda: selection() == (7, 6), selection)
+keys("X")
+keys("u", "command down")
+check("typing isn't a step: Cmd+U goes to the caret before the selection, and keeps the text",
+      lambda: selection() == (7, 0) and text() == "one twoX", lambda: (selection(), text()))
+
 LINES = "".join(f"line {i}\n" for i in range(300))
 load(LINES)
 code(126, "command down")  # start of the text
