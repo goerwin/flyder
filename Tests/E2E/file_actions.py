@@ -51,14 +51,14 @@ keys("c", "command down, option down, shift down")
 check("Opt+Shift+Cmd+C copies its relative path", lambda: clipboard() == "docs/a.md", lambda: clipboard())
 
 keys("t", "command down")  # an untitled tab has no path
-enabled = ui('get enabled of menu item "Copy Path" of menu "File" of menu bar 1')
-check("path actions are disabled for an untitled tab", lambda: enabled == "false", lambda: enabled)
+def enabled(): return ui('get enabled of menu item "Copy Path" of menu "File" of menu bar 1')
+check("path actions are disabled for an untitled tab", lambda: enabled() == "false", enabled)
 keys("w", "command down")
 
 sh(CLI, f"{F}/docs/a.md"); time.sleep(0.6)
 file_menu("Reveal in Finder"); time.sleep(1.0)
-finder = ui("get name of front window", app="Finder")
-check("Reveal in Finder opens the file's folder in Finder", lambda: finder == "docs", lambda: finder)
+def finder(): return ui("get name of front window", app="Finder")
+check("Reveal in Finder opens the file's folder in Finder", lambda: finder() == "docs", finder)
 osa('tell application "System Events" to tell process "Finder" to keystroke "w" using command down')
 
 subprocess.run(["pbcopy"], input=saved_clipboard, text=True)

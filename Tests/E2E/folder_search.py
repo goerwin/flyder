@@ -49,7 +49,7 @@ check("F28 folder search finds text that isn't saved yet", lambda: any(r.startsw
 key_code(53); keys("z", "command down")
 
 keys("n", "command down")
-enabled = ui('get enabled of menu item "Find in Folder..." of menu 1 of menu item "Find" of menu "Edit" of menu bar 1')
-check("F28 folder search is disabled in loose-file windows", lambda: enabled == "false", lambda: enabled)
+def enabled(): return ui('get enabled of menu item "Find in Folder..." of menu 1 of menu item "Find" of menu "Edit" of menu bar 1')
+check("F28 folder search is disabled in loose-file windows", lambda: enabled() == "false", enabled)
 
 finish()

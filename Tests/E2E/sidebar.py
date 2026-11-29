@@ -26,8 +26,8 @@ check("F25 the sidebar shows the folder tree, folders first (gitignored ones too
       lambda: rows() == ["build", "docs", "notes", "meeting.md", "src", ".gitignore", "README.md"], lambda: rows())
 check("F25 the active file is highlighted with its folders expanded", lambda: selected() == "meeting.md", lambda: selected())
 readme_row = rows().index("README.md") + 1
-tip = ui(f"get help of static text 1 of UI element 1 of row {readme_row} of {OUTLINE}")
-check("F25 hovering a row shows its full path", lambda: tip.endswith("/side/README.md"), lambda: tip)
+def tip(): return ui(f"get help of static text 1 of UI element 1 of row {readme_row} of {OUTLINE}")
+check("F25 hovering a row shows its full path", lambda: tip().endswith("/side/README.md"), tip)
 click_row("README.md")
 check("F25 clicking a file opens it", lambda: title() == "README.md - side", lambda: title())
 check("F25 the highlight follows the active file", lambda: selected() == "README.md", lambda: selected())

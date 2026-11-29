@@ -38,7 +38,7 @@ check("F25 a folder the user collapsed stays collapsed after the sidebar reloads
 keys("1", "command down"); keys("2", "command down")
 check("F25 switching back to a file in a collapsed folder expands it", lambda: selected_visible() == ("last.md", True), lambda: selected_visible())
 
-tip = ui('get help of radio button 1 of tab group 1 of front window')
-check("F13 hovering a tab shows the file's full path", lambda: os.path.realpath(tip.split(", ")[0]) == os.path.realpath(f"{L}/file-60.md"), lambda: tip)
+def tip(): return ui('get help of radio button 1 of tab group 1 of front window')
+check("F13 hovering a tab shows the file's full path", lambda: os.path.realpath(tip().split(", ")[0]) == os.path.realpath(f"{L}/file-60.md"), tip)
 
 finish()

@@ -34,7 +34,7 @@ check("F29 Cmd+P finds dotfiles that aren't ignored", lambda: ".gitignore" in pa
 key_code(53)
 
 sh(CLI, f"{P}/build/out.md"); time.sleep(0.8)
-selected = ui(f"get value of static text 1 of UI element 1 of (first row of {OUTLINE} whose selected is true)")
-check("F25 opening an ignored file reveals it in the sidebar", lambda: selected == "out.md", lambda: selected)
+def selected(): return ui(f"get value of static text 1 of UI element 1 of (first row of {OUTLINE} whose selected is true)")
+check("F25 opening an ignored file reveals it in the sidebar", lambda: selected() == "out.md", selected)
 
 finish()

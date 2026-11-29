@@ -95,8 +95,7 @@ code(53)  # close the replace bar so keys reach the editor
 load("".join(f"line {i}\n" for i in range(300)))
 code(126, "command down")  # start of the text
 code(PAGE_DOWN)
-after_down = selection()
-check("Page Down moves the caret a page down, like VS Code", lambda: after_down[0] > 100 and after_down[1] == 0, lambda: after_down)
+check("Page Down moves the caret a page down, like VS Code", lambda: selection()[0] > 100 and selection()[1] == 0, selection)
 code(PAGE_UP)
 check("Page Up moves it back up", lambda: selection() == (0, 0), lambda: selection())
 code(PAGE_DOWN, "shift down")

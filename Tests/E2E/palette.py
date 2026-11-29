@@ -33,8 +33,8 @@ keys("meet")
 key_code(36)  # Enter
 check("F27 Cmd+P opens the chosen folder file", lambda: title() == "docs/notes/meeting.md - proj", lambda: title())
 check("F33 the title shows the file's path relative to the folder", lambda: title().startswith("docs/notes/"), lambda: title())
-labels = osa('tell application "System Events" to tell process "Flyder" to get value of every static text of front window')
-check("F25 the sidebar shows the root folder's name", lambda: "proj" in labels.split(", "), lambda: labels)
+def labels(): return osa('tell application "System Events" to tell process "Flyder" to get value of every static text of front window')
+check("F25 the sidebar shows the root folder's name", lambda: "proj" in labels().split(", "), labels)
 check("F27 the picked file opens as a new tab", lambda: tabs() == ["README.md", "meeting.md"], lambda: tabs())
 
 keys("p", "command down")
@@ -48,8 +48,8 @@ keys("p", "command down, shift down")
 keys("hide sidebar")
 check("F31 Cmd+Shift+P fuzzy-filters commands", lambda: results().split(", ")[0] == "View: Hide Sidebar", lambda: results())
 key_code(36)
-menu = osa('tell application "System Events" to tell process "Flyder" to get name of menu item 2 of menu "View" of menu bar 1')
-check("F31 Enter runs the command", lambda: menu == "Show Sidebar", lambda: menu)
+def menu(): return osa('tell application "System Events" to tell process "Flyder" to get name of menu item 2 of menu "View" of menu bar 1')
+check("F31 Enter runs the command", lambda: menu() == "Show Sidebar", menu)
 keys("p", "command down, shift down")
 check("F31 the palette lists the important commands only (no Copy, Hide Others, Delete Line, Tab 3)",
       lambda: "File: Delete File" in results() and not any(c in results() for c in ["Edit: Copy,", "Flyder: Hide Others", "Edit: Delete Line", "Tab: Tab 3"]), lambda: results())
@@ -90,10 +90,10 @@ check("Cmd+P opens a regular tab, not a preview the next pick replaces", lambda:
 
 def row_ui(i): return f"UI element 1 of row {i} of table 1 of last scroll area of front window"
 keys("p", "command down"); keys("should-not-wrap")
-height = osa(f'tell application "System Events" to tell process "Flyder" to get size of static text 1 of {row_ui(1)}').split(", ")[-1]
-check("a long name and folder stay on one line", lambda: height.isdigit() and int(height) < 22, lambda: height)
-tip = osa(f'tell application "System Events" to tell process "Flyder" to get help of static text 1 of {row_ui(1)}')
-check("hovering a result shows its full path", lambda: tip.endswith(f"{LONG}/a-long-file-name-that-should-not-wrap.md"), lambda: tip)
+def height(): return osa(f'tell application "System Events" to tell process "Flyder" to get size of static text 1 of {row_ui(1)}').split(", ")[-1]
+check("a long name and folder stay on one line", lambda: height().isdigit() and int(height()) < 22, height)
+def tip(): return osa(f'tell application "System Events" to tell process "Flyder" to get help of static text 1 of {row_ui(1)}')
+check("hovering a result shows its full path", lambda: tip().endswith(f"{LONG}/a-long-file-name-that-should-not-wrap.md"), tip)
 key_code(53)
 
 def new_file(row_down, name):
@@ -119,8 +119,7 @@ def selected_row():
     return flags.index("true") if "true" in flags else -1
 keys("p", "command down"); keys(">")
 key_code(121)  # Page Down
-paged = selected_row()
-check("Page Down moves the palette selection by a screenful", lambda: paged > 3, lambda: paged)
+check("Page Down moves the palette selection by a screenful", lambda: selected_row() > 3, selected_row)
 key_code(116)  # Page Up
 check("Page Up moves it back", lambda: selected_row() == 0, lambda: selected_row())
 key_code(53)
