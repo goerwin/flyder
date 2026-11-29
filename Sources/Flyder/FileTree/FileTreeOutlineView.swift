@@ -20,9 +20,9 @@ final class FileTreeOutlineView: NSOutlineView {
             onOpen?()
         } else if event.keyCode == 51, event.modifierFlags.contains(.command) {
             onTrash?()
-        } else if [123, 124].contains(event.keyCode), event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
-                  moveLikeVSCode(right: event.keyCode == 124) {
-            // Handled: Left (123) / Right (124) moved to the parent / first child.
+        } else if event.keyCode == 124, modifiers.isEmpty, selectFirstChild() {
+            // Handled: Right (124) on an open folder. (macOS's own Left already selects the
+            // parent of a file or closed folder, like VS Code.)
         } else if event.keyCode == 121 || event.keyCode == 116 {
             movePage(down: event.keyCode == 121)
         } else {
@@ -42,21 +42,12 @@ final class FileTreeOutlineView: NSOutlineView {
         scrollRowToVisible(row)
     }
 
-    /// Like VS Code: Left on a file or collapsed folder selects its parent folder (a second
-    /// Left collapses it); Right on an open folder selects its first child.
-    /// Returns false to let the outline do its usual expand / collapse.
-    private func moveLikeVSCode(right: Bool) -> Bool {
-        guard selectedRow >= 0, let item = item(atRow: selectedRow) else { return false }
-        let isOpenFolder = isExpandable(item) && isItemExpanded(item)
-        let target: Any?
-        if right {
-            guard isOpenFolder, numberOfChildren(ofItem: item) > 0 else { return false }
-            target = child(0, ofItem: item)
-        } else {
-            guard !isOpenFolder, let parent = parent(forItem: item) else { return false }
-            target = parent
-        }
-        let row = self.row(forItem: target)
+    /// Like VS Code: Right on an open folder selects its first child.
+    /// Returns false to let the outline do its usual expand.
+    private func selectFirstChild() -> Bool {
+        guard selectedRow >= 0, let item = item(atRow: selectedRow), isExpandable(item), isItemExpanded(item),
+              numberOfChildren(ofItem: item) > 0 else { return false }
+        let row = self.row(forItem: child(0, ofItem: item))
         guard row >= 0 else { return false }
         selectRowIndexes([row], byExtendingSelection: false)
         scrollRowToVisible(row)
