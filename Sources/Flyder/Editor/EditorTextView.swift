@@ -271,6 +271,7 @@ final class EditorTextView: NSTextView {
         guard let storage = textStorage else { return }
         lineIndex = LineIndex(storage.mutableString)
         addSubview(gutter)
+        addSubview(caretView)
         selectionView.frame = bounds
         addSubview(selectionView, positioned: .below, relativeTo: nil)
         NotificationCenter.default.addObserver(
@@ -291,6 +292,7 @@ final class EditorTextView: NSTextView {
     override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
         super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
         selectionView.setNeedsDisplay(visibleRect)
+        updateCaret()
         // The current line's number is brighter.
         redrawLineNumbers()
     }
@@ -351,7 +353,65 @@ final class EditorTextView: NSTextView {
     func layoutGutter() {
         gutter.frame = NSRect(x: 0, y: 0, width: textContainerOrigin.x, height: bounds.height)
         selectionView.needsDisplay = true
+        updateCaret()
     }
+
+    // MARK: Caret
+
+    /// AppKit's caret has no width setting, so it's clear and this one is drawn instead.
+    var caretColor: NSColor = Colors.accent {
+        didSet { caretView.color = caretColor }
+    }
+    var caretWidth: CGFloat = 2 {
+        didSet { updateCaret() }
+    }
+    private lazy var caretView = CaretView()
+
+    /// Shows the caret at an empty selection while the editor has the keyboard, the full
+    /// height of its line like VS Code, and restarts its blink.
+    private func updateCaret() {
+        let selection = selectedRange()
+        guard selection.length == 0, isEditable, window?.isKeyWindow == true, window?.firstResponder === self,
+              let line = caretRect(at: selection.location) else {
+            caretView.isHidden = true
+            return
+        }
+        let scale = window?.backingScaleFactor ?? 2
+        let x = ((line.minX - caretWidth / 2) * scale).rounded() / scale
+        let frame = NSRect(x: x, y: line.minY, width: caretWidth, height: line.height)
+        guard frame != caretView.frame || caretView.isHidden else { return }
+        caretView.frame = frame
+        caretView.isHidden = false
+        caretView.restartBlink()
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        updateCaret()  // rewrapping moves it
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        defer { updateCaret() }
+        return super.becomeFirstResponder()
+    }
+
+    override func resignFirstResponder() -> Bool {
+        defer { updateCaret() }
+        return super.resignFirstResponder()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        NotificationCenter.default.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: nil)
+        NotificationCenter.default.removeObserver(self, name: NSWindow.didResignKeyNotification, object: nil)
+        guard let window else { return }
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(windowKeyDidChange(_:)), name: name, object: window)
+        }
+        updateCaret()
+    }
+
+    @objc private func windowKeyDidChange(_ notification: Notification) { updateCaret() }
 
     private static let gutterGap: CGFloat = 20
 
@@ -592,5 +652,41 @@ private final class LiftedTextLayoutFragment: NSTextLayoutFragment {
             context.restoreGState()
         }
         super.draw(at: CGPoint(x: point.x, y: point.y - lift), in: context)
+    }
+}
+
+/// The editor's caret: a bar in `color` that stays solid while the caret moves, then blinks
+/// with a soft fade.
+@MainActor
+private final class CaretView: NSView {
+    var color: NSColor = Colors.accent {
+        didSet { needsDisplay = true }
+    }
+
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        isHidden = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    override var wantsUpdateLayer: Bool { true }
+    override func updateLayer() { layer?.backgroundColor = color.cgColor }  // resolved for the view's appearance
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func restartBlink() {
+        guard let layer else { return }
+        layer.removeAnimation(forKey: "blink")
+        let blink = CAKeyframeAnimation(keyPath: "opacity")
+        blink.values = [1, 1, 0, 0, 1]
+        blink.keyTimes = [0, 0.4, 0.55, 0.9, 1]
+        blink.duration = 1.1
+        blink.repeatCount = .infinity
+        // Solid for a moment after each move, like VS Code.
+        blink.beginTime = CACurrentMediaTime() + 0.5
+        blink.fillMode = .backwards
+        layer.add(blink, forKey: "blink")
     }
 }

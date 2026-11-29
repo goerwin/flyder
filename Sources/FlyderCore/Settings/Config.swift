@@ -83,6 +83,10 @@ public struct EditorConfig: Equatable, Sendable {
     public var tabWidth: Int?
     /// Off by default (F24).
     public var lineNumbers = false
+    /// Nil: the accent.
+    public var caretColor: ThemeColor?
+    /// In points.
+    public var caretWidth = 2.0
 
     public init() {}
 
@@ -102,6 +106,7 @@ public struct ConfigError: Error, Equatable, LocalizedError {
 extension Config {
     public static let fontSizes = 6.0...72.0
     public static let tabWidths = 1...16
+    public static let caretWidths = 1.0...8.0
 
     /// Parses the file. Empty or whitespace-only means all defaults.
     public static func parse(_ data: Data) throws(ConfigError) -> Config {
@@ -128,6 +133,12 @@ extension Config {
                 config.editor.wrap = try bool(value, key)
             case "lineNumbers":
                 config.editor.lineNumbers = try bool(value, key)
+            case "caretColor":
+                config.editor.caretColor = try themeColor(value, key)
+            case "caretWidth":
+                let width = try number(value, key)
+                guard caretWidths.contains(width) else { throw ConfigError(message: "\"caretWidth\" must be between 1 and 8.") }
+                config.editor.caretWidth = width
             case "tabWidth":
                 let width = try number(value, key)
                 guard width == width.rounded(), tabWidths.contains(Int(width)) else {

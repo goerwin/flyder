@@ -12,14 +12,19 @@ enum Colors {
     /// Flyder's accent (the caret in the app icon, Resources/Icon/AppIcon.svg): indigo,
     /// unless the config sets one. Light mode uses a darker shade so it keeps 4.5:1 on white.
     static let accent = NSColor(name: "FlyderAccent") { appearance in
+        if let custom = Colors.appearance.accent { return color(custom).resolved(for: appearance) }
         let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        if let custom = Colors.appearance.accent {
-            let color = isDark ? custom.dark : custom.light
-            return NSColor(srgbRed: color.red, green: color.green, blue: color.blue, alpha: 1)
-        }
         return isDark
             ? NSColor(srgbRed: 0x7C / 255, green: 0x83 / 255, blue: 1, alpha: 1)
             : NSColor(srgbRed: 0x4F / 255, green: 0x56 / 255, blue: 0xD9 / 255, alpha: 1)
+    }
+
+    /// A color from the settings, for light and dark mode.
+    static func color(_ theme: ThemeColor) -> NSColor {
+        NSColor(name: nil) { appearance in
+            let color = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? theme.dark : theme.light
+            return NSColor(srgbRed: color.red, green: color.green, blue: color.blue, alpha: 1)
+        }
     }
 
     /// Selected text in the editor: the accent, faint enough to read the text on it.

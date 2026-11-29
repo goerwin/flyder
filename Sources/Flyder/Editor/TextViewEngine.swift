@@ -130,6 +130,8 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         textView.font = font
         textView.lineNumberFont = .monospacedDigitSystemFont(ofSize: (size * 0.85).rounded(), weight: .regular)
         textView.showsLineNumbers = config.lineNumbers
+        textView.caretColor = config.caretColor.map(Colors.color) ?? Colors.accent
+        textView.caretWidth = CGFloat(config.caretWidth)
         textView.tabWidth = config.tabWidth(markdown: styler != nil)
         textView.defaultParagraphStyle = paragraph
         textView.typingAttributes = baseAttributes
@@ -187,7 +189,8 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
 
         apply(config)
         textView.textColor = .labelColor
-        textView.insertionPointColor = Colors.accent
+        // EditorTextView draws the caret itself, in the configured color and width.
+        textView.insertionPointColor = .clear
         // EditorTextView draws the selection itself, behind the characters only.
         textView.selectedTextAttributes = [.backgroundColor: NSColor.clear]
         // No spellcheck or substitutions: they cost typing speed and alter plain text.

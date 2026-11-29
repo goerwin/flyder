@@ -81,4 +81,14 @@ final class ConfigTests: XCTestCase {
         XCTAssertEqual(error(#"{"shortcuts": {"X: Y": "hyper+k"}}"#), #""hyper+k" isn't a shortcut. Write it like "cmd+shift+p", "alt+k" or "ctrl+up"."#)
         XCTAssertNotNil(error(#"{"shortcuts": {"X: Y": "cmd+"}}"#))
     }
+
+    func testTheCaretCanHaveItsOwnColorAndWidth() throws {
+        XCTAssertNil(Config().editor.caretColor)
+        XCTAssertEqual(Config().editor.caretWidth, 2)
+        let config = try parse(##"{"caretColor": "#ffff00", "caretWidth": 3}"##)
+        XCTAssertEqual(config.editor.caretColor?.dark, RGBColor(hex: "#ffff00"))
+        XCTAssertEqual(config.editor.caretWidth, 3)
+        XCTAssertEqual(error(##"{"caretWidth": 9}"##), #""caretWidth" must be between 1 and 8."#)
+        XCTAssertEqual(error(##"{"caretWidth": 0.5}"##), #""caretWidth" must be between 1 and 8."#)
+    }
 }

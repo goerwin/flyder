@@ -23,6 +23,16 @@ def pixel(x, y):
     start = offset + (abs(height) - 1) * row if height > 0 else offset  # the top-left pixel
     b, g, r = data[start:start + 3]
     return r, g, b
+def row_pixels(x, y, w):
+    """(r, g, b) of each screen pixel (2 per point on Retina) in the row at point y, from x to x + w."""
+    path = f"{E}/appearance/row.bmp"
+    sh("screencapture", "-x", "-t", "bmp", "-R", f"{x},{y},{w},1", path)
+    data = open(path, "rb").read()
+    offset, width, height = struct.unpack_from("<I", data, 10)[0], struct.unpack_from("<i", data, 18)[0], struct.unpack_from("<i", data, 22)[0]
+    bits = struct.unpack_from("<H", data, 28)[0] // 8
+    row = (width * bits + 3) // 4 * 4
+    start = offset + (abs(height) - 1) * row if height > 0 else offset
+    return [tuple(reversed(data[start + i * bits:start + i * bits + 3])) for i in range(width)]
 
 P = f"{E}/appearance/proj"
 os.makedirs(f"{P}/docs", exist_ok=True)
@@ -67,6 +77,18 @@ top = (WINDOW[0] + 200, WINDOW[1] + 12); bottom = (WINDOW[0] + WINDOW[2] - 40, W
 check("the glow layout fades the accent from the top to the bottom", lambda: blueness(pixel(*top)) - blueness(pixel(*bottom)) > 12, lambda: (pixel(*top), pixel(*bottom)))
 configure(windowOpacity=1, tint=1)
 check("tint washes the window with the accent", lambda: blueness(pixel(*title_spot)) > 12, lambda: pixel(*title_spot))
+
+# The caret follows caretColor and caretWidth (F32).
+configure(caretColor="#ff0000", caretWidth=4)
+keys("e", "command down"); key_code(126, "command down")  # the editor, at the start of the text
+editor = frame("last scroll area of front window")
+def caret_pixels():
+    """How many screen pixels of the first line's start are the caret's red, at a moment it's showing."""
+    def red(c): return c[0] > 200 and c[1] < 80 and c[2] < 80
+    return sum(map(red, row_pixels(editor[0], editor[1] + 28, 40)))
+check("the caret is drawn in caretColor, caretWidth wide", lambda: caret_pixels() == 8, caret_pixels)
+configure(caretColor="#ff0000", caretWidth=1)
+check("a thinner caretWidth draws a thinner caret", lambda: caret_pixels() == 2, caret_pixels)
 
 open(CONFIG, "w").write("{}")
 finish()
