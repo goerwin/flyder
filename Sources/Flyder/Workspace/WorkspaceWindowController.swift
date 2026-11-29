@@ -457,30 +457,43 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
 
     // MARK: Active file actions
 
+    /// These act on the sidebar's selected file or folder while the sidebar has the keyboard,
+    /// and on the active tab's file otherwise, like VS Code. Returns false when the sidebar isn't focused.
+    private func performOnSidebarSelection(_ action: (String) -> SidebarView.FileAction) -> Bool {
+        guard let path = sidebar?.focusedPath, let folderIndex else { return false }
+        perform(action(path), in: folderIndex)
+        return true
+    }
+
     /// Opt+Cmd+R, like VS Code.
     @objc func revealActiveFileInFinder(_ sender: Any?) {
+        if performOnSidebarSelection(SidebarView.FileAction.revealInFinder) { return }
         tabs.active?.path.map(fileActions.revealInFinder)
     }
 
     /// Opt+Cmd+C, like VS Code.
     @objc func copyActivePath(_ sender: Any?) {
+        if performOnSidebarSelection(SidebarView.FileAction.copyPath) { return }
         tabs.active?.path.map(fileActions.copyToClipboard)
     }
 
     /// Opt+Shift+Cmd+C, like VS Code: relative to the folder, or the full path outside it.
     @objc func copyActiveRelativePath(_ sender: Any?) {
+        if performOnSidebarSelection(SidebarView.FileAction.copyRelativePath) { return }
         guard let path = tabs.active?.path else { return }
         fileActions.copyToClipboard(folder.flatMap { DisplayPath.relative(path, to: $0) } ?? path)
     }
 
     /// F2, like VS Code's rename in the explorer.
     @objc func renameActiveFile(_ sender: Any?) {
+        if performOnSidebarSelection(SidebarView.FileAction.rename) { return }
         guard let path = tabs.active?.path, let window else { return }
         rename(path, window: window)
     }
 
     /// No shortcut: Cmd+Delete deletes to the line start in the editor (it trashes in the sidebar).
     @objc func trashActiveFile(_ sender: Any?) {
+        if performOnSidebarSelection(SidebarView.FileAction.trash) { return }
         guard let path = tabs.active?.path, let window else { return }
         trash(path, window: window)
     }
@@ -490,7 +503,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         if [#selector(revealActiveFileInFinder(_:)), #selector(copyActivePath(_:)), #selector(copyActiveRelativePath(_:)),
             #selector(renameActiveFile(_:)), #selector(trashActiveFile(_:))]
             .contains(menuItem.action) {
-            return tabs.active?.path != nil
+            return sidebar?.focusedPath != nil || tabs.active?.path != nil
         }
         if menuItem.action == #selector(focusSidebar(_:)) { return sidebar != nil }
         if menuItem.action == #selector(newFileInFolder(_:)) { return folderIndex != nil }

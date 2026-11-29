@@ -222,6 +222,13 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
 
     func focus() { window?.makeFirstResponder(outline) }
 
+    /// The selected row's relative path while the tree has the keyboard, so File menu
+    /// commands (Reveal in Finder, Copy Path...) act on it instead of the active tab, like VS Code.
+    var focusedPath: String? {
+        guard window?.firstResponder === outline, let item = outline.item(atRow: outline.selectedRow) as? Item else { return nil }
+        return item.node.path
+    }
+
     // MARK: Actions
 
     @objc private func clicked() {

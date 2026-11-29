@@ -61,5 +61,16 @@ def finder(): return ui("get name of front window", app="Finder")
 check("Reveal in Finder opens the file's folder in Finder", lambda: finder() == "docs", finder)
 osa('tell application "System Events" to tell process "Finder" to keystroke "w" using command down')
 
+# With the sidebar focused, they act on its selected row instead of the tab, like VS Code.
+keys("e", "command down, shift down"); key_code(123)  # Left: from a.md to its folder
+keys("c", "command down, option down")
+check("with the sidebar focused, Opt+Cmd+C copies the selected folder's path", lambda: copied_path() == f"{F}/docs", lambda: clipboard())
+keys("r", "command down, option down"); time.sleep(1.0)
+check("and Opt+Cmd+R reveals the folder, not the tab's file", lambda: finder() == "actions", finder)
+osa('tell application "System Events" to tell process "Finder" to keystroke "w" using command down')
+keys("e", "command down")
+keys("c", "command down, option down")
+check("back in the editor, Opt+Cmd+C copies the tab's file again", lambda: copied_path() == f"{F}/docs/a.md", lambda: clipboard())
+
 subprocess.run(["pbcopy"], input=saved_clipboard, text=True)
 finish()

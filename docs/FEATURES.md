@@ -178,6 +178,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] Cmd+B toggles the sidebar in folder windows. It is disabled in loose-file windows.
 - [ ] Files that aren't text (images, PDFs, non-UTF-8) open in a tab saying "No preview available", with "Open in Default App". They are never saved or reloaded.
 - [ ] Page Up / Page Down move the caret by a page in the editor (Shift selects), and the selection by a page in the palette and the sidebar, like VS Code.
+- [ ] When the keyboard moves the caret (arrows, Page Up/Down, Cmd+Up/Down, Home/End, word moves, line commands), the editor keeps 5 lines in view past it and scrolls smoothly (125ms), like Cursor with smooth scrolling. Long jumps animate only their start and end.
 - [ ] Cmd+Shift+E focuses the sidebar (showing it if hidden), like VS Code; Cmd+E focuses the editor.
 - [ ] Hovering a row shows its full path, like tabs (long names are cut with "...").
 - [ ] Each window has one root folder, whose name is shown as a plain label at the top of the sidebar.
@@ -191,7 +192,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 
 ### F26 - File operations
 - [ ] The sidebar's right-click menu offers New File, New Folder, Reveal in Finder, Copy Path, Copy Relative Path, Rename, Duplicate and Move to Trash. Cmd+Delete trashes the selected item, like Finder.
-- [ ] The File menu (and the command palette) has Reveal in Finder (Opt+Cmd+R), Copy Path (Opt+Cmd+C) and Copy Relative Path (Opt+Shift+Cmd+C) for the active file, like VS Code. They're off for untitled tabs.
+- [ ] The File menu (and the command palette) has Reveal in Finder (Opt+Cmd+R), Copy Path (Opt+Cmd+C) and Copy Relative Path (Opt+Shift+Cmd+C) for the active file, like VS Code. They're off for untitled tabs. While the sidebar has the keyboard, they (and Rename, Move to Trash) act on its selected file or folder instead.
 - [ ] Duplicate copies a file or folder next to itself, named like Finder ("notes copy.md", "notes copy 2.md"), and opens a copied file.
 - [ ] New File asks for a name, creates an empty file in the clicked folder (never overwriting) and opens it.
 - [ ] File > Rename File... (F2) and File > Delete File (moves it to the Trash) act on the active file (also in the palette). Trash has no shortcut in the editor, where Cmd+Delete deletes to the line start.
