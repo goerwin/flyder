@@ -133,6 +133,7 @@ public final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         textView.showsLineNumbers = settings.lineNumbers
         textView.caretColor = settings.caretColor ?? theme.accent
         textView.caretWidth = CGFloat(settings.caretWidth)
+        textView.scale = CGFloat(settings.scale)
         textView.tabWidth = settings.tabWidth(markdown: styler != nil)
         textView.defaultParagraphStyle = paragraph
         textView.typingAttributes = baseAttributes
@@ -168,8 +169,8 @@ public final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         // TextKit puts a line's extra height inside it, so the top and bottom insets leave
         // that part out.
         textView.textContainerInset = NSSize(
-            width: EditorTextView.edgeInset + textView.gutterWidth / 2,
-            height: EditorTextView.edgeInset - textView.textLift
+            width: textView.edgeInset + textView.gutterWidth / 2,
+            height: textView.edgeInset - textView.textLift
         )
         textView.layoutGutter()
     }

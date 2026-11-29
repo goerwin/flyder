@@ -33,7 +33,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     private var windowConfig: Config {
         var config = config
         config.editor = view.applied(to: config.editor)
-        config.editor.fontSize *= config.windowZoom
         return config
     }
     private var configStamp: FileStamp?

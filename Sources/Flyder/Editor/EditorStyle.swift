@@ -8,16 +8,18 @@ extension EditorTheme {
 }
 
 extension EditorConfig {
-    /// The config file's editor settings (F32), as the editor takes them.
+    /// The config file's editor settings (F32), as the editor takes them, scaled by the
+    /// window zoom (`Zoom`).
     @MainActor var settings: EditorSettings {
         var settings = EditorSettings()
         settings.fontFamily = fontFamily
-        settings.fontSize = fontSize
+        settings.fontSize = fontSize * Zoom.factor
         settings.wrap = wrap
         settings.tabWidth = tabWidth
         settings.lineNumbers = lineNumbers
         settings.caretColor = caretColor.map(Colors.color)
-        settings.caretWidth = caretWidth
+        settings.caretWidth = Zoom.size(caretWidth)
+        settings.scale = Zoom.factor
         return settings
     }
 }

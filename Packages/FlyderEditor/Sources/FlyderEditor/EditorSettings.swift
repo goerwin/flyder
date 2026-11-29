@@ -14,6 +14,10 @@ public struct EditorSettings: Equatable {
     public var caretColor: NSColor?
     /// In points.
     public var caretWidth = 2.0
+    /// Multiplies the editor's spacing: the space around the text, the gap after line
+    /// numbers, and code block bands. For a host that zooms its whole UI; the font size
+    /// and caret width are set on their own.
+    public var scale = 1.0
 
     public init() {}
 

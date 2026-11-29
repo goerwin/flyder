@@ -233,12 +233,23 @@ final class EditorTextView: NSTextView, EditorActions {
         setSelectedRange(NSRange(location: deleted.location, length: 0))
     }
 
+    /// Multiplies the editor's spacing (`EditorSettings.scale`).
+    var scale: CGFloat = 1 {
+        didSet {
+            guard scale != oldValue else { return }
+            updateGutter()
+            textLayoutManager.map { $0.invalidateLayout(for: $0.documentRange) }  // the block bands
+        }
+    }
+
     /// Space between the editor's edges and the text, the same on all four sides.
-    static let edgeInset: CGFloat = 16
+    var edgeInset: CGFloat { (16 * scale).rounded() }
+    /// Between the line numbers and the text.
+    private var gutterGap: CGFloat { 20 * scale }
 
     /// The left inset holds the line numbers (when shown), so the text starts after them.
     override var textContainerOrigin: NSPoint {
-        NSPoint(x: Self.edgeInset + gutterWidth, y: textContainerInset.height)
+        NSPoint(x: edgeInset + gutterWidth, y: textContainerInset.height)
     }
 
     // MARK: Line numbers (F24)
@@ -352,7 +363,7 @@ final class EditorTextView: NSTextView, EditorActions {
     private func updateGutter() {
         let digits = max(String(lineIndex.lineCount).count, 2)
         let digitWidth = ("0" as NSString).size(withAttributes: [.font: lineNumberFont]).width
-        let width = showsLineNumbers ? (CGFloat(digits) * digitWidth + Self.gutterGap).rounded(.up) : 0
+        let width = showsLineNumbers ? (CGFloat(digits) * digitWidth + gutterGap).rounded(.up) : 0
         gutter.isHidden = !showsLineNumbers
         guard width != gutterWidth else { return redrawLineNumbers() }
         gutterWidth = width
@@ -455,8 +466,6 @@ final class EditorTextView: NSTextView, EditorActions {
 
     @objc private func windowKeyDidChange(_ notification: Notification) { updateCaret() }
 
-    private static let gutterGap: CGFloat = 20
-
     private func redrawLineNumbers() {
         guard showsLineNumbers else { return }
         gutter.setNeedsDisplay(visibleRect)
@@ -484,7 +493,7 @@ final class EditorTextView: NSTextView, EditorActions {
         func draw(_ line: Int, baseline: CGFloat) {
             let color: NSColor = line == currentLine ? .secondaryLabelColor : .tertiaryLabelColor
             let number = NSAttributedString(string: String(line), attributes: [.font: lineNumberFont, .foregroundColor: color])
-            let x = origin.x - Self.gutterGap - number.size().width
+            let x = origin.x - gutterGap - number.size().width
             number.draw(at: NSPoint(x: x, y: origin.y + baseline - textLift - ascender))
         }
 
@@ -647,6 +656,7 @@ extension EditorTextView: @MainActor NSTextLayoutManagerDelegate {
     func textLayoutManager(_ textLayoutManager: NSTextLayoutManager, textLayoutFragmentFor location: NSTextLocation, in textElement: NSTextElement) -> NSTextLayoutFragment {
         let fragment = LiftedTextLayoutFragment(textElement: textElement, range: textElement.elementRange)
         fragment.lift = textLift
+        fragment.scale = scale
         redrawBesideText()
         guard let text = (textElement as? NSTextParagraph)?.attributedString, text.length > 0 else { return fragment }
         let attributes = text.attributes(at: 0, effectiveRange: nil)
@@ -661,13 +671,15 @@ extension EditorTextView: @MainActor NSTextLayoutManagerDelegate {
 /// quote's bar (F19), so they always scroll and lay out with their lines.
 private final class LiftedTextLayoutFragment: NSTextLayoutFragment {
     var lift: CGFloat = 0
+    /// `EditorTextView.scale`.
+    var scale: CGFloat = 1
     var block: Markdown.Block?
     /// Set with `block`; resolved for the current appearance when drawn.
     var blockColor: NSColor?
 
     /// How far a code block's band reaches past the text on each side, and its corners.
-    private static let bandOutset: CGFloat = 8
-    private static let bandRadius: CGFloat = 6
+    private var bandOutset: CGFloat { (8 * scale).rounded() }
+    private var bandRadius: CGFloat { 6 * scale }
 
     override var renderingSurfaceBounds: CGRect {
         let bounds = super.renderingSurfaceBounds
@@ -681,11 +693,11 @@ private final class LiftedTextLayoutFragment: NSTextLayoutFragment {
         // Up to the last line with text: after a final newline, the last fragment also holds
         // the empty line below it.
         let height = textLineFragments.last { $0.characterRange.length > 0 }?.typographicBounds.maxY ?? layoutFragmentFrame.height
-        if block == .quote { return CGRect(x: -Self.bandOutset, y: 0, width: 2, height: height) }
+        if block == .quote { return CGRect(x: -bandOutset, y: 0, width: (2 * scale).rounded(), height: height) }
         // The band spans the text's width; without wrapping, the visible width.
         var width = textLayoutManager?.textContainer?.size.width ?? 0
         if width > 10_000 || width <= 0 { width = textLayoutManager?.textViewportLayoutController.viewportBounds.width ?? 0 }
-        return CGRect(x: -Self.bandOutset, y: 0, width: width + Self.bandOutset * 2, height: height)
+        return CGRect(x: -bandOutset, y: 0, width: width + bandOutset * 2, height: height)
     }
 
     override func draw(at point: CGPoint, in context: CGContext) {
@@ -698,10 +710,10 @@ private final class LiftedTextLayoutFragment: NSTextLayoutFragment {
                 // Rounded only at the block's first and last line: the shape reaches past
                 // the other edges and is clipped there.
                 var shape = rect
-                if block != .codeStart { shape.origin.y -= Self.bandRadius; shape.size.height += Self.bandRadius }
-                if block != .codeEnd { shape.size.height += Self.bandRadius }
+                if block != .codeStart { shape.origin.y -= bandRadius; shape.size.height += bandRadius }
+                if block != .codeEnd { shape.size.height += bandRadius }
                 context.clip(to: rect)
-                context.addPath(CGPath(roundedRect: shape, cornerWidth: Self.bandRadius, cornerHeight: Self.bandRadius, transform: nil))
+                context.addPath(CGPath(roundedRect: shape, cornerWidth: bandRadius, cornerHeight: bandRadius, transform: nil))
                 context.setFillColor(color)
                 context.fillPath()
             }
