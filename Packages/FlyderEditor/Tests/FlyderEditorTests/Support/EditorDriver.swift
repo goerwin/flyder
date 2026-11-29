@@ -1,4 +1,5 @@
 import AppKit
+import OffscreenUI
 @testable import FlyderEditor
 
 /// The editor in an offscreen window, used like a person would: keys go through macOS's key
@@ -11,7 +12,8 @@ import AppKit
 final class EditorDriver {
     /// A green accent, so the selection (a faint accent) is the only green drawn.
     let engine = TextViewEngine(theme: EditorTheme(accent: NSColor(srgbRed: 0, green: 1, blue: 0, alpha: 1)))
-    private let window: NSWindow
+    private let host: OffscreenWindow
+    private var window: NSWindow { host.window }
     private var textView: NSTextView { engine.view.documentView as! NSTextView }
     /// Drawn in a color nothing else uses, so it's easy to find.
     private static let caretColor = NSColor(srgbRed: 1, green: 0, blue: 1, alpha: 1)
@@ -24,11 +26,7 @@ final class EditorDriver {
 
     /// For text that has the marker characters in it: the caret at `head` (and nil `anchor`: no selection).
     init(text: String, anchor: Int? = nil, head: Int, width: CGFloat = 600, height: CGFloat = 400, wrap: Bool = true, wrapColumns: Int? = nil, markdown: Bool = false) {
-        _ = NSApplication.shared
-        // Never on screen, so smooth scrolling doesn't run: checks of scrolling are e2e.
-        window = KeyWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height), styleMask: [.titled], backing: .buffered, defer: false)
-        window.appearance = NSAppearance(named: .aqua)
-        window.contentView = engine.view
+        host = OffscreenWindow(engine.view, width: width, height: height)
         var settings = EditorSettings()
         settings.wrap = wrap
         settings.caretColor = Self.caretColor
@@ -74,44 +72,11 @@ final class EditorDriver {
     // MARK: Keyboard
 
     /// Presses a shortcut like "opt+shift+left", "cmd+backspace", "ctrl+opt+fn+delete" or "a".
-    func press(_ shortcut: String) {
-        var parts = shortcut.split(separator: "+").map(String.init)
-        let name = parts.removeLast()
-        var modifiers: NSEvent.ModifierFlags = []
-        for part in parts {
-            switch part {
-            case "cmd": modifiers.insert(.command)
-            case "opt": modifiers.insert(.option)
-            case "ctrl": modifiers.insert(.control)
-            case "shift": modifiers.insert(.shift)
-            case "fn": modifiers.insert(.function)
-            default: preconditionFailure("unknown modifier \(part)")
-            }
-        }
-        var (code, characters, isFunctionKey) = Self.keys[name] ?? (0, name, false)
-        // Shift+Tab types a back tab.
-        if name == "tab", modifiers.contains(.shift) { characters = String(UnicodeScalar(UInt16(NSBackTabCharacter))!) }
-        if isFunctionKey { modifiers.insert(.function) }
-        if (123...126).contains(code) { modifiers.insert(.numericPad) }
-        send(code: code, characters: characters, modifiers: modifiers)
-    }
-
-    /// Presses `count` times.
-    func press(_ shortcut: String, times count: Int) {
-        for _ in 0..<count { press(shortcut) }
-    }
-
-    /// Types `text` one key at a time.
-    func type(_ text: String) {
-        for character in text { send(code: character == " " ? 49 : 0, characters: String(character), modifiers: []) }
-    }
-
-    /// Runs a command the way its menu item does: up the responder chain from the focus.
-    func choose(_ action: Selector) {
-        let handled = window.firstResponder?.tryToPerform(action, with: nil) ?? false
-        precondition(handled, "nothing handles \(action)")
-        endEvent()
-    }
+    func press(_ shortcut: String) { host.press(shortcut) }
+    func press(_ shortcut: String, times count: Int) { host.press(shortcut, times: count) }
+    func type(_ text: String) { host.type(text) }
+    /// Runs a command the way its menu item does.
+    func choose(_ action: Selector) { host.choose(action) }
 
     func choose(_ action: Selector, times count: Int) {
         for _ in 0..<count { choose(action) }
@@ -119,34 +84,6 @@ final class EditorDriver {
 
     func undo() { choose(Selector(("undo:"))) }
     func redo() { choose(Selector(("redo:"))) }
-
-    private func send(code: UInt16, characters: String, modifiers: NSEvent.ModifierFlags) {
-        let event = NSEvent.keyEvent(
-            with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: window.windowNumber,
-            context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code
-        )!
-        window.sendEvent(event)
-        endEvent()
-    }
-
-    /// Lets the run loop turn once, as it does after each real event (it ends the undo group).
-    private func endEvent() {
-        RunLoop.main.run(mode: .default, before: Date())
-    }
-
-    private static func key(_ code: UInt16, _ unicode: Int, function: Bool = true) -> (UInt16, String, Bool) {
-        (code, String(UnicodeScalar(UInt16(unicode))!), function)
-    }
-
-    private static let keys: [String: (UInt16, String, Bool)] = [
-        "left": key(123, NSLeftArrowFunctionKey), "right": key(124, NSRightArrowFunctionKey),
-        "up": key(126, NSUpArrowFunctionKey), "down": key(125, NSDownArrowFunctionKey),
-        "home": key(115, NSHomeFunctionKey), "end": key(119, NSEndFunctionKey),
-        "pageup": key(116, NSPageUpFunctionKey), "pagedown": key(121, NSPageDownFunctionKey),
-        "delete": key(117, NSDeleteFunctionKey), "backspace": key(51, 0x7F, function: false),
-        "enter": key(36, 0x0D, function: false), "tab": key(48, 0x09, function: false),
-        "escape": key(53, 0x1B, function: false), "space": key(49, 0x20, function: false),
-    ]
 
     // MARK: Mouse
 
@@ -164,25 +101,7 @@ final class EditorDriver {
     }
 
     private func click(_ point: NSPoint, count: Int, dragTo target: NSPoint?, shift: Bool) {
-        let modifiers: NSEvent.ModifierFlags = shift ? .shift : []
-        func event(_ type: NSEvent.EventType, _ at: NSPoint, _ clicks: Int) -> NSEvent {
-            NSEvent.mouseEvent(
-                with: type, location: at, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-                context: nil, eventNumber: 0, clickCount: clicks, pressure: 1
-            )!
-        }
-        for clicks in 1...count {
-            // The view tracks the press until the button is let go, so those events go first.
-            if clicks == count, let target {
-                for step in 1...5 {
-                    let t = CGFloat(step) / 5
-                    let at = NSPoint(x: point.x + (target.x - point.x) * t, y: point.y + (target.y - point.y) * t)
-                    NSApp.postEvent(event(.leftMouseDragged, at, clicks), atStart: false)
-                }
-            }
-            NSApp.postEvent(event(.leftMouseUp, clicks == count ? target ?? point : point, clicks), atStart: false)
-            textView.mouseDown(with: event(.leftMouseDown, point, clicks))
-        }
+        host.click(textView.convert(point, from: nil), in: textView, count: count, dragTo: target.map { textView.convert($0, from: nil) }, modifiers: shift ? .shift : [])
     }
 
     /// The window point where the caret at `offset` would be drawn, mid-line.
@@ -199,14 +118,7 @@ final class EditorDriver {
     // MARK: What's drawn
 
     /// The editor as drawn, in points from its top-left corner.
-    func drawing() -> Drawing {
-        let view = engine.view
-        view.layoutSubtreeIfNeeded()
-        window.displayIfNeeded()
-        let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
-        view.cacheDisplay(in: view.bounds, to: rep)
-        return Drawing(rep: rep, size: view.bounds.size)
-    }
+    func drawing() -> Drawing { host.drawing(of: engine.view) }
 
     /// The caret's rectangle as drawn, in points from the editor's top-left corner.
     var drawnCaret: NSRect? {
@@ -245,11 +157,7 @@ final class EditorDriver {
 
     /// Lets the editor work (background styling) until `condition` holds, for up to 2 s.
     @discardableResult
-    func wait(until condition: () -> Bool) -> Bool {
-        let deadline = Date(timeIntervalSinceNow: 2)
-        while !condition(), Date() < deadline { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02)) }
-        return condition()
-    }
+    func wait(until condition: () -> Bool) -> Bool { host.wait(until: condition) }
 
     // MARK: Markers
 
@@ -275,61 +183,5 @@ final class EditorDriver {
             result = (result as NSString).replacingCharacters(in: NSRange(location: offset, length: 0), with: mark)
         }
         return result
-    }
-}
-
-/// Says it's the key window, as the editor draws its caret only in one.
-private final class KeyWindow: NSWindow {
-    override var isKeyWindow: Bool { true }
-}
-
-struct Pixel: Equatable {
-    var red, green, blue, alpha: UInt8
-
-    init(red: UInt8, green: UInt8, blue: UInt8, alpha: UInt8 = 255) {
-        (self.red, self.green, self.blue, self.alpha) = (red, green, blue, alpha)
-    }
-}
-
-/// A drawn image of the editor, read in points from its top-left corner.
-struct Drawing {
-    let rep: NSBitmapImageRep
-    let size: NSSize
-
-    private var scale: CGFloat { CGFloat(rep.pixelsWide) / size.width }
-
-    /// Visits each pixel with its position in points.
-    private func forEach(_ body: (Pixel, CGFloat, CGFloat) -> Void) {
-        let rep = rep.converting(to: .sRGB, renderingIntent: .default) ?? rep
-        guard let data = rep.bitmapData, rep.bitsPerSample == 8, rep.samplesPerPixel >= 3 else { return }
-        let step = rep.bitsPerPixel / 8, row = rep.bytesPerRow, alpha = rep.hasAlpha
-        for y in 0..<rep.pixelsHigh {
-            for x in 0..<rep.pixelsWide {
-                let p = data + y * row + x * step
-                let pixel = Pixel(red: p[0], green: p[1], blue: p[2], alpha: alpha ? p[3] : 255)
-                body(pixel, CGFloat(x) / scale, CGFloat(y) / scale)
-            }
-        }
-    }
-
-    /// The smallest rectangle around the pixels matching `matches`, in points.
-    func bounds(_ matches: (Pixel) -> Bool) -> NSRect? {
-        var minX = CGFloat.infinity, minY = CGFloat.infinity, maxX = -CGFloat.infinity, maxY = -CGFloat.infinity
-        forEach { pixel, x, y in
-            guard matches(pixel) else { return }
-            (minX, minY, maxX, maxY) = (min(minX, x), min(minY, y), max(maxX, x), max(maxY, y))
-        }
-        guard minX.isFinite else { return nil }
-        return NSRect(x: minX, y: minY, width: maxX - minX + 1 / scale, height: maxY - minY + 1 / scale)
-    }
-
-    /// The share of pixels matching `matches`, from 0 to 1.
-    func share(_ matches: (Pixel) -> Bool) -> Double {
-        var count = 0, total = 0
-        forEach { pixel, _, _ in
-            total += 1
-            if matches(pixel) { count += 1 }
-        }
-        return total == 0 ? 0 : Double(count) / Double(total)
     }
 }

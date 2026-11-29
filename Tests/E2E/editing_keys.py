@@ -1,6 +1,6 @@
 """End-to-end check of what the editor needs the app or the real screen for: find and replace (the
 find bar), keeping the caret in view while it moves, and no leftover selection drawn. Everything
-else the editor does is in its package's tests (see docs/EDITOR_TESTS.md).
+else the editor does is in its package's tests (see docs/UI_TESTS.md).
 Usage: python3 <script> <Flyder.app> <work dir>."""
 import os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))

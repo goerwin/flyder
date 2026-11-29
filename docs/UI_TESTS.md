@@ -1,13 +1,14 @@
-# Editor tests
+# UI tests
 
-The editor's behavior is tested without the app, in `Packages/FlyderEditor/Tests` (`swift test`
-there, or `make test`). Tests run in about a second each, in parallel, and never touch the screen,
-the mouse or the menu bar.
+The editor, the sidebar and the tab bar are tested without the app, offscreen. The editor's tests are
+in `Packages/FlyderEditor/Tests` (`swift test` there, or `make test`). Tests run in about a second
+each, in parallel, and never touch the screen, the mouse or the menu bar.
 
 ## How
 
 `EditorDriver` (Tests/FlyderEditorTests/Support) puts the editor in an offscreen window and uses it
-like a person:
+like a person. The window, keys, mouse and drawing come from `Packages/OffscreenUI`, shared with the
+sidebar and tab bar tests (below):
 
 - `press("opt+shift+left")` sends real key events through macOS's key bindings.
 - `click(at:count:dragTo:)` sends real mouse events (double- and triple-clicks, drags).
@@ -46,6 +47,21 @@ What needs the app or the real screen: the menu's shortcuts reaching the editor 
 `.md` files opening highlighted and others plain (markdown), the find bar (editing_keys), smooth
 scrolling, which runs on the screen's refresh (editing_keys), and drawing left behind on screen
 (editing_keys).
+
+## Sidebar and tabs
+
+Tested the same way in `Tests/FlyderTests` (`make test`):
+
+- `FileTreeTests`, with `FileTreeDriver`: the sidebar over a real temporary folder, with a fake
+  lister for gitignore (its rules are tested with ripgrep in FlyderCoreTests). Rows, muted
+  ignored files, following the active file, clicks, the keyboard (Left/Right, Page Up/Down,
+  Space, Cmd+Down) and renaming in place.
+- `TabBarTests`: tab sizes, clicks, and dragging tabs.
+
+These stay e2e: dragging rows in the sidebar (a real macOS drag), the right-click menu and the
+name sheets (file_ops), the gray selection when the tree loses the keyboard (AppKit draws the
+active one only in the real active window), and how the sidebar and tabs fit into the window:
+opening files, focus, Cmd+B, and the session (sidebar, sidebar_sync, ignored_files, tab_names).
 
 ## VS Code tests that don't apply
 

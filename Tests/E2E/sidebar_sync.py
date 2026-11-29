@@ -1,4 +1,5 @@
-"""End-to-end check that the sidebar always shows the selected tab's file (F25), and tab tooltips (F13).
+"""End-to-end check that switching tabs shows the file in the sidebar (F25), and tab tooltips (F13).
+How the tree follows the active file is tested offscreen (Tests/FlyderTests/FileTree).
 Usage: python3 <script> <Flyder.app> <work dir>."""
 import os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
@@ -25,19 +26,6 @@ sh(CLI, L, f"{L}/file-60.md", f"{L}/zdeep/last.md"); time.sleep(1.0)
 
 keys("1", "command down")
 check("F25 switching tabs scrolls the sidebar to the file", lambda: selected_visible() == ("file-60.md", True), lambda: selected_visible())
-keys("b", "command down"); keys("2", "command down"); keys("b", "command down")
-check("F25 a tab chosen while the sidebar was hidden is shown when it reopens", lambda: selected_visible() == ("last.md", True), lambda: selected_visible())
-
-i = rows().index("zdeep") + 1
-# The disclosure arrow, pressed through accessibility: the row may be scrolled out of view.
-ui(f"click (first UI element of UI element 1 of row {i} of {OUTLINE} whose role is \"AXDisclosureTriangle\")")
-check("the folder collapsed", lambda: "last.md" not in rows(), lambda: rows()[:3])
-# Focus another window and back: the sidebar reloads. Cmd+W twice: the new window's tab, then the window (F17).
-keys("n", "command down"); keys("w", "command down"); keys("w", "command down")
-check("F25 a folder the user collapsed stays collapsed after the sidebar reloads", lambda: "last.md" not in rows(), lambda: rows()[:3])
-keys("1", "command down"); keys("2", "command down")
-check("F25 switching back to a file in a collapsed folder expands it", lambda: selected_visible() == ("last.md", True), lambda: selected_visible())
-
 def tip(): return ui('get help of radio button 1 of tab group 1 of front window')
 check("F13 hovering a tab shows the file's full path", lambda: os.path.realpath(tip().split(", ")[0]) == os.path.realpath(f"{L}/file-60.md"), tip)
 

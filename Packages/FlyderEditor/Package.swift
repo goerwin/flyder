@@ -10,9 +10,12 @@ let package = Package(
     products: [
         .library(name: "FlyderEditor", targets: ["FlyderEditor"])
     ],
+    dependencies: [
+        .package(path: "../OffscreenUI")
+    ],
     targets: [
         .target(name: "FlyderEditor"),
-        .testTarget(name: "FlyderEditorTests", dependencies: ["FlyderEditor"])
+        .testTarget(name: "FlyderEditorTests", dependencies: ["FlyderEditor", "OffscreenUI"])
     ],
     swiftLanguageModes: [.v6]
 )
