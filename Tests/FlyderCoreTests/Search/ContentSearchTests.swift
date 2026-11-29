@@ -22,6 +22,18 @@ final class ContentSearchTests: XCTestCase {
         try await RipgrepContentSearcher(executable: try vendoredRipgrep()).search(options, in: folder.path, unsaved: unsaved, limit: limit)
     }
 
+    /// Typing in the search box cancels the previous search, often before rg has started.
+    /// Stopping a process that hasn't started raised an exception and crashed the app.
+    func testCancellingASearchRightAwayDoesNotCrash() async throws {
+        let searcher = RipgrepContentSearcher(executable: try vendoredRipgrep())
+        let path: String = folder.path
+        for _ in 0..<200 {
+            let task = Task { try await searcher.search(SearchOptions(text: "milk"), in: path, unsaved: [:], limit: 100) }
+            task.cancel()
+            _ = try? await task.value
+        }
+    }
+
     func testUnsavedTextIsSearchedInsteadOfTheFileOnDisk() async throws {
         let results = try await search(SearchOptions(text: "milk"), unsaved: ["readme.md": "draft\nmore milk\n", "notes/todo.md": "no match now\n"])
         XCTAssertEqual(results.files.map(\.path), ["readme.md"], "todo.md's unsaved text has no match, so its disk copy isn't used")

@@ -154,7 +154,7 @@ public struct RipgrepContentSearcher: ContentSearcher {
         let box = ProcessBox(process)
         return try await withTaskCancellationHandler {
             try await Task.detached {
-                try box.process.run()
+                try box.start()
                 if let input, let writer = inputPipe?.fileHandleForWriting {
                     // Written on another thread, so a big input can't block reading the output.
                     Thread.detachNewThread {
@@ -176,7 +176,7 @@ public struct RipgrepContentSearcher: ContentSearcher {
                         results.append(match, path: inputPath ?? path)
                         if results.matchCount >= limit {
                             results.isLimited = true
-                            box.process.terminate()
+                            box.stop()
                             break reading
                         }
                     }
@@ -192,15 +192,34 @@ public struct RipgrepContentSearcher: ContentSearcher {
                 return results
             }.value
         } onCancel: {
-            box.process.terminate()
+            box.stop()
         }
     }
 }
 
-/// `Process` isn't Sendable; it's only touched to run, read, and terminate it.
+/// `Process` isn't Sendable; it's only touched to run, read, and stop it. Starting and
+/// stopping are locked: stopping a process that hasn't started raises an exception (a
+/// crash), and a search cancelled before it starts must not start.
 private final class ProcessBox: @unchecked Sendable {
     let process: Process
+    private let lock = NSLock()
+    private var isStopped = false
+
     init(_ process: Process) { self.process = process }
+
+    func start() throws {
+        try lock.withLock {
+            guard !isStopped else { throw CancellationError() }
+            try process.run()
+        }
+    }
+
+    func stop() {
+        lock.withLock {
+            isStopped = true
+            if process.isRunning { process.terminate() }
+        }
+    }
 }
 
 /// Reads `rg --json` output lines.
