@@ -57,8 +57,11 @@ keys("w", "command down")
 
 sh(CLI, f"{F}/docs/a.md"); time.sleep(0.6)
 file_menu("Reveal in Finder"); time.sleep(1.0)
-def finder(): return ui("get name of front window", app="Finder")
-check("Reveal in Finder opens the file's folder in Finder", lambda: finder() == "docs", finder)
+def finder():
+    """What Finder has selected (not its window title, which depends on its view mode)."""
+    path = osa('tell application "Finder" to get POSIX path of (item 1 of (get selection as alias list))')
+    return os.path.realpath(path.rstrip("/")) if path else ""
+check("Reveal in Finder selects the file in Finder", lambda: finder() == os.path.realpath(f"{F}/docs/a.md"), finder)
 osa('tell application "System Events" to tell process "Finder" to keystroke "w" using command down')
 
 # With the sidebar focused, they act on its selected row instead of the tab, like VS Code.
@@ -66,7 +69,7 @@ keys("e", "command down, shift down"); key_code(123)  # Left: from a.md to its f
 keys("c", "command down, option down")
 check("with the sidebar focused, Opt+Cmd+C copies the selected folder's path", lambda: copied_path() == f"{F}/docs", lambda: clipboard())
 keys("r", "command down, option down"); time.sleep(1.0)
-check("and Opt+Cmd+R reveals the folder, not the tab's file", lambda: finder() == "actions", finder)
+check("and Opt+Cmd+R reveals the folder, not the tab's file", lambda: finder() == os.path.realpath(f"{F}/docs"), finder)
 osa('tell application "System Events" to tell process "Finder" to keystroke "w" using command down')
 keys("e", "command down")
 keys("c", "command down, option down")
