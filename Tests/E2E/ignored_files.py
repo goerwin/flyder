@@ -3,7 +3,7 @@ Usage: python3 <script> <Flyder.app> <work dir>."""
 import os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
 from e2e import *
-SESSION = f"{E}/session13.json"
+SESSION = use_session(f"{E}/session13.json")
 OUTLINE = "outline 1 of scroll area 1 of front window"
 def rows(): return ui(f"get value of static text 1 of UI element 1 of every row of {OUTLINE}").split(", ")
 def ignored(): return [name for name, help in zip(rows(), ui(f"get help of static text 1 of UI element 1 of every row of {OUTLINE}").split(", ")) if help.endswith(" (ignored)")]
@@ -16,7 +16,7 @@ for path, text in {"docs/a.md": "# a\n", "build/out.md": "x\n", "node_modules/pk
     os.makedirs(os.path.dirname(f"{P}/{path}"), exist_ok=True); open(f"{P}/{path}", "w").write(text)
 quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); wait_launched()
+open_app(); wait_launched()
 sh(CLI, P, f"{P}/README.md"); time.sleep(1.0)
 
 check("F29 the sidebar shows ignored files and dotfiles, but not .git or .DS_Store",

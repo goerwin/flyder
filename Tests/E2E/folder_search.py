@@ -3,7 +3,7 @@ Usage: python3 <script> <Flyder.app> <work dir with the compiled Support/click>.
 import os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
 from e2e import *
-SESSION = f"{E}/session7.json"
+SESSION = use_session(f"{E}/session7.json")
 def title(): return ui("get name of front window")
 RESULTS = "outline 1 of last scroll area of front window"
 def rows(): return [r for r in ui(f"get value of static text 1 of UI element 1 of every row of {RESULTS}").split(", ") if r]
@@ -19,7 +19,7 @@ for path, text in {"notes/list.md": "# Groceries\n- buy milk\n", "story.md": "Th
     os.makedirs(os.path.dirname(f"{F}/{path}"), exist_ok=True); open(f"{F}/{path}", "w").write(text)
 quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); wait_launched()
+open_app(); wait_launched()
 sh(CLI, F, f"{F}/story.md"); time.sleep(0.8)
 
 keys("f", "command down, shift down")

@@ -3,7 +3,7 @@ Usage: python3 <script> <Flyder.app> <work dir with the compiled Support/click>.
 import os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
 from e2e import *
-SESSION = f"{E}/session6.json"
+SESSION = use_session(f"{E}/session6.json")
 def title(): return ui("get name of front window")
 def tabs(): return ui("get description of every radio button of tab group 1 of front window").split(", ")
 OUTLINE = "outline 1 of scroll area 1 of front window"
@@ -20,7 +20,7 @@ for path, text in {"docs/a.md": "# a", "b.md": "# b"}.items():
     os.makedirs(os.path.dirname(f"{F}/{path}"), exist_ok=True); open(f"{F}/{path}", "w").write(text)
 quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); wait_launched()
+open_app(); wait_launched()
 sh(CLI, F, f"{F}/docs/a.md"); time.sleep(0.8)
 
 menu_on("a.md", "Rename...")

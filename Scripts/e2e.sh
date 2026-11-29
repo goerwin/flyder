@@ -17,6 +17,11 @@ swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/text_styles.swift" -o "$FLYDER_E2E
 swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/mouse.swift" -o "$FLYDER_E2E_DIR/mouse"
 swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/driver.swift" -o "$FLYDER_E2E_DIR/driver"
 /usr/bin/killall Flyder >/dev/null 2>&1 || true
+# The suites use their own session and config; a run must never change the real ones.
+real_files() {
+    shasum "$HOME/Library/Application Support/Flyder/session.json" "$HOME/.config/flyder/config.json" 2>/dev/null || true
+}
+real_before="$(real_files)"
 status=0
 # Runs a suite with the watchdog beside it. Returns 0 if it passed, 1 if it failed, and 2 if it
 # failed while an alert or dialog was in the way (worth one more try).
@@ -44,4 +49,7 @@ for test in "$FLYDER_ROOT_DIR"/Tests/E2E/*.py; do
     fi
     status=1
 done
+if [ "$(real_files)" != "$real_before" ]; then
+    echo "FAIL a suite changed the real session or config file"; status=1
+fi
 exit "$status"

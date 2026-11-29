@@ -3,7 +3,7 @@ Usage: python3 <script> <Flyder.app> <work dir>."""
 import os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
 from e2e import *
-SESSION = f"{E}/session-status.json"
+SESSION = use_session(f"{E}/session-status.json")
 CONFIG = f"{E}/config.json"  # test mode reads the config next to the session file
 def labels(): return ui("get value of every static text of front window").split(", ")
 def position(): return ui('get value of first static text of front window whose value starts with "Ln "') or None
@@ -14,7 +14,7 @@ open(path, "w").write("one\ntwo 😀é\nthree\n")
 if os.path.exists(CONFIG): os.remove(CONFIG)
 quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", path); wait_launched()
+open_app(path); wait_launched()
 
 check("F24 the status bar shows the cursor's line and column", lambda: position() == "Ln 1, Col 1", lambda: position())
 check("F24 no unsaved dot for a saved file", lambda: not unsaved(), lambda: labels())

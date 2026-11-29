@@ -4,7 +4,7 @@ with the compiled Support/text_styles>. The config lives next to the test sessio
 import json, os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
 from e2e import *
-SESSION = f"{E}/session14.json"; CONFIG = f"{E}/config.json"
+SESSION = use_session(f"{E}/session14.json"); CONFIG = f"{E}/config.json"
 def title(): return ui("get name of front window")
 def text(): return ui("get value of text area 1 of last scroll area of front window")
 def font_size():
@@ -19,7 +19,7 @@ for path, body in {"lines.md": "one\ntwo\n", "build/ignored.md": "x\n", ".gitign
 for path in [SESSION, CONFIG]:
     if os.path.exists(path): os.remove(path)
 quit_app()
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); wait_launched()
+open_app(); wait_launched()
 sh(CLI, P, f"{P}/lines.md")
 check("F32 the default font size is 15", lambda: font_size() == "15", lambda: font_size())
 

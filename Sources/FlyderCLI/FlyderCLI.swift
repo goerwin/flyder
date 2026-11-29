@@ -51,6 +51,12 @@ struct FlyderCLI {
             exit(1)
         }
         let configuration = NSWorkspace.OpenConfiguration()
+        // A test or benchmark session (see ConfigFile.path) carries over to the app it starts:
+        // without it, the app would open the real session, and macOS would start a second copy
+        // next to one still launching with that variable.
+        if let session = ProcessInfo.processInfo.environment["FLYDER_SESSION_PATH"] {
+            configuration.environment = ["FLYDER_SESSION_PATH": session]
+        }
         let urls = paths.map { URL(fileURLWithPath: $0) }
         let done = DispatchSemaphore(value: 0)
         nonisolated(unsafe) var failure: Error?

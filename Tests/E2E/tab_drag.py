@@ -3,7 +3,7 @@ Usage: python3 <script> <Flyder.app> <work dir with the compiled Support/mouse>.
 import os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
 from e2e import *
-SESSION = f"{E}/session-drag.json"
+SESSION = use_session(f"{E}/session-drag.json")
 TABS = "tab group 1 of front window"
 def names(): return ui(f"get description of every radio button of {TABS}").split(", ")
 def left_edge(name): return int(ui(f'get item 1 of (get position of (first radio button of {TABS} whose description is "{name}"))'))
@@ -16,7 +16,7 @@ def mouse(step, x, y): sh(f"{E}/mouse", step, str(x), str(y)); time.sleep(0.3)
 for name in ["one", "two", "three"]: open(f"{E}/{name}.md", "w").write(f"# {name}\n")
 quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", f"{E}/one.md"); wait_launched()
+open_app(f"{E}/one.md"); wait_launched()
 for name in ["two", "three"]: sh(CLI, f"{E}/{name}.md"); time.sleep(0.5)
 ui("set frontmost to true")
 check("three tabs to start", lambda: names() == ["one.md", "two.md", "three.md"], lambda: names())

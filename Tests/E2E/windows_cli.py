@@ -3,7 +3,7 @@ Usage: python3 <script> <Flyder.app> <work dir>. Needs Device Control permission
 import json, os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
 from e2e import *
-SESSION = f"{E}/session2.json"
+SESSION = use_session(f"{E}/session2.json")
 # Titles show full paths for files outside a folder (F33); these checks only care about the file name.
 def short(t): f, sep, rest = t.partition(" - "); return os.path.basename(f) + sep + rest
 def titles(): return sorted(short(t) for t in filter(None, osa('tell application "System Events" to tell process "Flyder" to get name of every window').split(", ")))
@@ -17,7 +17,7 @@ for f in ["alpha", "beta"]: open(f"{E}/{f}.md", "w").write(f"# {f}\n")  # don't 
 quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
 
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", f"{E}/alpha.md"); wait_launched()
+open_app(f"{E}/alpha.md"); wait_launched()
 keys("n", "command down")
 check("F7 Cmd+N opens a second window", lambda: len(titles()) == 2, lambda: titles())
 keys("w", "command down, shift down")

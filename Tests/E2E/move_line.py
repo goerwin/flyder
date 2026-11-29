@@ -3,7 +3,7 @@ Usage: python3 <script> <Flyder.app> <work dir>."""
 import os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
 from e2e import *
-SESSION = f"{E}/session11.json"
+SESSION = use_session(f"{E}/session11.json")
 EDITOR = "text area 1 of scroll area 1 of front window"
 def text(): return ui(f"get value of {EDITOR}")
 def selected(): return ui(f'get value of attribute "AXSelectedText" of {EDITOR}')
@@ -12,7 +12,7 @@ path = f"{E}/lines.md"
 open(path, "w").write("one\ntwo\nthree\nfour\n")
 quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", path); wait_launched()
+open_app(path); wait_launched()
 
 keys("p", "command down"); keys(":2"); key_code(36)
 keys("k", "option down")

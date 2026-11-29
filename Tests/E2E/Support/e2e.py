@@ -31,6 +31,16 @@ def title(): return ui("get name of front window")
 def tabs(): return ui("get description of every radio button of tab group 1 of front window").split(", ")
 def rows(): return ui(f"get value of static text 1 of UI element 1 of every row of {OUTLINE}").split(", ")
 
+def use_session(path):
+    """Makes every launch, including the CLI's, use this session file (and the config next to
+    it) instead of the user's real ones. Returns the path."""
+    os.environ["FLYDER_SESSION_PATH"] = path
+    return path
+
+def open_app(*paths):
+    """Opens Flyder (or files in the running copy) like Finder, with the suite's session."""
+    sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={os.environ['FLYDER_SESSION_PATH']}", *paths)
+
 def wait_until(condition, timeout=3.0):
     """Polls `condition` until it's truthy or `timeout` passes; returns its last value. A
     condition that raises (the UI it reads isn't there yet) counts as not yet true."""
@@ -41,15 +51,20 @@ def wait_until(condition, timeout=3.0):
         if value or time.time() > deadline: return value
         time.sleep(0.05)
 
+def gone():
+    """Flyder isn't running, and macOS knows it: it forgets a quit app ~40ms after the process
+    ends, and a launch in between goes nowhere."""
+    return not sh("pgrep", "-x", "Flyder") and not sh("lsappinfo", "find", "bundleid=com.goerwin.Flyder")
+
 def quit_app():
     """Force-quits Flyder and waits until it's gone."""
-    sh("killall", "Flyder"); wait_until(lambda: not sh("pgrep", "-x", "Flyder"), 5)
+    sh("killall", "Flyder"); wait_until(gone, 5)
 
 def close_app():
     """Quits Flyder normally (it saves its session) and waits until it's gone, so a launch
     right after starts a new copy instead of reaching the one still quitting."""
     sh(CLI, "--quit")
-    if not wait_until(lambda: not sh("pgrep", "-x", "Flyder"), 5): quit_app()
+    if not wait_until(gone, 5): quit_app()
 
 def wait_launched():
     """Waits until a just-opened Flyder answers Accessibility and shows its first window

@@ -3,7 +3,7 @@ Usage: python3 <script> <Flyder.app> <work dir>."""
 import os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
 from e2e import *
-SESSION = f"{E}/session9.json"
+SESSION = use_session(f"{E}/session9.json")
 OUTLINE = "outline 1 of scroll area 1 of front window"
 def rows(): return ui(f"get value of static text 1 of UI element 1 of every row of {OUTLINE}").split(", ")
 def selected_visible():
@@ -20,7 +20,7 @@ for i in range(1, 61): open(f"{L}/file-{i:02}.md", "w").write(f"# {i}\n")
 open(f"{L}/zdeep/last.md", "w").write("# deep\n")
 quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); wait_launched()
+open_app(); wait_launched()
 sh(CLI, L, f"{L}/file-60.md", f"{L}/zdeep/last.md"); time.sleep(1.0)
 
 keys("1", "command down")

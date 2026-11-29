@@ -4,7 +4,7 @@ Usage: python3 <script> <Flyder.app> <work dir>."""
 import os, shutil, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
 from e2e import *
-SESSION = f"{E}/session10.json"
+SESSION = use_session(f"{E}/session10.json")
 def write(path, text): open(path, "w").write(text); time.sleep(1.0)  # the watcher groups changes for 0.15s
 def read(path): return open(path).read() if os.path.exists(path) else None
 def title(): return ui("get name of front window")
@@ -24,7 +24,7 @@ for path, text in {"a.md": "# a\n", "b.md": "# b\n", "docs/c.md": "# c\n"}.items
     os.makedirs(os.path.dirname(f"{P}/{path}"), exist_ok=True); open(f"{P}/{path}", "w").write(text)
 quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); wait_launched()
+open_app(); wait_launched()
 sh(CLI, P, f"{P}/a.md", f"{P}/b.md", f"{P}/docs/c.md"); time.sleep(1.0)
 
 write(f"{P}/docs/c.md", "# c, edited elsewhere\n")
@@ -73,7 +73,7 @@ check("F23 saving explains the folder is gone and offers Save As", lambda: "Can'
 ui('click button "Cancel" of sheet 1 of front window'); time.sleep(0.3)
 
 close_app()
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}")
+open_app()
 check("F23 on launch, a window whose folder is gone opens in the same state", lambda: "This folder was deleted" in ui("get value of every static text of front window") and "kept" in editor_text(), lambda: (title(), editor_text()))
 
 close_app()

@@ -3,7 +3,7 @@ Usage: python3 <script> <Flyder.app> <work dir>. Needs Device Control permission
 import os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
 from e2e import *
-SESSION = f"{E}/session3.json"
+SESSION = use_session(f"{E}/session3.json")
 def cursor_line():
     # The editor's scroll area position depends on whether the sidebar is shown.
     for i in range(1, 5):
@@ -19,7 +19,7 @@ for path, text in {"README.md": "# readme", "docs/notes/meeting.md": "# meeting"
     os.makedirs(os.path.dirname(f"{P}/{path}"), exist_ok=True); open(f"{P}/{path}", "w").write(text)
 quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); wait_launched()
+open_app(); wait_launched()
 sh(CLI, P, f"{P}/README.md"); time.sleep(0.8)
 
 keys("p", "command down")

@@ -3,7 +3,7 @@ from the sidebar menu and the File menu. Usage: python3 <script> <Flyder.app> <w
 import os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
 from e2e import *
-SESSION = f"{E}/session-actions.json"
+SESSION = use_session(f"{E}/session-actions.json")
 def title(): return ui("get name of front window")
 OUTLINE = "outline 1 of scroll area 1 of front window"
 def rows(): return ui(f"get value of static text 1 of UI element 1 of every row of {OUTLINE}").split(", ")
@@ -23,7 +23,7 @@ for path, text in {"docs/a.md": "# a", "b.md": "# b"}.items():
     os.makedirs(os.path.dirname(f"{F}/{path}"), exist_ok=True); open(f"{F}/{path}", "w").write(text)
 quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); wait_launched()
+open_app(); wait_launched()
 sh(CLI, F, f"{F}/docs/a.md"); time.sleep(0.8)
 
 menu_on("docs", "New Folder...")

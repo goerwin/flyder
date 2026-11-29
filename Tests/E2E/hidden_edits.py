@@ -3,7 +3,7 @@ Usage: python3 <script> <Flyder.app> <work dir>."""
 import os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
 from e2e import *
-SESSION = f"{E}/session8.json"
+SESSION = use_session(f"{E}/session8.json")
 def titles(): return sorted(t for t in ui('get name of every window whose subrole is "AXStandardWindow"').split(", ") if t)
 def texts(): return ui('get value of every text area of every scroll area of every window')
 
@@ -12,7 +12,7 @@ for path, text in {"one/a.md": "# a\n", "two/b.md": "# b\n", "three/c.md": "# c\
     os.makedirs(os.path.dirname(f"{H}/{path}"), exist_ok=True); open(f"{H}/{path}", "w").write(text)
 quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", f"{H}/one/a.md"); wait_launched()
+open_app(f"{H}/one/a.md"); wait_launched()
 keys("edit-in-one ")
 sh(CLI, f"{H}/two", f"{H}/two/b.md"); time.sleep(0.8)
 keys("edit-in-two ")

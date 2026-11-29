@@ -4,7 +4,7 @@ Usage: python3 <script> <Flyder.app> <work dir>. Needs Accessibility and Screen 
 import json, os, struct, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
 from e2e import *
-SESSION = f"{E}/appearance/session.json"
+SESSION = use_session(f"{E}/appearance/session.json")
 CONFIG = f"{E}/appearance/config.json"  # next to the session file, so the real config is never touched
 def frame(element):
     x, y = ui(f"get position of {element}").split(", "); w, h = ui(f"get size of {element}").split(", ")
@@ -30,7 +30,7 @@ open(f"{P}/README.md", "w").write("# readme")
 open(CONFIG, "w").write("{}")
 quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); wait_launched()
+open_app(); wait_launched()
 sh(CLI, P, f"{P}/README.md"); time.sleep(1)
 ui("set frontmost to true")
 ui("set position of front window to {100, 100}"); ui("set size of front window to {800, 500}"); time.sleep(0.4)

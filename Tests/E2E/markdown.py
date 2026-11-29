@@ -3,7 +3,7 @@ Usage: python3 <script> <Flyder.app> <work dir with the compiled Support/text_st
 import os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
 from e2e import *
-SESSION = f"{E}/session12.json"
+SESSION = use_session(f"{E}/session12.json")
 def text(): return ui("get value of text area 1 of scroll area 1 of front window")
 def style(word):
     """(color, font) of the first character of `word` in the editor."""
@@ -18,7 +18,7 @@ open(f"{E}/notes.md", "w").write("# Title\nplain\n*slanted* and `code`\n")
 open(f"{E}/notes.txt", "w").write("# Title\nplain\n")
 quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", f"{E}/notes.md"); wait_launched()
+open_app(f"{E}/notes.md"); wait_launched()
 
 plain, code = style("plain"), style("code")
 check("F19 .md files highlight headings, emphasis and code",

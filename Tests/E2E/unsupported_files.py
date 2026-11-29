@@ -4,7 +4,7 @@ Usage: python3 <script> <Flyder.app> <work dir with the compiled Support/click>.
 import os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
 from e2e import *
-SESSION = f"{E}/session-unsupported.json"
+SESSION = use_session(f"{E}/session-unsupported.json")
 def title(): return ui("get name of front window")
 def placeholder(): return ui('exists (first static text of front window whose value is "No preview available")') == "true"
 def alerts(): return ui('count (every window whose subrole is "AXDialog")') + "/" + ui("count sheets of front window")
@@ -23,7 +23,7 @@ open(f"{P}/latin1.txt", "wb").write("caf\xe9".encode("latin-1"))
 open(f"{P}/notes.md", "w").write("# notes")
 quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); wait_launched()
+open_app(); wait_launched()
 
 sh(CLI, P, f"{P}/photo.png")
 check("an image opens in a tab, not an error", lambda: title().startswith("photo.png") and alerts() == "0/0", lambda: f"{title()} {alerts()}")
@@ -40,7 +40,7 @@ keys("s", "command down")
 close_app()
 check("the image is never written", lambda: open(f"{P}/photo.png", "rb").read() == PNG)
 
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); wait_launched()
+open_app(); wait_launched()
 sh(CLI, P); time.sleep(0.8)
 keys("1", "command down")
 check("a restored image tab shows the placeholder again", lambda: title().startswith("photo.png") and placeholder(), lambda: title())

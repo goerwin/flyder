@@ -3,7 +3,7 @@ Usage: python3 <script> <Flyder.app> <work dir with the compiled Support/click>.
 import json, os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
 from e2e import *
-SESSION = f"{E}/session4.json"
+SESSION = use_session(f"{E}/session4.json")
 def title(): return ui("get name of front window")
 OUTLINE = "outline 1 of scroll area 1 of front window"
 def rows(): return ui(f"get value of static text 1 of UI element 1 of every row of {OUTLINE}").split(", ")
@@ -19,7 +19,7 @@ for path, text in {"README.md": "# readme", "docs/notes/meeting.md": "# meeting"
     os.makedirs(os.path.dirname(f"{P}/{path}"), exist_ok=True); open(f"{P}/{path}", "w").write(text)
 quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); wait_launched()
+open_app(); wait_launched()
 sh(CLI, P, f"{P}/docs/notes/meeting.md"); time.sleep(1.0)
 
 check("F25 the sidebar shows the folder tree, folders first (gitignored ones too, muted: F29)",
@@ -68,7 +68,7 @@ check("F25 sidebar visibility and expanded folders are saved", lambda: w["sideba
 tabs = w["tabs"]["tabs"]
 check("F14 a single click opens a preview tab", lambda: any(t.get("path", "").endswith("README.md") and t["isPreview"] for t in tabs), lambda: tabs)
 
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); wait_launched()
+open_app(); wait_launched()
 sh(CLI, P); time.sleep(0.6)  # focus the restored folder window
 keys("b", "command down")
 check("F25 the restored window reopens its sidebar with the same expanded folders", lambda: rows() == ["build", "docs", "notes", "meeting.md", "src", "main.swift", ".gitignore", "README.md"], lambda: rows())

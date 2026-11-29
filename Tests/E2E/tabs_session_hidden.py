@@ -3,7 +3,7 @@ Usage: python3 <script> <Flyder.app> <work dir>. Needs Device Control permission
 import json, os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
 from e2e import *
-SESSION = f"{E}/session.json"
+SESSION = use_session(f"{E}/session.json")
 def code(c, mods=""):
     using = f" using {{{mods}}}" if mods else ""
     osa(f'tell application "System Events" to key code {c}{using}'); time.sleep(0.35)
@@ -26,9 +26,9 @@ for f, t in [("alpha", "# Alpha\n\nFirst file.\n"), ("beta", "# Beta\n\nSecond f
     open(f"{E}/{f}.md", "w").write(t)
 if os.path.exists(SESSION): os.remove(SESSION)
 
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", f"{E}/alpha.md"); wait_launched()
-sh("open", "-a", APP, f"{E}/beta.md"); time.sleep(0.6)
-sh("open", "-a", APP, f"{E}/gamma.md")
+open_app(f"{E}/alpha.md"); wait_launched()
+open_app(f"{E}/beta.md"); time.sleep(0.6)
+open_app(f"{E}/gamma.md")
 check("F8/F9 three files open as tabs in one window", lambda: windows() == "1" and title() == "gamma.md", lambda: f"windows={windows()} title={title()}")
 def tab_geometry(): return osa('tell application "System Events" to tell process "Flyder" to get {position, size} of every radio button of tab group 1 of front window')
 geometry = tab_geometry()
@@ -39,7 +39,7 @@ code(48, "control down"); check("F15 Ctrl+Tab wraps to first tab", lambda: title
 code(48, "control down, shift down"); check("F15 Ctrl+Shift+Tab goes back", lambda: title() == "gamma.md", lambda: title())
 keys("1", "command down"); check("F15 Cmd+1 jumps to first tab", lambda: title() == "alpha.md", lambda: title())
 keys("9", "command down"); check("F15 Cmd+9 jumps to last tab", lambda: title() == "gamma.md", lambda: title())
-sh("open", "-a", APP, f"{E}/alpha.md")
+open_app(f"{E}/alpha.md")
 check("F9 reopening an open file focuses its tab", lambda: title() == "alpha.md" and windows() == "1", lambda: title())
 keys("9", "command down")
 code(123, "command down, option down, shift down")
@@ -52,7 +52,7 @@ keys("q", "command down")
 check("F4 Cmd+Q keeps Flyder running", lambda: running())
 check("F4 Cmd+Q hides all windows and leaves front", lambda: windows() == "0" and frontmost() != "Flyder", lambda: f"windows={windows()} front={frontmost()}")
 check("F4 no Dock icon while hidden", lambda: "UIElement" in sh("lsappinfo", "info", "-only", "ApplicationType", "Flyder"), lambda: sh("lsappinfo", "info", "-only", "ApplicationType", "Flyder"))
-sh("open", "-a", APP, f"{E}/beta.md")
+open_app(f"{E}/beta.md")
 check("F4 opening a file shows the windows again", lambda: windows() == "1" and frontmost() == "Flyder" and title() == "beta.md", lambda: f"windows={windows()} front={frontmost()} title={title()}")
 check("F4 Dock icon is back", lambda: "Foreground" in sh("lsappinfo", "info", "-only", "ApplicationType", "Flyder"))
 
@@ -60,7 +60,7 @@ keys("q", "command down, option down")
 check("F4 Quit Completely exits the process", lambda: not running())
 check("F2 session kept unsaved text after Quit Completely", lambda: any("Hello from e2e" in u for u in unsaved(session())))
 
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}")
+open_app()
 check("F3 relaunch restores the window with its tabs", lambda: windows() == "1" and title() == "beta.md", lambda: f"windows={windows()} title={title()}")
 keys("2", "command down")
 check("F3 restored tab still has the unsaved text", lambda: title() == "gamma.md")
@@ -84,7 +84,7 @@ keys("t", "command down, shift down")
 check("F17 Cmd+Shift+T works after closing every tab", lambda: tab_count() == "1" and has_editor(), lambda: tab_count())
 keys("w", "command down"); keys("w", "command down")
 check("F17 Cmd+W in an empty window closes it (hides Flyder, as the last window)", lambda: windows() == "0", lambda: windows())
-sh("open", "-a", APP)
+open_app()
 check("F17 reopening shows no stale file without tabs", lambda: windows() == "1" and not (tab_count() == "0" and has_editor()), lambda: (tab_count(), has_editor()))
 
 sh("killall", "Flyder")

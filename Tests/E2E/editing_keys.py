@@ -3,7 +3,7 @@ Usage: python3 <script> <Flyder.app> <work dir>."""
 import os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
 from e2e import *
-SESSION = f"{E}/session-keys.json"
+SESSION = use_session(f"{E}/session-keys.json")
 code = key_code
 EDITOR = "text area 1 of scroll area 1 of front window"
 PATH = f"{E}/keys.txt"
@@ -21,7 +21,7 @@ LEFT, RIGHT, DELETE, HOME, END = 123, 124, 51, 115, 119
 open(PATH, "w").write("")
 quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
-sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", PATH); wait_launched()
+open_app(PATH); wait_launched()
 
 load("see [link](url) x")
 stops = []
