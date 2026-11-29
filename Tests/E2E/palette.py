@@ -74,11 +74,11 @@ check("F21 a line past the end goes to the last line", lambda: cursor_line() == 
 
 # Files created outside Flyder (git pull, Finder) show up in Cmd+P without reopening the window.
 open(f"{P}/fresh-from-outside.md", "w").write("new\n"); time.sleep(1.0)
-keys("p", "command down"); keys("fresh"); time.sleep(0.5)
+keys("p", "command down"); keys("fresh")
 check("F27 Cmd+P finds a file created outside Flyder", lambda: "fresh-from-outside.md" in results(), lambda: results())
 key_code(53)
 os.remove(f"{P}/fresh-from-outside.md"); time.sleep(1.0)
-keys("p", "command down"); keys("fresh"); time.sleep(0.5)
+keys("p", "command down"); keys("fresh")
 check("F27 ...and drops it once it's deleted", lambda: "fresh-from-outside.md" not in results(), lambda: results())
 key_code(53)
 

@@ -18,15 +18,15 @@ sh("killall", "Flyder"); time.sleep(0.5)
 if os.path.exists(SESSION): os.remove(SESSION)
 sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}", f"{E}/one.md"); time.sleep(1.5)
 for name in ["two", "three"]: sh(CLI, f"{E}/{name}.md"); time.sleep(0.5)
-ui("set frontmost to true"); time.sleep(0.3)
+ui("set frontmost to true")
 check("three tabs to start", lambda: names() == ["one.md", "two.md", "three.md"], lambda: names())
 
 one_left = left_edge("one.md")
 x, y = center("one.md"); tx, _ = center("two.md")
-mouse("down", x, y); mouse("drag", tx + 30, y); time.sleep(0.4)
+mouse("down", x, y); mouse("drag", tx + 30, y)
 check("while dragging, the next tab slides into the dragged tab's place", lambda: abs(left_edge("two.md") - one_left) <= 2, lambda: (left_edge("two.md"), one_left))
 check("the order isn't changed until the drop", lambda: names() == ["one.md", "two.md", "three.md"], lambda: names())
-mouse("up", tx + 30, y); time.sleep(0.4)
+mouse("up", tx + 30, y)
 check("dropping keeps the new order", lambda: names() == ["two.md", "one.md", "three.md"], lambda: names())
 
 x, y = center("three.md")
@@ -36,7 +36,7 @@ check("a small drag that doesn't pass a neighbor keeps the order", lambda: names
 # Same-name files: the tab shows its parent folder, like VS Code (F13).
 for folder in ["work", "home"]:
     os.makedirs(f"{E}/{folder}", exist_ok=True); open(f"{E}/{folder}/one.md", "w").write("x\n")
-    sh(CLI, f"{E}/{folder}/one.md"); time.sleep(0.5)
+    sh(CLI, f"{E}/{folder}/one.md")
 check("tabs with the same file name show their parent folder", lambda: {"one.md - work", "one.md - home"} <= set(names()) and "two.md" in names(), lambda: names())
 
 sh(CLI, "--quit"); time.sleep(0.8)

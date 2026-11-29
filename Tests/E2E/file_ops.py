@@ -51,7 +51,7 @@ open(f"{F}/c.md", "w").write("# c"); sh(CLI, f"{F}/c.md"); time.sleep(0.8)
 key_code(120)  # F2
 answer("c2")
 check("F2 renames the active file", lambda: os.path.exists(f"{F}/c2.md") and title() == "c2.md - ops", lambda: (os.listdir(F), title()))
-front(); ui('click menu item "Delete File" of menu "File" of menu bar 1'); time.sleep(0.6)
+front(); ui('click menu item "Delete File" of menu "File" of menu bar 1')
 check("File > Delete File trashes the active file and closes its tab", lambda: not os.path.exists(f"{F}/c2.md") and "c2.md" not in tabs(), lambda: tabs())
 
 sh(CLI, "--quit"); time.sleep(0.8)

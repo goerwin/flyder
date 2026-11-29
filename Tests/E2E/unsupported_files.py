@@ -25,7 +25,7 @@ sh("killall", "Flyder"); time.sleep(0.5)
 if os.path.exists(SESSION): os.remove(SESSION)
 sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); time.sleep(1.5)
 
-sh(CLI, P, f"{P}/photo.png"); time.sleep(1.0)
+sh(CLI, P, f"{P}/photo.png")
 check("an image opens in a tab, not an error", lambda: title().startswith("photo.png") and alerts() == "0/0", lambda: f"{title()} {alerts()}")
 check("the tab says No preview available", lambda: placeholder())
 check("it offers to open the file in its default app", lambda: ui('exists (first button of front window whose title is "Open in Default App")') == "true")
@@ -37,7 +37,7 @@ check("a text file still opens in the editor", lambda: title().startswith("notes
 
 keys("1", "command down")
 keys("s", "command down")
-sh(CLI, "--quit"); time.sleep(1.0)
+sh(CLI, "--quit")
 check("the image is never written", lambda: open(f"{P}/photo.png", "rb").read() == PNG)
 
 sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); time.sleep(1.5)

@@ -26,14 +26,14 @@ check("F24 the selection size is shown", lambda: position() == "Ln 2, Col 5 (3 s
 key_code(124); keys("!")
 check("F24 typing updates the column", lambda: position() == "Ln 2, Col 9", lambda: position())
 check("F24 the unsaved dot shows after an edit", lambda: unsaved(), lambda: labels())
-keys("s", "command down"); time.sleep(0.3)
+keys("s", "command down")
 check("F24 the dot goes away after saving", lambda: not unsaved(), lambda: labels())
 keys("q"); keys("z", "command down")
 check("undo after a save stops at the saved text, which is clean again, like VS Code", lambda: not unsaved() and position() == "Ln 2, Col 9", lambda: labels())
 
-open(CONFIG, "w").write('{"statusBar": false}\n'); time.sleep(1.5)
+open(CONFIG, "w").write('{"statusBar": false}\n')
 check("F24 \"statusBar\": false hides it", lambda: position() is None, lambda: labels())
-open(CONFIG, "w").write('{}\n'); time.sleep(1.5)
+open(CONFIG, "w").write('{}\n')
 check("F24 removing the setting shows it again", lambda: position() == "Ln 2, Col 9", lambda: position())
 
 os.remove(CONFIG); time.sleep(1.0)
@@ -41,7 +41,7 @@ os.remove(CONFIG); time.sleep(1.0)
 check("F22 a normal Markdown file has no note", lambda: not any("Highlighting off" in l for l in labels()), lambda: labels())
 big = f"{E}/big-status.md"
 open(big, "w").write("- item **bold** `code`\n" * 260_000)  # ~6 MB, above the 5 MB limit
-sh(CLI, big); time.sleep(2.0)
+sh(CLI, big)
 check("F22 a Markdown file over 5 MB opens with highlighting off, and says so", lambda: "Highlighting off (large file)" in labels(), lambda: labels())
 sh(CLI, "--quit"); time.sleep(0.8)
 finish()

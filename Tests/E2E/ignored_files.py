@@ -23,7 +23,7 @@ check("F29 the sidebar shows ignored files and dotfiles, but not .git or .DS_Sto
       lambda: rows() == ["build", "docs", "node_modules", ".env", ".gitignore", "README.md"], lambda: rows())
 check("F29 ignored ones are muted", lambda: ignored() == ["build", "node_modules", ".env"], lambda: ignored())
 ui(f'click (first UI element of UI element 1 of {row("node_modules")} whose role is "AXDisclosureTriangle")'); time.sleep(0.4)
-ui(f'click (first UI element of UI element 1 of {row("pkg")} whose role is "AXDisclosureTriangle")'); time.sleep(0.4)
+ui(f'click (first UI element of UI element 1 of {row("pkg")} whose role is "AXDisclosureTriangle")')
 check("F29 an ignored folder's contents show when expanded, muted too", lambda: "index.md" in rows() and {"pkg", "index.md"} <= set(ignored()), lambda: rows())
 
 keys("p", "command down"); keys("md")

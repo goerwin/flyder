@@ -20,10 +20,10 @@ for path in [SESSION, CONFIG]:
     if os.path.exists(path): os.remove(path)
 sh("killall", "Flyder"); time.sleep(0.5)
 sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); time.sleep(1.5)
-sh(CLI, P, f"{P}/lines.md"); time.sleep(1.0)
+sh(CLI, P, f"{P}/lines.md")
 check("F32 the default font size is 15", lambda: font_size() == "15", lambda: font_size())
 
-keys(",", "command down"); time.sleep(0.5)
+keys(",", "command down")
 check("F32 Cmd+, creates the config file and opens it", lambda: os.path.exists(CONFIG) and title().endswith("/config.json - settings-proj"), lambda: title())
 check("F32 it starts with no overrides", lambda: text().strip() == "{\n}", lambda: repr(text()))
 keys("a", "command down"); keys('{"fontSize": 20, "shortcuts": {"Edit: Move Line Up": "ctrl+shift+u"}}'); keys("s", "command down"); time.sleep(1.0)
@@ -38,7 +38,7 @@ keys("z", "command down")
 
 configure('{"fontSize": 22,')
 check("F32 invalid JSON is explained", lambda: "couldn't use config.json" in sheet() and "isn't valid JSON" in sheet(), lambda: sheet())
-ui('click button "OK" of sheet 1 of front window'); time.sleep(0.3)
+ui('click button "OK" of sheet 1 of front window')
 check("F32 ...and the last good settings stay", lambda: font_size() == "20", lambda: font_size())
 
 configure('{"shortcuts": {"Edit: Move Lines Up": "ctrl+k"}}')
@@ -47,7 +47,7 @@ ui('click button "OK" of sheet 1 of front window'); time.sleep(0.3)
 
 configure('{"includeIgnoredFiles": true}')
 check("F32 removing a setting goes back to its default", lambda: font_size() == "15", lambda: font_size())
-keys("p", "command down"); keys("ignored"); time.sleep(0.5)
+keys("p", "command down"); keys("ignored")
 check("F32 includeIgnoredFiles makes Cmd+P find gitignored files", lambda: "ignored.md" in palette(), lambda: palette())
 key_code(53)
 
@@ -57,10 +57,10 @@ keys("=", "command down"); keys("=", "command down")
 check("F24 Cmd+= zooms in", lambda: font_size() == "17", lambda: font_size())
 keys("-", "command down")
 check("F24 Cmd+- zooms out", lambda: font_size() == "16", lambda: font_size())
-keys("z", "option down"); time.sleep(1.5)
+keys("z", "option down")
 check("F24 Option+Z turns word wrap off (it's on by default), and zoom and wrap are kept in the session",
       lambda: view_state() == {"fontZoom": 1, "wrap": False}, lambda: view_state())
-keys("0", "command down"); keys("z", "option down"); time.sleep(1.5)
+keys("0", "command down"); keys("z", "option down")
 check("F24 Cmd+0 resets the zoom, Option+Z turns wrap back on", lambda: font_size() == "15" and view_state() == {"fontZoom": 0, "wrap": True}, lambda: (font_size(), view_state()))
 
 sh(CLI, "--quit"); time.sleep(0.8)

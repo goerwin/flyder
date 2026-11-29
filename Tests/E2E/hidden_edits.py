@@ -18,9 +18,9 @@ sh(CLI, f"{H}/two", f"{H}/two/b.md"); time.sleep(0.8)
 keys("edit-in-two ")
 check("two windows with unsaved edits", lambda: len(titles()) == 2 and "edit-in-one" in texts() and "edit-in-two" in texts(), lambda: titles())
 
-keys("q", "command down"); time.sleep(0.6)
+keys("q", "command down")
 check("F4 Cmd+Q hides every window", lambda: titles() == [], lambda: titles())
-sh(CLI, f"{H}/three", f"{H}/three/c.md"); time.sleep(1.0)
+sh(CLI, f"{H}/three", f"{H}/three/c.md")
 check("F4 opening another folder shows the hidden windows too, plus the new one", lambda: len(titles()) == 3, lambda: titles())
 check("F2 unsaved edits in the hidden windows are all still there", lambda: "edit-in-one" in texts() and "edit-in-two" in texts(), lambda: texts())
 

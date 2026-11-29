@@ -28,13 +28,13 @@ check("F19 .md files highlight headings, emphasis and code",
 key_code(126, "command down"); keys("```"); key_code(36)  # a fence at the top
 time.sleep(0.3)
 check("F19 typing a code fence turns the lines below into code", lambda: style("Title") == code and style("slanted") == code, lambda: (style("Title"), style("slanted")))
-keys("z", "command down"); time.sleep(0.3); keys("z", "command down"); time.sleep(0.3)
+keys("z", "command down"); keys("z", "command down")
 check("F19 removing it restores them", lambda: text().startswith("# Title") and style("Title")[1] in BOLD and style("slanted")[1] == "RegularItalic", lambda: (text()[:10], style("Title"), style("slanted")))
 
 key_code(125); key_code(123, "command down"); keys("## ")  # start of "plain"
 check("F19 typing # makes the line a heading", lambda: style("plain")[1] in BOLD, lambda: style("plain"))
 
-sh(CLI, f"{E}/notes.txt"); time.sleep(1.0)
+sh(CLI, f"{E}/notes.txt")
 check("F19 other files are plain text", lambda: style("Title") == style("plain") and style("Title")[1] == "Regular", lambda: (style("Title"), style("plain")))
 
 # Enter continues lists and Enter on an empty item ends them; indenting uses 2 spaces (F35).

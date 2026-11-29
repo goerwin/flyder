@@ -27,7 +27,7 @@ sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={SESSION}"); time.sleep(1.5
 sh(CLI, F, f"{F}/docs/a.md"); time.sleep(0.8)
 
 menu_on("docs", "New Folder...")
-keys("drafts"); key_code(36); time.sleep(0.6)  # the whole name starts selected
+keys("drafts"); key_code(36)  # the whole name starts selected
 check("New Folder creates a folder in the clicked folder", lambda: os.path.isdir(f"{F}/docs/drafts"), lambda: os.listdir(f"{F}/docs"))
 check("the new folder shows in the sidebar", lambda: "drafts" in rows(), lambda: rows())
 

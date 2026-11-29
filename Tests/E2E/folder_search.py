@@ -31,7 +31,7 @@ check("F28 clicking a result opens its file", lambda: title() == "notes/list.md 
 check("F28 the match is selected in the editor", lambda: selected_text() == "milk", lambda: selected_text())
 
 keys("f", "command down, shift down")
-ui('click (first checkbox of front window whose description is "Match Whole Word")'); time.sleep(0.6)
+ui('click (first checkbox of front window whose description is "Match Whole Word")')
 check("F28 Match Whole Word skips partial matches", lambda: rows() == ["list.md  notes  1", "- buy milk"], lambda: rows())
 ui('click (first checkbox of front window whose description is "Match Whole Word")'); ui('click (first checkbox of front window whose description is "Match Case")')
 keys("MILK")
@@ -44,7 +44,7 @@ check("F28 Escape closes the panel", lambda: ui(f"exists {RESULTS}") == "false")
 
 # Unsaved text is searched instead of the file on disk, like VS Code.
 key_code(125); keys(" zebrafish")  # Escape returned to the editor; Down leaves the selected match
-keys("f", "command down, shift down"); keys("a", "command down"); keys("zebrafish"); time.sleep(0.6)
+keys("f", "command down, shift down"); keys("a", "command down"); keys("zebrafish")
 check("F28 folder search finds text that isn't saved yet", lambda: any(r.startswith("list.md") for r in rows()), lambda: rows())
 key_code(53); keys("z", "command down")
 
