@@ -31,11 +31,14 @@ run:
 install:
 	Scripts/install.zsh
 
+# Tests run in parallel inside each package; the packages run one after the other, as running
+# both at once loads the machine enough to break the speed budgets some tests check.
 test:
 	@mkdir -p .build/module-cache
-	SWIFTPM_MODULECACHE_OVERRIDE="$(CURDIR)/.build/module-cache" swift test $(SPM_ARGS)
-	SWIFTPM_MODULECACHE_OVERRIDE="$(CURDIR)/.build/module-cache" swift test $(EDITOR_SPM_ARGS)
+	SWIFTPM_MODULECACHE_OVERRIDE="$(CURDIR)/.build/module-cache" swift test $(SPM_ARGS) --parallel
+	SWIFTPM_MODULECACHE_OVERRIDE="$(CURDIR)/.build/module-cache" swift test $(EDITOR_SPM_ARGS) --parallel
 
+# One test at a time, so the speed budgets are measured on a quiet machine.
 test-release:
 	@mkdir -p .build/module-cache
 	SWIFTPM_MODULECACHE_OVERRIDE="$(CURDIR)/.build/module-cache" swift test $(SPM_ARGS) -c release -Xswiftc -enable-testing
