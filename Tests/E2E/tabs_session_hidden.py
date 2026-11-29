@@ -48,6 +48,11 @@ code(123, "command down, option down, shift down")
 check("F16 Cmd+Opt+Shift+Left moves tab left", lambda: tabs(session()) == ["alpha.md", "gamma.md", "beta.md"], lambda: tabs(session()))
 code(125, "command down"); keys("Hello from e2e")
 check("F2 unsaved text is saved in the session", lambda: any("Hello from e2e" in u for u in unsaved(session())), lambda: unsaved(session()))
+# The session folder is watched here (the config lives next to it): wait out the echo of the
+# last write, so only the edit itself can save the session.
+time.sleep(2)
+keys(" again")  # already unsaved: each edit is saved too, not only the first
+check("F2 later edits are saved in the session too", lambda: any("Hello from e2e again" in u for u in unsaved(session())), lambda: unsaved(session()))
 check("F2 file on disk is unchanged", lambda: "Hello" not in open(f"{E}/gamma.md").read())
 
 keys("q", "command down")
@@ -77,7 +82,7 @@ osa('tell application "System Events" to tell process "Flyder" to click button "
 check("F17 Don't Save closes the tab", lambda: title() != "gamma.md", lambda: title())
 keys("t", "command down, shift down")
 check("F17 Cmd+Shift+T reopens the closed tab", lambda: title() == "gamma.md", lambda: title())
-check("F17 reopened tab has the saved text, not the discarded change", lambda: "Hello from e2ex" not in open(f"{E}/gamma.md").read())
+check("F17 reopened tab has the saved text, not the discarded change", lambda: "Hello from e2e againx" not in open(f"{E}/gamma.md").read())
 
 def tab_count(): return osa('tell application "System Events" to tell process "Flyder" to count radio buttons of tab group 1 of front window')
 def has_editor(): return osa('tell application "System Events" to tell process "Flyder" to exists text area 1 of scroll area 1 of front window') == "true"

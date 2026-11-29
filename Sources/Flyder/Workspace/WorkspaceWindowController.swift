@@ -111,6 +111,10 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             self?.refresh()
         }
         tabs.onChange = { [weak self] in self?.refresh() }
+        tabs.onEdit = { [weak self] in
+            guard let self else { return }
+            delegate?.workspaceDidChange(self)
+        }
         tabs.onSelectionChange = { [weak self] id in
             if self?.tabs.list.activeID == id { self?.updateStatusBar() }
         }

@@ -47,6 +47,8 @@ final class OpenTabs {
     }
     /// A document became dirty or clean, was renamed or reloaded.
     var onChange: (() -> Void)?
+    /// A document was edited.
+    var onEdit: (() -> Void)?
     /// The cursor moved in the tab with this ID.
     var onSelectionChange: ((UUID) -> Void)?
 
@@ -207,6 +209,7 @@ final class OpenTabs {
             if document.isDirty, list.tabs.first(where: { $0.id == id })?.isPreview == true { list.promote(id) }
             onChange?()
         }
+        document.onEdit = { [weak self] in self?.onEdit?() }
         document.engine.onSelectionChange = { [weak self] in self?.onSelectionChange?(id) }
     }
 

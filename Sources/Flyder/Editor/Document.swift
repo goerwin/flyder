@@ -17,7 +17,10 @@ final class Document {
     private var version = 0
     private var backedUpVersion: Int?
     let engine: EditorEngine = SpareEngine.take()
+    /// It became dirty or clean, was renamed, or was reloaded.
     var onChange: (() -> Void)?
+    /// After each edit, to keep the session up to date (F2). Typing itself redraws nothing else.
+    var onEdit: (() -> Void)?
 
     private(set) var isDirty = false {
         didSet { if isDirty != oldValue { onChange?() } }
@@ -43,7 +46,7 @@ final class Document {
             // Like VS Code, undoing back to the saved text makes the file clean again. The text
             // is only compared when the lengths match, so typing stays cheap.
             isDirty = !(engine.textLength == savedLength && engine.text == self.file.text)
-            onChange?()
+            onEdit?()
         }
     }
 
