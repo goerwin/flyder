@@ -8,7 +8,7 @@ import FlyderCore
 @MainActor
 final class WorkspaceView: NSVisualEffectView {
     static let titleBarHeight: CGFloat = 38
-    static let tabBarHeight: CGFloat = 38
+    static var tabBarHeight: CGFloat { Zoom.size(38) }
 
     static let sidebarWidthRange: ClosedRange<CGFloat> = 160...500
 
@@ -31,7 +31,7 @@ final class WorkspaceView: NSVisualEffectView {
     private let sidebarLine = HairlineView()
     private let resizeHandle = SidebarResizeHandle()
     private var sidebarWidth: NSLayoutConstraint!
-    static let rightPanelWidth: CGFloat = 340
+    static var rightPanelWidth: CGFloat { Zoom.size(340) }
     /// Holds the folder search panel (F28), on the right below the title bar.
     private let rightSlot = NSView()
     private var rightWidth: NSLayoutConstraint!
@@ -110,7 +110,7 @@ final class WorkspaceView: NSVisualEffectView {
             resizeHandle.topAnchor.constraint(equalTo: titleBar.bottomAnchor),
             resizeHandle.bottomAnchor.constraint(equalTo: statusBar.topAnchor),
             handleCenter,
-            resizeHandle.widthAnchor.constraint(equalToConstant: 8),
+            resizeHandle.widthAnchor.constraint(equalToConstant: Zoom.size(8)),
             card.topAnchor.constraint(equalTo: titleBar.bottomAnchor),
             cardLeading,
             cardTrailing,
@@ -295,7 +295,7 @@ final class TitleBarView: NSView {
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        label.font = .systemFont(ofSize: 12, weight: .medium)
+        label.font = .systemFont(ofSize: Zoom.text(12), weight: .medium)
         label.textColor = Colors.secondaryText
         label.alignment = .center
         label.lineBreakMode = .byTruncatingMiddle

@@ -128,6 +128,9 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         paragraph.defaultTabInterval = space * CGFloat(config.tabWidth ?? 4)
         baseAttributes = [.font: font, .paragraphStyle: paragraph, .foregroundColor: NSColor.labelColor]
         textView.font = font
+        // A bit smaller than the text (13 for the default 15), and growing with it, like VS Code.
+        let lineNumberFont = NSFont.monospacedDigitSystemFont(ofSize: (size * 13 / 15).rounded(), weight: .regular)
+        if textView.lineNumberFont != lineNumberFont { textView.lineNumberFont = lineNumberFont }
         textView.lineNumberFont = .monospacedDigitSystemFont(ofSize: (size * 0.85).rounded(), weight: .regular)
         textView.showsLineNumbers = config.lineNumbers
         textView.caretColor = config.caretColor.map(Colors.color) ?? Colors.accent

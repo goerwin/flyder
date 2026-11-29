@@ -8,6 +8,8 @@ public struct Config: Equatable, Sendable {
     public var includeIgnoredFiles = false
     /// Line and column under the editor (F24).
     public var statusBar = true
+    /// Scales the whole window: text, rows, bars and spacing (1 = 100%), like Cursor's zoom.
+    public var windowZoom = 1.0
     public var launchAtLogin = false
     /// Palette command title ("Edit: Move Line Up") to its shortcut; nil removes it.
     public var shortcuts: [String: Shortcut?] = [:]
@@ -107,6 +109,7 @@ extension Config {
     public static let fontSizes = 6.0...72.0
     public static let tabWidths = 1...16
     public static let caretWidths = 1.0...8.0
+    public static let windowZooms = 0.5...3.0
 
     /// Parses the file. Empty or whitespace-only means all defaults.
     public static func parse(_ data: Data) throws(ConfigError) -> Config {
@@ -149,6 +152,10 @@ extension Config {
                 config.includeIgnoredFiles = try bool(value, key)
             case "statusBar":
                 config.statusBar = try bool(value, key)
+            case "windowZoom":
+                let zoom = try number(value, key)
+                guard windowZooms.contains(zoom) else { throw ConfigError(message: "\"windowZoom\" must be between 0.5 and 3 (1 is 100%).") }
+                config.windowZoom = zoom
             case "launchAtLogin":
                 config.launchAtLogin = try bool(value, key)
             case "layout":

@@ -91,4 +91,11 @@ final class ConfigTests: XCTestCase {
         XCTAssertEqual(error(##"{"caretWidth": 9}"##), #""caretWidth" must be between 1 and 8."#)
         XCTAssertEqual(error(##"{"caretWidth": 0.5}"##), #""caretWidth" must be between 1 and 8."#)
     }
+
+    func testWindowZoom() throws {
+        XCTAssertEqual(Config().windowZoom, 1)
+        XCTAssertEqual(try parse(##"{"windowZoom": 1.25}"##).windowZoom, 1.25)
+        XCTAssertEqual(error(##"{"windowZoom": 4}"##), #""windowZoom" must be between 0.5 and 3 (1 is 100%)."#)
+        XCTAssertEqual(error(##"{"windowZoom": 0.4}"##), #""windowZoom" must be between 0.5 and 3 (1 is 100%)."#)
+    }
 }

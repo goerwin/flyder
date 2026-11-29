@@ -18,8 +18,8 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
         let run: @MainActor () -> Void
     }
 
-    static let width: CGFloat = 620
-    static let rowHeight: CGFloat = 30
+    static var width: CGFloat { Zoom.size(620) }
+    static var rowHeight: CGFloat { Zoom.size(30) }
     static let maxVisibleRows = 12
 
     /// Rows for a query: right away when they're quick to find, so the list changes in the
@@ -61,7 +61,7 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
         }()
 
         field.placeholderString = placeholder
-        field.font = .systemFont(ofSize: 15)
+        field.font = .systemFont(ofSize: Zoom.text(15))
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none
@@ -95,23 +95,23 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
         }
         heightConstraint = scrollView.heightAnchor.constraint(equalToConstant: 0)
         NSLayoutConstraint.activate([
-            panel.topAnchor.constraint(equalTo: topAnchor, constant: WorkspaceView.titleBarHeight + 8),
+            panel.topAnchor.constraint(equalTo: topAnchor, constant: WorkspaceView.titleBarHeight + Zoom.size(8)),
             panel.centerXAnchor.constraint(equalTo: centerXAnchor),
             panel.widthAnchor.constraint(equalToConstant: Self.width).withPriority(.defaultHigh),
-            panel.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -32),
-            field.topAnchor.constraint(equalTo: panel.topAnchor, constant: 12),
-            field.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: 16),
-            field.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -16),
+            panel.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: Zoom.size(-32)),
+            field.topAnchor.constraint(equalTo: panel.topAnchor, constant: Zoom.size(12)),
+            field.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: Zoom.size(16)),
+            field.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: Zoom.size(-16)),
             // Centers the search text between the panel's top and the line.
-            separator.topAnchor.constraint(equalTo: field.bottomAnchor, constant: 11),
+            separator.topAnchor.constraint(equalTo: field.bottomAnchor, constant: Zoom.size(11)),
             separator.leadingAnchor.constraint(equalTo: panel.leadingAnchor),
             separator.trailingAnchor.constraint(equalTo: panel.trailingAnchor),
             // Row highlights (inset 8 sideways, 1 up and down, in their rows) end up 8pt from
             // the line and the panel's edges on every side.
-            scrollView.topAnchor.constraint(equalTo: separator.bottomAnchor, constant: 7),
+            scrollView.topAnchor.constraint(equalTo: separator.bottomAnchor, constant: Zoom.size(7)),
             scrollView.leadingAnchor.constraint(equalTo: panel.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: panel.trailingAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: panel.bottomAnchor, constant: -7),
+            scrollView.bottomAnchor.constraint(equalTo: panel.bottomAnchor, constant: Zoom.size(-7)),
             heightConstraint
         ])
     }
@@ -230,7 +230,7 @@ private final class RowCell: NSTableCellView {
         // One line: a long name and folder end in "…" (the full path is in the tooltip).
         label.maximumNumberOfLines = 1
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        shortcut.font = .systemFont(ofSize: 12)
+        shortcut.font = .systemFont(ofSize: Zoom.text(12))
         shortcut.textColor = Colors.secondaryText
         shortcut.setContentCompressionResistancePriority(.required, for: .horizontal)
         for view in [label, shortcut] {
@@ -239,10 +239,10 @@ private final class RowCell: NSTableCellView {
         }
         NSLayoutConstraint.activate([
             // Lines up with the search text (16pt from the panel's edge), 8pt inside the highlight.
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
-            label.trailingAnchor.constraint(lessThanOrEqualTo: shortcut.leadingAnchor, constant: -12),
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Zoom.size(16)),
+            label.trailingAnchor.constraint(lessThanOrEqualTo: shortcut.leadingAnchor, constant: Zoom.size(-12)),
             label.centerYAnchor.constraint(equalTo: centerYAnchor),
-            shortcut.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
+            shortcut.trailingAnchor.constraint(equalTo: trailingAnchor, constant: Zoom.size(-16)),
             shortcut.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
     }
@@ -251,7 +251,7 @@ private final class RowCell: NSTableCellView {
     required init?(coder: NSCoder) { fatalError() }
 
     func show(_ row: PaletteView.Row) {
-        let text = NSMutableAttributedString(string: row.title, attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.labelColor])
+        let text = NSMutableAttributedString(string: row.title, attributes: [.font: NSFont.systemFont(ofSize: Zoom.text(13)), .foregroundColor: NSColor.labelColor])
         // Highlights count characters; NSRange counts UTF-16 units ("ñ", emoji), so convert.
         let title = row.title
         for range in row.highlights {
@@ -260,7 +260,7 @@ private final class RowCell: NSTableCellView {
             text.addAttribute(.backgroundColor, value: Colors.matchHighlight, range: NSRange(start..<end, in: title))
         }
         if !row.detail.isEmpty {
-            text.append(NSAttributedString(string: "   " + row.detail, attributes: [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: Colors.secondaryText]))
+            text.append(NSAttributedString(string: "   " + row.detail, attributes: [.font: NSFont.systemFont(ofSize: Zoom.text(12)), .foregroundColor: Colors.secondaryText]))
         }
         // An attributed string's own paragraph style wins over the label's line break mode.
         let paragraph = NSMutableParagraphStyle()

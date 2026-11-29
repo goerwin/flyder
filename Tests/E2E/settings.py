@@ -63,6 +63,18 @@ check("F24 Option+Z turns word wrap off (it's on by default), and zoom and wrap 
 keys("0", "command down"); keys("z", "option down")
 check("F24 Cmd+0 resets the zoom, Option+Z turns wrap back on", lambda: font_size() == "15" and view_state() == {"fontZoom": 0, "wrap": True}, lambda: (font_size(), view_state()))
 
+def height(element): return int(ui(f"get size of {element}").split(", ")[1])
+TAB, ROW = "first radio button of tab group 1 of front window", "row 1 of outline 1 of scroll area 1 of front window"
+keys("1", "command down"); key_code(125, "command down"); keys(" zoom-draft")  # unsaved text survives the rebuild
+before, windows = (height(TAB), height(ROW)), ui("count windows")
+configure('{"windowZoom": 1.5}')
+check("F32 windowZoom scales the whole window: tabs, sidebar rows and the editor text",
+      lambda: abs(height(TAB) - before[0] * 1.5) <= 2 and abs(height(ROW) - before[1] * 1.5) <= 1 and abs(float(font_size()) - 22.5) <= 0.5,
+      lambda: (height(TAB), height(ROW), before, font_size()))
+check("F32 the windows come back with their tabs and unsaved text", lambda: "zoom-draft" in text() and title() == "lines.md - settings-proj" and ui("count windows") == windows, lambda: (text(), title(), ui("count windows")))
+configure("{}")
+check("F32 windowZoom back to 1 restores the sizes", lambda: (height(TAB), height(ROW)) == before and font_size() == "15", lambda: (height(TAB), height(ROW), font_size()))
+
 close_app()
 os.remove(CONFIG)
 finish()

@@ -23,6 +23,6 @@ final class SelectionRowView: NSTableRowView {
         super.drawBackground(in: dirtyRect)
         guard isSelected else { return }
         (dimsWhenInactive && !isEmphasized ? Colors.inactiveSelection : Colors.selection).setFill()
-        NSBezierPath(roundedRect: bounds.insetBy(dx: 8, dy: 1), xRadius: 6, yRadius: 6).fill()
+        NSBezierPath(roundedRect: bounds.insetBy(dx: Zoom.size(8), dy: 1), xRadius: Zoom.size(6), yRadius: Zoom.size(6)).fill()
     }
 }

@@ -33,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     private var windowConfig: Config {
         var config = config
         config.editor = view.applied(to: config.editor)
+        config.editor.fontSize *= config.windowZoom
         return config
     }
     private var configStamp: FileStamp?
@@ -312,10 +313,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         case .success(let loaded):
             guard loaded != config || !isLaunched else { return }
             let loginChanged = loaded.launchAtLogin != config.launchAtLogin
+            let zoomChanged = loaded.windowZoom != config.windowZoom
             config = loaded
+            Zoom.factor = loaded.windowZoom
             shortcuts.apply(loaded.shortcuts)
             Colors.appearance = loaded.appearance
             windows.forEach { $0.config = windowConfig }
+            if zoomChanged, isLaunched { reopenWindows() }
             if loginChanged, isLaunched { syncLoginItem() }
         case .failure(let error):
             if showErrors { showConfigError(error) } else { launchConfigError = error }
@@ -383,6 +387,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             workspace.window?.orderFront(nil)
             lastActiveID = workspace.id
         }
+    }
+
+    /// UI sizes are read when views are built (`Zoom`), so a new window zoom rebuilds the
+    /// windows from the session, like a relaunch. Undo history starts over.
+    private func reopenWindows() {
+        saveSession(wait: true)
+        guard let session = store.load() else { return }
+        let active = lastActiveID
+        windows.forEach { $0.discard() }
+        for windowSession in session.windowsToRestore(openingPaths: false) {
+            let workspace = makeWindow(windowSession)
+            if !isHidden { workspace.window?.orderFront(nil) }
+        }
+        if !isHidden, let workspace = windows.first(where: { $0.id == active }) ?? windows.last { focus(workspace) }
     }
 
     private func scheduleSave() {

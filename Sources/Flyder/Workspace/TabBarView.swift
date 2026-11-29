@@ -19,20 +19,20 @@ final class TabBarView: NSView {
     }
 
     /// Tabs shrink to this (still readable) width before the strip starts scrolling.
-    static let minTabWidth: CGFloat = 120
+    static var minTabWidth: CGFloat { Zoom.size(120) }
     /// Space between the bar's left edge and the first tab.
-    static let edgeInset: CGFloat = 6
+    static var edgeInset: CGFloat { Zoom.size(6) }
     /// Space between a tab and the lines above and below the bar (the line above belongs to
     /// the title bar; the one below is the bar's last point).
-    static let tabInset: CGFloat = 5
-    static let gap: CGFloat = 4
+    static var tabInset: CGFloat { Zoom.size(5) }
+    static var gap: CGFloat { Zoom.size(4) }
     /// Space before a tab's title, so titles start 16pt from the edge, like sidebar text.
-    static let textInset: CGFloat = 10
-    static let edgeFadeWidth: CGFloat = 44
-    static let maxTabWidth: CGFloat = 220
+    static var textInset: CGFloat { Zoom.size(10) }
+    static var edgeFadeWidth: CGFloat { Zoom.size(44) }
+    static var maxTabWidth: CGFloat { Zoom.size(220) }
     /// Every tab uses this font. The active tab differs only by color and background,
     /// never by weight, so tabs keep their size when the selection changes.
-    static let font = NSFont.systemFont(ofSize: 12)
+    static var font: NSFont { .systemFont(ofSize: Zoom.text(12)) }
 
     var onSelect: ((UUID) -> Void)?
     var onClose: ((UUID) -> Void)?
@@ -120,7 +120,7 @@ final class TabBarView: NSView {
     override func layout() {
         super.layout()
         let leading = Self.edgeInset
-        scrollView.frame = NSRect(x: leading, y: 0, width: max(bounds.width - leading - 8, 0), height: bounds.height)
+        scrollView.frame = NSRect(x: leading, y: 0, width: max(bounds.width - leading - Zoom.size(8), 0), height: bounds.height)
         separator.frame = NSRect(x: 0, y: 0, width: bounds.width, height: 1)
         layoutTabs(animated: false)
         updateEdgeFade()
@@ -285,16 +285,16 @@ private final class TabItemView: NSView {
         NSLayoutConstraint.activate([
             label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: TabBarView.textInset),
             label.centerYAnchor.constraint(equalTo: centerYAnchor),
-            closeButton.leadingAnchor.constraint(greaterThanOrEqualTo: label.trailingAnchor, constant: 4),
+            closeButton.leadingAnchor.constraint(greaterThanOrEqualTo: label.trailingAnchor, constant: Zoom.size(4)),
             // The ✕ ends as far from the right edge as the title's first letter starts from the left.
-            closeButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -7),
+            closeButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: Zoom.size(-7)),
             closeButton.centerYAnchor.constraint(equalTo: centerYAnchor),
-            closeButton.widthAnchor.constraint(equalToConstant: 16),
-            closeButton.heightAnchor.constraint(equalToConstant: 16),
+            closeButton.widthAnchor.constraint(equalToConstant: Zoom.size(16)),
+            closeButton.heightAnchor.constraint(equalToConstant: Zoom.size(16)),
             dirtyDot.centerXAnchor.constraint(equalTo: closeButton.centerXAnchor),
             dirtyDot.centerYAnchor.constraint(equalTo: closeButton.centerYAnchor),
-            dirtyDot.widthAnchor.constraint(equalToConstant: 7),
-            dirtyDot.heightAnchor.constraint(equalToConstant: 7)
+            dirtyDot.widthAnchor.constraint(equalToConstant: Zoom.size(7)),
+            dirtyDot.heightAnchor.constraint(equalToConstant: Zoom.size(7))
         ])
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
@@ -338,7 +338,8 @@ private final class TabItemView: NSView {
     /// Measured with the regular font, so italic preview tabs take the same width.
     var fittingWidth: CGFloat {
         let titleWidth = (item.title + (item.hint.map { "  " + $0 } ?? "") as NSString).size(withAttributes: [.font: TabBarView.font]).width
-        return ceil(titleWidth) + TabBarView.textInset + 4 + 16 + 7
+        // The close button's gap, width and trailing inset (its constraints above).
+        return ceil(titleWidth) + TabBarView.textInset + Zoom.size(4) + Zoom.size(16) + Zoom.size(7)
     }
 
     override func accessibilityPerformPress() -> Bool {

@@ -63,12 +63,12 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
         self.folder = folder
         self.expanded = expanded
         super.init(frame: .zero)
-        header.font = .systemFont(ofSize: 12, weight: .semibold)
+        header.font = .systemFont(ofSize: Zoom.text(12), weight: .semibold)
         header.textColor = Colors.secondaryText
         header.lineBreakMode = .byTruncatingMiddle
         header.setAccessibilityRole(.staticText)
         title = (folder as NSString).lastPathComponent
-        message.font = .systemFont(ofSize: 12)
+        message.font = .systemFont(ofSize: Zoom.text(12))
         message.textColor = Colors.secondaryText
         message.isHidden = true
         let column = NSTableColumn(identifier: .init("name"))
@@ -78,8 +78,8 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
         outline.style = .sourceList
         outline.selectionHighlightStyle = .none  // SelectionRowView draws it.
         outline.backgroundColor = .clear
-        outline.rowHeight = 26
-        outline.indentationPerLevel = 14
+        outline.rowHeight = Zoom.size(26)
+        outline.indentationPerLevel = Zoom.size(14)
         outline.dataSource = self
         outline.delegate = self
         outline.target = self
@@ -112,24 +112,24 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
         scrollView.wantsLayer = true
         scrollView.layer?.mask = edgeFade
         scrollView.automaticallyAdjustsContentInsets = false
-        scrollView.contentInsets = NSEdgeInsets(top: 0, left: 0, bottom: 6, right: 0)
+        scrollView.contentInsets = NSEdgeInsets(top: 0, left: 0, bottom: Zoom.size(6), right: 0)
         for view in [header, scrollView, message] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
         NSLayoutConstraint.activate([
             // On the same baseline as the tab titles beside it.
-            header.topAnchor.constraint(equalTo: topAnchor, constant: 11),
-            header.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
-            header.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -12),
+            header.topAnchor.constraint(equalTo: topAnchor, constant: Zoom.size(11)),
+            header.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Zoom.size(16)),
+            header.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: Zoom.size(-12)),
             // The folder name sits one row above the first row.
             scrollView.topAnchor.constraint(equalTo: header.centerYAnchor, constant: outline.rowHeight / 2),
             scrollView.bottomAnchor.constraint(equalTo: bottomAnchor),
             scrollView.leadingAnchor.constraint(equalTo: leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            message.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 12),
+            message.topAnchor.constraint(equalTo: header.bottomAnchor, constant: Zoom.size(12)),
             message.leadingAnchor.constraint(equalTo: header.leadingAnchor),
-            message.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16)
+            message.trailingAnchor.constraint(equalTo: trailingAnchor, constant: Zoom.size(-16))
         ])
     }
 
@@ -145,7 +145,7 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
         return fade
     }()
 
-    private static let fadeHeight: CGFloat = 5
+    private static var fadeHeight: CGFloat { Zoom.size(5) }
     /// Taller when nothing marks where the list ends (no card or line below it), so rows
     /// fade out there instead of being cut off.
     var bottomFadeHeight: CGFloat = fadeHeight {
@@ -560,19 +560,19 @@ private final class SidebarCell: NSTableCellView, NSTextFieldDelegate {
         // Not assigned to `textField`/`imageView`: AppKit would restyle them (bolder,
         // white) in selected rows, and selection must only change the background.
         label.textColor = .labelColor
-        icon.symbolConfiguration = .init(pointSize: 12, weight: .regular)
-        label.font = .systemFont(ofSize: 13)
+        icon.symbolConfiguration = .init(pointSize: Zoom.text(12), weight: .regular)
+        label.font = .systemFont(ofSize: Zoom.text(13))
         label.lineBreakMode = .byTruncatingMiddle
         for view in [icon, label] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
         NSLayoutConstraint.activate([
-            icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
+            icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Zoom.size(2)),
             icon.centerYAnchor.constraint(equalTo: centerYAnchor),
-            icon.widthAnchor.constraint(equalToConstant: 16),
-            label.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 6),
-            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
+            icon.widthAnchor.constraint(equalToConstant: Zoom.size(16)),
+            label.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: Zoom.size(6)),
+            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: Zoom.size(-4)),
             label.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
     }

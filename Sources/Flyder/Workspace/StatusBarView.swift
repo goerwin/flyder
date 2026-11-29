@@ -5,7 +5,7 @@ import AppKit
 @MainActor
 final class StatusBarView: NSView {
     /// From the card's bottom edge to the window's, so the text sits midway between them.
-    static let height: CGFloat = 28
+    static var height: CGFloat { Zoom.size(28) }
 
     private let dot = NSTextField(labelWithString: "●")
     private let position = NSTextField(labelWithString: "")
@@ -13,19 +13,19 @@ final class StatusBarView: NSView {
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        dot.font = .systemFont(ofSize: 9)
+        dot.font = .systemFont(ofSize: Zoom.text(9))
         dot.textColor = Colors.secondaryText
         dot.setAccessibilityLabel("Unsaved")
-        position.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
+        position.font = .monospacedDigitSystemFont(ofSize: Zoom.text(11), weight: .regular)
         position.textColor = Colors.secondaryText
-        note.font = .systemFont(ofSize: 11)
+        note.font = .systemFont(ofSize: Zoom.text(11))
         note.textColor = Colors.secondaryText
         let stack = NSStackView(views: [note, dot, position])
         stack.spacing = 8
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
         NSLayoutConstraint.activate([
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: Zoom.size(-16)),
             stack.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
         update(position: nil, isDirty: false, note: nil)

@@ -3,7 +3,7 @@ import AppKit
 /// Shown above a tab with unsaved changes whose file changed on disk (F23).
 @MainActor
 final class ChangedOnDiskBar: NSView {
-    static let height: CGFloat = 34
+    static var height: CGFloat { Zoom.size(34) }
 
     var onReload: (() -> Void)?
     var onKeepMine: (() -> Void)?
@@ -13,7 +13,7 @@ final class ChangedOnDiskBar: NSView {
     init(fileName: String) {
         super.init(frame: .zero)
         label.stringValue = "\"\(fileName)\" changed on disk."
-        label.font = .systemFont(ofSize: 12)
+        label.font = .systemFont(ofSize: Zoom.text(12))
         label.lineBreakMode = .byTruncatingMiddle
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let reload = NSButton(title: "Reload", target: self, action: #selector(reload))
@@ -29,8 +29,8 @@ final class ChangedOnDiskBar: NSView {
         addSubview(stack)
         NSLayoutConstraint.activate([
             heightAnchor.constraint(equalToConstant: Self.height),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
-            stack.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -12),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Zoom.size(16)),
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: Zoom.size(-12)),
             stack.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
         wantsLayer = true

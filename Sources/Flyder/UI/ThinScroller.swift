@@ -5,7 +5,7 @@ import AppKit
 /// the same insets on both sides whether they scroll or not.
 @MainActor
 final class ThinScroller: NSScroller {
-    static let width: CGFloat = 10
+    static var width: CGFloat { Zoom.size(10) }
     private var isHovered = false { didSet { if isHovered != oldValue { needsDisplay = true } } }
 
     override init(frame: NSRect) {

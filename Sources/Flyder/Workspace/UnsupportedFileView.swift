@@ -13,14 +13,14 @@ final class UnsupportedFileView: NSView {
 
         let icon = NSImageView(image: NSWorkspace.shared.icon(forFile: path))
         icon.imageScaling = .scaleProportionallyUpOrDown
-        icon.widthAnchor.constraint(equalToConstant: 64).isActive = true
-        icon.heightAnchor.constraint(equalToConstant: 64).isActive = true
+        icon.widthAnchor.constraint(equalToConstant: Zoom.size(64)).isActive = true
+        icon.heightAnchor.constraint(equalToConstant: Zoom.size(64)).isActive = true
 
         let name = NSTextField(labelWithString: (path as NSString).lastPathComponent)
-        name.font = .systemFont(ofSize: 13, weight: .semibold)
+        name.font = .systemFont(ofSize: Zoom.text(13), weight: .semibold)
         name.lineBreakMode = .byTruncatingMiddle
         let message = NSTextField(labelWithString: "No preview available")
-        message.font = .systemFont(ofSize: 13)
+        message.font = .systemFont(ofSize: Zoom.text(13))
         message.textColor = Colors.secondaryText
         let open = NSButton(title: "Open in Default App", target: self, action: #selector(openInDefaultApp(_:)))
 
@@ -35,8 +35,8 @@ final class UnsupportedFileView: NSView {
         NSLayoutConstraint.activate([
             stack.centerXAnchor.constraint(equalTo: centerXAnchor),
             stack.centerYAnchor.constraint(equalTo: centerYAnchor),
-            stack.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 20),
-            name.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -40)
+            stack.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: Zoom.size(20)),
+            name.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: Zoom.size(-40))
         ])
     }
 

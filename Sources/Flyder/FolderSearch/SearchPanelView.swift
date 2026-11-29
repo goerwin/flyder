@@ -21,7 +21,7 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
     override init(frame: NSRect) {
         super.init(frame: frame)
         field.placeholderString = "Search in folder"
-        field.font = .systemFont(ofSize: 13)
+        field.font = .systemFont(ofSize: Zoom.text(13))
         field.delegate = self
         field.sendsSearchStringImmediately = false
         field.sendsWholeSearchString = false
@@ -30,7 +30,7 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
             button.target = self
             button.action = #selector(search)
         }
-        summary.font = .systemFont(ofSize: 11)
+        summary.font = .systemFont(ofSize: Zoom.text(11))
         summary.textColor = Colors.secondaryText
         summary.lineBreakMode = .byTruncatingTail
         summary.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -42,8 +42,8 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         outline.style = .plain
         outline.selectionHighlightStyle = .none  // SelectionRowView draws it.
         outline.backgroundColor = .clear
-        outline.rowHeight = 22
-        outline.indentationPerLevel = 10
+        outline.rowHeight = Zoom.size(22)
+        outline.indentationPerLevel = Zoom.size(10)
         outline.dataSource = self
         outline.delegate = self
         outline.target = self
@@ -63,14 +63,14 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
             addSubview(view)
         }
         NSLayoutConstraint.activate([
-            field.topAnchor.constraint(equalTo: topAnchor, constant: 10),
-            field.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
-            field.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
-            options.topAnchor.constraint(equalTo: field.bottomAnchor, constant: 6),
+            field.topAnchor.constraint(equalTo: topAnchor, constant: Zoom.size(10)),
+            field.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Zoom.size(12)),
+            field.trailingAnchor.constraint(equalTo: trailingAnchor, constant: Zoom.size(-12)),
+            options.topAnchor.constraint(equalTo: field.bottomAnchor, constant: Zoom.size(6)),
             options.leadingAnchor.constraint(equalTo: field.leadingAnchor),
             options.trailingAnchor.constraint(lessThanOrEqualTo: field.trailingAnchor),
-            scrollView.topAnchor.constraint(equalTo: options.bottomAnchor, constant: 6),
-            scrollView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 1),
+            scrollView.topAnchor.constraint(equalTo: options.bottomAnchor, constant: Zoom.size(6)),
+            scrollView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Zoom.size(1)),
             scrollView.trailingAnchor.constraint(equalTo: trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: bottomAnchor)
         ])
@@ -83,7 +83,7 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         let button = NSButton(title: title, target: nil, action: nil)
         button.setButtonType(.pushOnPushOff)
         button.bezelStyle = .accessoryBarAction
-        button.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
+        button.font = .monospacedSystemFont(ofSize: Zoom.text(11), weight: .regular)
         button.toolTip = label
         button.setAccessibilityLabel(label)
         return button
@@ -207,8 +207,8 @@ private final class ResultCell: NSTableCellView {
         label.translatesAutoresizingMaskIntoConstraints = false
         addSubview(label)
         NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
-            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Zoom.size(2)),
+            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: Zoom.size(-8)),
             label.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
     }
@@ -219,8 +219,8 @@ private final class ResultCell: NSTableCellView {
     func show(file path: String, count: Int) {
         let name = (path as NSString).lastPathComponent
         let folder = (path as NSString).deletingLastPathComponent
-        let text = NSMutableAttributedString(string: name, attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.labelColor])
-        let muted: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: Colors.secondaryText]
+        let text = NSMutableAttributedString(string: name, attributes: [.font: NSFont.systemFont(ofSize: Zoom.text(12), weight: .medium), .foregroundColor: NSColor.labelColor])
+        let muted: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: Zoom.text(11)), .foregroundColor: Colors.secondaryText]
         if !folder.isEmpty { text.append(NSAttributedString(string: "  " + folder, attributes: muted)) }
         text.append(NSAttributedString(string: "  \(count)", attributes: muted))
         label.attributedStringValue = text
@@ -229,7 +229,7 @@ private final class ResultCell: NSTableCellView {
 
     func show(_ match: LineMatch) {
         let preview = match.preview()
-        let text = NSMutableAttributedString(string: preview.text, attributes: [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.labelColor])
+        let text = NSMutableAttributedString(string: preview.text, attributes: [.font: NSFont.systemFont(ofSize: Zoom.text(12)), .foregroundColor: NSColor.labelColor])
         for range in preview.ranges {
             let line = preview.text
             guard let start = line.index(line.startIndex, offsetBy: range.lowerBound, limitedBy: line.endIndex),
