@@ -202,6 +202,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] New File asks for a name, creates an empty file in the clicked folder (never overwriting) and opens it.
 - [ ] File > Rename File... (F2) and File > Delete File (moves it to the Trash) act on the active file (also in the palette). Trash has no shortcut in the editor, where Cmd+Delete deletes to the line start.
 - [ ] File > New File... (Cmd+Option+N, folder windows) first picks the folder from a list: the current file's folder, the folder used last time, the root ("/"), then every folder A-Z (typing filters them). Folders show as "/docs".
+- [ ] Dragging a file or folder in the sidebar moves it, like Cursor: onto a folder moves it inside, onto a file into that file's folder, below the rows to the root. The folder opens and the moved item is selected; open tabs and open folders follow it. A folder can't move into itself. Rows dragged out of the sidebar are files (Finder copies them; the editor opens them).
 - [ ] Rename edits the name in its row when the sidebar shows it (otherwise in a sheet), with the name before the extension selected and without moving the text. Return or clicking away renames, Escape cancels, and the keyboard goes back where it was. Open tabs follow a renamed file, or files inside a renamed folder.
 - [ ] Move to Trash asks no confirmation (it can be put back). Tabs of trashed files close, unless they have unsaved changes: those stay, marked "(deleted)", and saving recreates the file.
 

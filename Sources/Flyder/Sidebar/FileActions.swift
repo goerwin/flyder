@@ -79,6 +79,21 @@ struct FileActions {
         return true
     }
 
+    /// Moves the file or folder at `path` into `folder` (dragged in the sidebar). Errors are
+    /// shown. Returns false if it wasn't moved.
+    @discardableResult
+    func move(_ path: String, into folder: String, window: NSWindow, moved: (_ from: String, _ to: String) -> Void) -> Bool {
+        let destination = (folder as NSString).appendingPathComponent((path as NSString).lastPathComponent)
+        do {
+            try fileSystem.move(path, to: destination)
+            moved(path, destination)
+            return true
+        } catch {
+            window.presentError(error)
+            return false
+        }
+    }
+
     /// Moves `path` to the Trash. No confirmation: it can be put back from the Trash.
     func trash(_ path: String, window: NSWindow, trashed: (String) -> Void) {
         do {

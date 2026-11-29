@@ -157,6 +157,13 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             delegate?.workspaceDidChange(self)
         }
         sidebar.onFileAction = { [weak self] action in self?.perform(action, in: folderIndex) }
+        sidebar.onMove = { [weak self] path, folder in
+            guard let self, let window else { return false }
+            let target = folder.isEmpty ? folderIndex.folder : folderIndex.absolutePath(of: folder)
+            return fileActions.move(folderIndex.absolutePath(of: path), into: target, window: window) { source, destination in
+                moved(source, to: destination)
+            }
+        }
         sidebar.onRename = { [weak self] path, name in
             guard let self, let window else { return nil }
             var renamed: String?
@@ -224,6 +231,9 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     }
 
     private func moved(_ source: String, to destination: String) {
+        if let from = folderIndex?.relativePath(of: source), let to = folderIndex?.relativePath(of: destination) {
+            sidebar?.pathDidMove(from: from, to: to)
+        }
         delegate?.workspace(self, didMove: source, to: destination)
         reloadSidebar()
     }

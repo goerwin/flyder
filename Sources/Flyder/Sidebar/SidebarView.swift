@@ -23,6 +23,9 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
     /// An in-place rename was typed: the relative path and the new name. Returns the
     /// renamed relative path, or nil if it wasn't renamed (the old name comes back).
     var onRename: ((String, String) -> String?)?
+    /// A file or folder was dragged into a folder ("" is the root): relative paths. Returns
+    /// whether it moved.
+    var onMove: ((_ path: String, _ folder: String) -> Bool)?
     /// The set of expanded folders changed.
     var onExpandedChange: (() -> Void)?
     var onFileAction: ((FileAction) -> Void)?
@@ -94,6 +97,11 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
         }
         outline.menu = NSMenu()
         outline.menu?.delegate = self
+        // Only rows dragged inside the tree drop on it. Files from Finder fall through to
+        // the window, which opens them. Rows dragged out are files, for Finder or the editor.
+        outline.registerForDraggedTypes([.flyderSidebarItem])
+        outline.setDraggingSourceOperationMask(.move, forLocal: true)
+        outline.setDraggingSourceOperationMask(.copy, forLocal: false)
         outline.setAccessibilityLabel("Files")
         scrollView.contentView = clipView
         scrollView.documentView = outline
@@ -246,6 +254,14 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
 
     func focus() { window?.makeFirstResponder(outline) }
 
+    /// A file or folder (relative paths) was renamed or moved: folders open inside it stay open.
+    func pathDidMove(from source: String, to destination: String) {
+        let moved = Set(expanded.map { PathMove.moved($0, from: source, to: destination) ?? $0 })
+        guard moved != expanded else { return }
+        expanded = moved
+        onExpandedChange?()
+    }
+
     /// Edits the name of `path` (relative) in its row, like Cursor. The part before the
     /// extension starts selected; Return or clicking away renames, Escape cancels.
     /// Returns false when the row can't be shown (e.g. the sidebar is hidden).
@@ -375,6 +391,50 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
         }
     }
 
+    // MARK: Drag and drop
+
+    func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> NSPasteboardWriting? {
+        guard let item = item as? Item else { return nil }
+        let pasteboardItem = NSPasteboardItem()
+        pasteboardItem.setString(item.node.path, forType: .flyderSidebarItem)
+        pasteboardItem.setString(URL(fileURLWithPath: (folder as NSString).appendingPathComponent(item.node.path)).absoluteString, forType: .fileURL)
+        return pasteboardItem
+    }
+
+    func outlineView(
+        _ outlineView: NSOutlineView, validateDrop info: NSDraggingInfo, proposedItem item: Any?, proposedChildIndex index: Int
+    ) -> NSDragOperation {
+        guard let path = draggedPath(info) else { return [] }
+        // Onto a file or between rows: into the folder holding them, highlighted as a whole.
+        let target = dropFolder(for: item as? Item, between: index != NSOutlineViewDropOnItemIndex)
+        guard FileTree.moveDestination(of: path, into: target) != nil else { return [] }
+        outlineView.setDropItem(target.isEmpty ? nil : itemsByPath[target], dropChildIndex: NSOutlineViewDropOnItemIndex)
+        return .move
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, acceptDrop info: NSDraggingInfo, item: Any?, childIndex index: Int) -> Bool {
+        let folder = (item as? Item)?.node.path ?? ""
+        guard let path = draggedPath(info), let destination = FileTree.moveDestination(of: path, into: folder),
+              onMove?(path, folder) == true else { return false }
+        // Like Cursor: the folder opens and the moved item is selected once the tree reloads.
+        if !folder.isEmpty { expanded.insert(folder) }
+        selectAfterReload = destination
+        return true
+    }
+
+    private func draggedPath(_ info: NSDraggingInfo) -> String? {
+        guard info.draggingSource as? NSOutlineView === outline else { return nil }
+        return info.draggingPasteboard.string(forType: .flyderSidebarItem)
+    }
+
+    /// The folder a drop on `item` goes into: a folder itself, or a file's folder.
+    /// `between`: the drop is between rows, and `item` is their parent.
+    private func dropFolder(for item: Item?, between: Bool) -> String {
+        guard let item else { return "" }
+        if between || item.node.isFolder { return item.node.path }
+        return (item.node.path as NSString).deletingLastPathComponent
+    }
+
     func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool {
         (item as? Item)?.node.isFolder == true
     }
@@ -411,6 +471,11 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
             self.node = node
         }
     }
+}
+
+extension NSPasteboard.PasteboardType {
+    /// A row dragged inside the sidebar: its relative path.
+    static let flyderSidebarItem = NSPasteboard.PasteboardType("com.goerwin.Flyder.sidebar-item")
 }
 
 @MainActor

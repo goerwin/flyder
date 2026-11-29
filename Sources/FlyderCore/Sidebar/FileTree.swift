@@ -89,6 +89,16 @@ public enum FileTree {
         return parts.indices.map { parts[...$0].joined(separator: "/") }
     }
 
+    /// Where `path` goes when dragged into `folder` ("" is the root), all relative.
+    /// nil when the move makes no sense: into itself or a folder inside it, or where it already is.
+    public static func moveDestination(of path: String, into folder: String) -> String? {
+        if folder == path || folder.hasPrefix(path + "/") { return nil }
+        let parent = (path as NSString).deletingLastPathComponent
+        if parent == folder { return nil }
+        let name = (path as NSString).lastPathComponent
+        return folder.isEmpty ? name : folder + "/" + name
+    }
+
     private static func finderOrder(_ a: String, _ b: String) -> Bool {
         a.localizedStandardCompare(b) == .orderedAscending
     }

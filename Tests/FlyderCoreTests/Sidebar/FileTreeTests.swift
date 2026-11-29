@@ -38,4 +38,14 @@ final class FileTreeTests: XCTestCase {
         XCTAssertEqual(FileTree.ancestors(of: "a/b/c.md"), ["a", "a/b"])
         XCTAssertEqual(FileTree.ancestors(of: "c.md"), [])
     }
+
+    func testDraggedItemsMoveIntoTheTargetFolderUnlessThatMakesNoSense() {
+        XCTAssertEqual(FileTree.moveDestination(of: "a/b.md", into: "c"), "c/b.md")
+        XCTAssertEqual(FileTree.moveDestination(of: "a/b.md", into: ""), "b.md", "the root folder")
+        XCTAssertEqual(FileTree.moveDestination(of: "a", into: "ab"), "ab/a", "a sibling whose name starts the same")
+        XCTAssertNil(FileTree.moveDestination(of: "a/b.md", into: "a"), "already there")
+        XCTAssertNil(FileTree.moveDestination(of: "b.md", into: ""), "already at the root")
+        XCTAssertNil(FileTree.moveDestination(of: "a", into: "a"), "into itself")
+        XCTAssertNil(FileTree.moveDestination(of: "a", into: "a/x"), "into a folder inside itself")
+    }
 }
