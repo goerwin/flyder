@@ -16,6 +16,11 @@ def file_menu(item): front(); ui(f'click menu item "{item}" of menu "File" of me
 def clipboard(): return sh("pbpaste")
 def copied_path(): return os.path.realpath(clipboard())  # Flyder shows /private/tmp as /tmp
 
+def close_finder_window():
+    """Closes Finder's front window and waits for Flyder to be in front: keys sent before would go to Finder."""
+    osa('tell application "System Events" to tell process "Finder" to keystroke "w" using command down')
+    front(); wait_until(lambda: osa('tell application "System Events" to get name of first process whose frontmost is true') == "Flyder")
+
 saved_clipboard = clipboard()
 F = os.path.realpath(f"{E}/actions")
 sh("rm", "-rf", F)
@@ -62,9 +67,7 @@ def finder():
     path = osa('tell application "Finder" to get POSIX path of (item 1 of (get selection as alias list))')
     return os.path.realpath(path.rstrip("/")) if path else ""
 check("Reveal in Finder selects the file in Finder", lambda: finder() == os.path.realpath(f"{F}/docs/a.md"), finder)
-osa('tell application "System Events" to tell process "Finder" to keystroke "w" using command down')
-# Keys sent while Finder is still in front would go to it.
-front(); wait_until(lambda: osa('tell application "System Events" to get name of first process whose frontmost is true') == "Flyder")
+close_finder_window()
 
 # With the sidebar focused, they act on its selected row instead of the tab, like VS Code.
 keys("e", "command down, shift down"); key_code(123)  # Left: from a.md to its folder
@@ -72,7 +75,7 @@ keys("c", "command down, option down")
 check("with the sidebar focused, Opt+Cmd+C copies the selected folder's path", lambda: copied_path() == f"{F}/docs", lambda: clipboard())
 keys("r", "command down, option down"); time.sleep(1.0)
 check("and Opt+Cmd+R reveals the folder, not the tab's file", lambda: finder() == os.path.realpath(f"{F}/docs"), finder)
-osa('tell application "System Events" to tell process "Finder" to keystroke "w" using command down')
+close_finder_window()
 keys("e", "command down")
 keys("c", "command down, option down")
 check("back in the editor, Opt+Cmd+C copies the tab's file again", lambda: copied_path() == f"{F}/docs/a.md", lambda: clipboard())
