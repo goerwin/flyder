@@ -772,12 +772,30 @@ final class EditorTextView: NSTextView, EditorActions {
     /// - Parameter asUndoStep: false for typing (Enter), which undoes together with the typing around it.
     private func apply(_ edit: TextEdit?, asUndoStep: Bool = true) {
         guard isEditable, let edit else { return }
-        if asUndoStep { breakUndoCoalescing() }
+        // The caret stays at the same end of the selection, like VS Code. (Read before the
+        // edit: AppKit moves the selection with the text.)
+        let headFirst = cursor.head < cursor.anchor
+        // Before AppKit registers the text's undo, so undo runs it after the text's.
+        if asUndoStep { registerCursorUndo(cursor) }
         guard shouldChangeText(in: edit.range, replacementString: edit.text) else { return }
         scrollingSmoothly {
             textStorage?.replaceCharacters(in: edit.range, with: NSAttributedString(string: edit.text, attributes: typingAttributes))
             didChangeText()
-            setSelectedRange(edit.selection)
+            let selection = edit.selection
+            setCursor(Cursor(anchor: headFirst ? NSMaxRange(selection) : selection.location, head: headFirst ? selection.location : NSMaxRange(selection)), stillSelecting: false)
+        }
+        if asUndoStep { registerCursorUndo(cursor) }
+    }
+
+    /// Undo and redo put the caret back where it was, like VS Code (AppKit restores only the
+    /// text). Registered before an edit (run last on undo: the caret before it) and after it
+    /// (run last on redo: the caret after it); each run registers its own way back.
+    private func registerCursorUndo(_ target: Cursor) {
+        undoManager?.registerUndo(withTarget: self) { view in
+            MainActor.assumeIsolated {
+                view.registerCursorUndo(view.cursor)
+                view.setCursor(target, stillSelecting: false)
+            }
         }
     }
 

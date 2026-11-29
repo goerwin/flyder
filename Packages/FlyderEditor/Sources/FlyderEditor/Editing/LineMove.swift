@@ -47,10 +47,14 @@ enum LineMove {
             let nextHasNewline = nextText.hasSuffix("\n")
             let moved = nextHasNewline ? nextText + blockText : nextText + "\n" + String(blockText.dropLast())
             let shift = (nextText as NSString).length + (nextHasNewline ? 0 : 1)
+            // Below a last line without a newline, the block loses its own: a selection that
+            // took it ends at the text's end instead.
+            let start = selection.location + shift
+            let end = min(start + selection.length, block.location + (moved as NSString).length)
             return TextEdit(
                 range: NSRange(location: block.location, length: block.length + next.length),
                 text: moved,
-                selection: NSRange(location: selection.location + shift, length: selection.length)
+                selection: NSRange(location: start, length: end - start)
             )
         }
     }

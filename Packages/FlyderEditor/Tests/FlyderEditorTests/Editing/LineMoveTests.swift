@@ -41,6 +41,7 @@ final class LineMoveTests: XCTestCase {
 
     func testALineMovesBelowTheLastLineWithoutANewline() {
         XCTAssertEqual(move("o|ne\ntwo", .down), "two\no|ne")
+        XCTAssertEqual(move("a\n[b\n]c", .down), "a\nc\n[b]", "the selected newline is gone, so the selection stops at the end")
     }
 
     func testNothingMovesPastTheTopOrBottom() {
