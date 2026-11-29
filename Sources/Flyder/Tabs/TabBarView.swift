@@ -100,6 +100,9 @@ final class TabBarView: NSView {
                 return view
             }
             let view = TabItemView(item: item)
+            // A real size before its first layout: at zero width its title, close button and
+            // insets can't fit. `layoutTabs` gives it its place.
+            view.frame.size = NSSize(width: Self.maxTabWidth, height: bounds.height)
             view.onSelect = { [weak self, unowned view] in self?.onSelect?(view.item.id) }
             view.onClose = { [weak self, unowned view] in self?.onClose?(view.item.id) }
             view.onPromote = { [weak self, unowned view] in self?.onPromote?(view.item.id) }
