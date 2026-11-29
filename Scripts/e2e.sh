@@ -12,6 +12,7 @@ swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/click.swift" -o "$FLYDER_E2E_DIR/c
 swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/drag.swift" -o "$FLYDER_E2E_DIR/drag"
 swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/text_styles.swift" -o "$FLYDER_E2E_DIR/text_styles"
 swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/mouse.swift" -o "$FLYDER_E2E_DIR/mouse"
+swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/caret_place.swift" -o "$FLYDER_E2E_DIR/caret_place"
 swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/driver.swift" -o "$FLYDER_E2E_DIR/driver"
 /usr/bin/killall Flyder >/dev/null 2>&1 || true
 # The suites use their own session and config; a run must never change the real ones.

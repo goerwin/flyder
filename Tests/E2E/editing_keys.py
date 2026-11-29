@@ -92,7 +92,8 @@ check("Cmd+Option+F replaces in the file, like VS Code", lambda: text() == "cow 
 
 PAGE_DOWN, PAGE_UP = 121, 116
 code(53)  # close the replace bar so keys reach the editor
-load("".join(f"line {i}\n" for i in range(300)))
+LINES = "".join(f"line {i}\n" for i in range(300))
+load(LINES)
 code(126, "command down")  # start of the text
 code(PAGE_DOWN)
 check("Page Down moves the caret a page down, like VS Code", lambda: selection()[0] > 100 and selection()[1] == 0, selection)
@@ -100,5 +101,21 @@ code(PAGE_UP)
 check("Page Up moves it back up", lambda: selection() == (0, 0), lambda: selection())
 code(PAGE_DOWN, "shift down")
 check("Shift+Page Down selects a page", lambda: selection()[0] == 0 and selection()[1] > 100, lambda: selection())
+
+def place(offset):
+    """Points between the caret's line at `offset` and the editor's top and bottom, and the line height."""
+    front(); return tuple(map(int, sh(f"{E}/caret_place", str(offset)).split("\t")))
+code(126, "command down")
+for _ in range(40): code(125, "shift down")
+def head(): return sum(selection())
+check("Moving the caret down keeps 5 lines in view below it, like Cursor",
+      lambda: head() == LINES.index("line 40") and place(head())[1] >= 4 * place(head())[2], lambda: (head(), place(head())))
+for _ in range(30): code(126, "shift down")  # up to line 10, past the top of the view
+check("Moving it up keeps lines in view above it",
+      lambda: head() == LINES.index("line 10") and place(head())[0] >= 3 * place(head())[2], lambda: (head(), place(head())))
+code(125, "command down")
+check("Cmd+Down scrolls to the end", lambda: selection()[0] == len(LINES) and place(selection()[0])[1] >= 0, lambda: (selection(), place(selection()[0])))
+code(126, "command down")
+check("Cmd+Up scrolls back to the top", lambda: selection() == (0, 0) and place(0)[0] < place(0)[2], lambda: place(0))
 
 finish()

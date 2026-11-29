@@ -21,19 +21,115 @@ final class EditorTextView: NSTextView {
               let lineHeight = defaultParagraphStyle?.minimumLineHeight, lineHeight > 0 else { return }
         // A screenful of lines, less one so the last line stays in view.
         let lines = max(Int(clipView.bounds.height / lineHeight) - 1, 1)
-        let origin = clipView.bounds.origin
-        for _ in 0..<lines {
-            switch (down, select) {
-            case (true, false): moveDown(nil)
-            case (false, false): moveUp(nil)
-            case (true, true): moveDownAndModifySelection(nil)
-            case (false, true): moveUpAndModifySelection(nil)
+        let origin = scrollDestination
+        withoutScrolling {
+            for _ in 0..<lines {
+                switch (down, select) {
+                case (true, false): moveDown(nil)
+                case (false, false): moveUp(nil)
+                case (true, true): moveDownAndModifySelection(nil)
+                case (false, true): moveUpAndModifySelection(nil)
+                }
             }
         }
         let maxY = max(frame.height - clipView.bounds.height, 0)
         let y = min(max(origin.y + CGFloat(down ? lines : -lines) * lineHeight, 0), maxY)
-        clipView.scroll(to: NSPoint(x: origin.x, y: y))
+        scrollSmoothly(to: NSPoint(x: origin.x, y: y))
+    }
+
+    // MARK: Smooth keyboard scrolling, like VS Code
+
+    /// Lines kept in view past the caret when the keyboard moves it.
+    private static let caretMargin: CGFloat = 5
+
+    private struct ScrollAnimation {
+        var from: NSPoint, to: NSPoint, start: CFTimeInterval
+        /// Where the last frame left the view: anything else means something else scrolled it.
+        var current: NSPoint
+    }
+    private var scrollAnimation: ScrollAnimation?
+    private var scrollLink: CADisplayLink?
+    private var isScrollingSmoothly = false
+
+    /// Where the view is, or where an ongoing smooth scroll is headed.
+    private var scrollDestination: NSPoint {
+        scrollAnimation?.to ?? enclosingScrollView?.contentView.bounds.origin ?? .zero
+    }
+
+    /// Runs `command` and undoes any scrolling AppKit does in it (it jumps to the caret).
+    private func withoutScrolling(_ command: () -> Void) {
+        guard let clipView = enclosingScrollView?.contentView else { return command() }
+        let origin = clipView.bounds.origin
+        command()
+        if clipView.bounds.origin != origin { clipView.scroll(to: origin) }
+    }
+
+    /// Runs a keyboard command, then scrolls smoothly to show the caret (the end of the
+    /// selection that moved) with `caretMargin` lines around it, like VS Code.
+    private func scrollingSmoothly(_ command: () -> Void) {
+        guard !isScrollingSmoothly, let clipView = enclosingScrollView?.contentView else { return command() }
+        isScrollingSmoothly = true
+        defer { isScrollingSmoothly = false }
+        let before = selectedRange(), origin = clipView.bounds.origin
+        command()
+        let after = selectedRange(), jumped = clipView.bounds.origin
+        if jumped != origin { clipView.scroll(to: origin) }
+        guard after != before || jumped != origin,
+              let lineHeight = defaultParagraphStyle?.minimumLineHeight,
+              let caret = caretRect(at: after.location != before.location ? after.location : NSMaxRange(after)) else { return }
+        let y = CaretScroll.target(
+            caret: caret.minY...caret.maxY, top: scrollDestination.y, height: clipView.bounds.height,
+            contentHeight: frame.height, margin: Self.caretMargin * lineHeight
+        )
+        // Sideways, AppKit's own reveal (for unwrapped lines) is kept.
+        scrollSmoothly(to: NSPoint(x: jumped.x, y: y))
+    }
+
+    /// The caret's line rectangle at `offset`, in view coordinates.
+    private func caretRect(at offset: Int) -> NSRect? {
+        guard let layout = textLayoutManager, let content = layout.textContentManager,
+              let location = content.location(content.documentRange.location, offsetBy: offset) else { return nil }
+        var rect: NSRect?
+        layout.enumerateTextSegments(in: NSTextRange(location: location), type: .standard, options: [.rangeNotRequired]) { _, frame, _, _ in
+            rect = frame
+            return false
+        }
+        let origin = textContainerOrigin
+        return rect.map { $0.offsetBy(dx: origin.x, dy: origin.y) }
+    }
+
+    private func scrollSmoothly(to target: NSPoint) {
+        guard let clipView = enclosingScrollView?.contentView else { return }
+        let origin = clipView.bounds.origin
+        guard target != scrollDestination || scrollAnimation == nil && target != origin else { return }
+        scrollAnimation = ScrollAnimation(from: origin, to: target, start: CACurrentMediaTime(), current: origin)
+        if scrollLink == nil {
+            let link = displayLink(target: self, selector: #selector(stepScrollAnimation(_:)))
+            link.add(to: .main, forMode: .common)
+            scrollLink = link
+        }
+    }
+
+    @objc private func stepScrollAnimation(_ link: CADisplayLink) {
+        guard let clipView = enclosingScrollView?.contentView, var animation = scrollAnimation,
+              clipView.bounds.origin == animation.current else { return stopScrollAnimation() }
+        let progress = (link.targetTimestamp - animation.start) / CaretScroll.duration
+        let size = clipView.bounds.size
+        let point = NSPoint(
+            x: CaretScroll.position(from: animation.from.x, to: animation.to.x, viewport: size.width, progress: progress),
+            y: CaretScroll.position(from: animation.from.y, to: animation.to.y, viewport: size.height, progress: progress)
+        )
+        clipView.scroll(to: point)
         enclosingScrollView?.reflectScrolledClipView(clipView)
+        animation.current = clipView.bounds.origin
+        scrollAnimation = animation
+        if progress >= 1 { stopScrollAnimation() }
+    }
+
+    private func stopScrollAnimation() {
+        scrollLink?.invalidate()
+        scrollLink = nil
+        scrollAnimation = nil
     }
 
     /// macOS doesn't check the menu for Option or Control shortcuts without Command
@@ -48,10 +144,12 @@ final class EditorTextView: NSTextView {
         // Home / End move to the line start / end, like VS Code (macOS only scrolls).
         if modifiers.subtracting(.shift).isEmpty, event.keyCode == 115 || event.keyCode == 119 {
             let extend = modifiers.contains(.shift)
-            if event.keyCode == 115 {
-                extend ? moveToBeginningOfLineAndModifySelection(nil) : moveToBeginningOfLine(nil)
-            } else {
-                extend ? moveToEndOfLineAndModifySelection(nil) : moveToEndOfLine(nil)
+            scrollingSmoothly {
+                if event.keyCode == 115 {
+                    extend ? moveToBeginningOfLineAndModifySelection(nil) : moveToBeginningOfLine(nil)
+                } else {
+                    extend ? moveToEndOfLineAndModifySelection(nil) : moveToEndOfLine(nil)
+                }
             }
             return
         }
@@ -65,6 +163,10 @@ final class EditorTextView: NSTextView {
     private var selectionHead: (offset: Int, range: NSRange)?
 
     override func doCommand(by selector: Selector) {
+        scrollingSmoothly { run(selector) }
+    }
+
+    private func run(_ selector: Selector) {
         switch selector {
         case #selector(moveWordLeft(_:)), #selector(moveWordBackward(_:)): moveByWord(left: true, extend: false)
         case #selector(moveWordRight(_:)), #selector(moveWordForward(_:)): moveByWord(left: false, extend: false)
@@ -113,7 +215,6 @@ final class EditorTextView: NSTextView {
         } else {
             setSelectedRange(NSRange(location: target, length: 0))
         }
-        scrollRangeToVisible(NSRange(location: target, length: 0))
     }
 
     private func deleteByWord(left: Bool) {
@@ -327,9 +428,7 @@ final class EditorTextView: NSTextView {
 
     /// Cmd+L, like VS Code: selects the whole line, and the next one on each press.
     override func selectLine(_ sender: Any?) {
-        let selection = LineEdits.selectLine(selectedRange(), in: string)
-        setSelectedRange(selection)
-        scrollRangeToVisible(selection)
+        scrollingSmoothly { setSelectedRange(LineEdits.selectLine(selectedRange(), in: string)) }
     }
 
     /// Applies `edit` as one undo step that restores the old selection.
@@ -338,10 +437,11 @@ final class EditorTextView: NSTextView {
         guard isEditable, let edit else { return }
         if asUndoStep { breakUndoCoalescing() }
         guard shouldChangeText(in: edit.range, replacementString: edit.text) else { return }
-        textStorage?.replaceCharacters(in: edit.range, with: NSAttributedString(string: edit.text, attributes: typingAttributes))
-        didChangeText()
-        setSelectedRange(edit.selection)
-        scrollRangeToVisible(edit.selection)
+        scrollingSmoothly {
+            textStorage?.replaceCharacters(in: edit.range, with: NSAttributedString(string: edit.text, attributes: typingAttributes))
+            didChangeText()
+            setSelectedRange(edit.selection)
+        }
     }
 
     // MARK: File drags
