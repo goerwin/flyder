@@ -188,6 +188,8 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
     /// Replaces the tree, keeping expanded folders, the highlighted file and the scroll position.
     func show(_ tree: [FileNode]) {
         guard !isRenaming else { return pendingTree = tree }
+        // While the tree has the keyboard, the row the user is on stays selected.
+        let keyboardPath = window?.firstResponder === outline ? (outline.item(atRow: outline.selectedRow) as? Item)?.node.path : nil
         let scroll = scrollView.contentView.bounds.origin
         itemsByPath = [:]
         roots = items(listed: tree, in: "")
@@ -210,16 +212,20 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
         clipView.scroll(to: clipView.constrainBoundsRect(NSRect(origin: scroll, size: clipView.bounds.size)).origin)
         scrollView.reflectScrolledClipView(scrollView.contentView)
         reveal(revealed, scroll: isNew, expand: isNew)
-        if let path = selectAfterReload, let item = itemsByPath[path] {
-            selectAfterReload = nil
-            let row = outline.row(forItem: item)
-            if row >= 0 { outline.selectRowIndexes([row], byExtendingSelection: false) }
+        for path in [selectAfterReload, keyboardPath].compactMap({ $0 }) {
+            guard let item = itemsByPath[path], case let row = outline.row(forItem: item), row >= 0 else { continue }
+            if path == selectAfterReload { selectAfterReload = nil }
+            outline.selectRowIndexes([row], byExtendingSelection: false)
+            break
         }
     }
 
     /// Highlights the active file: expands its folders and scrolls it into view.
     func reveal(_ path: String?, scroll: Bool = true, expand: Bool = true) {
-        guard path != revealedPath else { return }
+        // The same file again: nothing to do, unless the selection moved off it while the
+        // tree didn't have the keyboard (a reload). With the keyboard, the user's row stays.
+        let selected = (outline.item(atRow: outline.selectedRow) as? Item)?.node.path
+        guard path != revealedPath || window?.firstResponder !== outline && path != nil && selected != path else { return }
         revealedPath = path
         guard let path, itemsByPath[path] != nil || expand else {
             needsReveal = path != nil

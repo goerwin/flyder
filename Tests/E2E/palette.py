@@ -124,7 +124,7 @@ key_code(116)  # Page Up
 check("Page Up moves it back", lambda: selected_row() == 0, lambda: selected_row())
 key_code(53)
 
-keys("p", "command down"); recent_before = results().split(", ")[:3]; key_code(53)
+keys("p", "command down"); recent_before = wait_until(lambda: results().split(", ")[:3] if results() else None); key_code(53)
 close_app(); open_app(); wait_launched()
 keys("p", "command down")
 check("F27 Cmd+P keeps its recent files after quitting", lambda: results().split(", ")[:3] == recent_before, lambda: (results(), recent_before))

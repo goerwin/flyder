@@ -58,6 +58,11 @@ page(121)
 check("Page Down in the sidebar moves the selection a page down", lambda: selected() == rows()[-1], lambda: selected())
 page(116)
 check("Page Up moves it back up", lambda: selected() == first_row, lambda: selected())
+select_row = lambda name: osa(f'tell application "System Events" to tell process "Flyder" to select row {rows().index(name) + 1} of {OUTLINE}')
+select_row("src"); time.sleep(0.3)
+open(f"{P}/added.md", "w").write("new")  # the tree reloads
+check("a reload keeps the row picked with the keyboard, not the open file", lambda: "added.md" in rows() and selected() == "src", lambda: (rows(), selected()), timeout=8)
+os.remove(f"{P}/added.md"); wait_until(lambda: "added.md" not in rows())
 def select(name): osa(f'tell application "System Events" to tell process "Flyder" to select row {rows().index(name) + 1} of {OUTLINE}'); time.sleep(0.3)
 def selection_color(name):
     """The selection background's color at the left of `name`'s row."""

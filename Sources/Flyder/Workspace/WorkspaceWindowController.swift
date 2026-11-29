@@ -262,7 +262,11 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     func diskDidChange(in changed: [String]) {
         checkDisk()
         guard let folder else { return }
-        let real = URL(fileURLWithPath: folder).resolvingSymlinksInPath().path
+        // Not `resolvingSymlinksInPath`: it drops "/private" (/tmp, /var), which file events keep.
+        let real = realpath(folder, nil).map { path in
+            defer { free(path) }
+            return String(cString: path)
+        } ?? folder
         // Git's own bookkeeping changes all the time and never shows in the tree.
         if changed.contains(where: { DisplayPath.relative($0, to: real) != nil && !$0.contains("/.git/") && !$0.hasSuffix("/.git") }) {
             reloadSidebar()

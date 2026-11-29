@@ -44,6 +44,7 @@ check("F26 a trashed file with unsaved changes keeps its tab, marked deleted", l
 keys("s", "command down")
 check("F26 saving a deleted file recreates it", lambda: os.path.exists(f"{F}/notes/new.md") and "new.md" in tabs(), lambda: tabs())
 
+wait_until(lambda: "new.md" in rows())  # its row comes back; wait, so rows don't shift under the click
 menu_on("renamed.md", "Move to Trash")
 check("F26 a trashed file without unsaved changes closes its tab", lambda: tabs() == ["new.md"], lambda: tabs())
 
