@@ -4,10 +4,21 @@ import Foundation
 /// touch. The only state carried between lines is the open code fence, if any.
 /// Ranges are UTF-16, like AppKit text.
 public enum Markdown {
-    public enum Style: Equatable, Sendable {
+    public enum Style: Hashable, Sendable {
         /// Markup characters: "#", "**", "`", ">", fences, link brackets and URLs.
         case syntax
-        case heading, strong, emphasis, code, link, listMarker, quote
+        /// A heading line; `level` is the number of "#" (1-6).
+        case heading(level: Int)
+        /// Inline code (code blocks are a `Block`, their text isn't styled).
+        case code
+        case strong, emphasis, link, listMarker, quote
+    }
+
+    /// What a whole line is part of, drawn behind its text.
+    public enum Block: String, Sendable {
+        /// A fenced code block: its opening fence, a line inside it, its closing fence.
+        case codeStart, code, codeEnd
+        case quote
     }
 
     public struct Span: Equatable, Sendable {
@@ -25,6 +36,13 @@ public enum Markdown {
         public var spans: [Span]
         /// The code fence still open after this line ("```" or "~~~~"), or nil.
         public var fence: String?
+        public var block: Block?
+
+        public init(spans: [Span], fence: String?, block: Block? = nil) {
+            self.spans = spans
+            self.fence = fence
+            self.block = block
+        }
     }
 
     /// Styles one line (with or without its newline) that starts inside `fence`, if any.
@@ -38,29 +56,32 @@ public enum Markdown {
         if let fence {
             if let close = match(Pattern.fenceClose), let marker = Range(close.range(at: 1), in: text),
                text[marker].first == fence.first, text[marker].count >= fence.count {
-                return Line(spans: [Span(content, .syntax)], fence: nil)
+                return Line(spans: [Span(content, .syntax)], fence: nil, block: .codeEnd)
             }
-            return Line(spans: content.length > 0 ? [Span(content, .code)] : [], fence: fence)
+            return Line(spans: [], fence: fence, block: .code)
         }
         if let open = match(Pattern.fenceOpen), let marker = Range(open.range(at: 1), in: text) {
-            return Line(spans: [Span(content, .syntax)], fence: String(text[marker]))
+            return Line(spans: [Span(content, .syntax)], fence: String(text[marker]), block: .codeStart)
         }
         if match(Pattern.thematicBreak) != nil {
             return Line(spans: [Span(content, .syntax)], fence: nil)
         }
 
         var spans: [Span] = []
+        var block: Block?
         if let heading = match(Pattern.heading) {
-            spans.append(Span(content, .heading))
-            spans.append(Span(heading.range(at: 1), .syntax))
+            let marker = heading.range(at: 1)
+            spans.append(Span(content, .heading(level: marker.length)))
+            spans.append(Span(marker, .syntax))
         } else if let quote = match(Pattern.quote) {
             spans.append(Span(content, .quote))
             spans.append(Span(quote.range(at: 1), .syntax))
+            block = .quote
         } else if let list = match(Pattern.listMarker) {
             spans.append(Span(list.range(at: 1), .listMarker))
         }
         spans += inline(text, in: content)
-        return Line(spans: spans, fence: nil)
+        return Line(spans: spans, fence: nil, block: block)
     }
 
     /// Code spans, bold, italics and links inside a line. Nothing inside code is styled.

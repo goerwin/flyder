@@ -27,7 +27,8 @@ check("F19 .md files highlight headings, emphasis and code",
 
 key_code(126, "command down"); keys("```"); key_code(36)  # a fence at the top
 time.sleep(0.3)
-check("F19 typing a code fence turns the lines below into code", lambda: style("Title") == code and style("slanted") == code, lambda: (style("Title"), style("slanted")))
+# Code block text is plain (on a band drawn behind it): no heading or italics inside.
+check("F19 typing a code fence turns the lines below into code", lambda: style("Title") == plain and style("slanted") == plain, lambda: (style("Title"), style("slanted")))
 keys("z", "command down"); keys("z", "command down")
 check("F19 removing it restores them", lambda: text().startswith("# Title") and style("Title")[1] in BOLD and style("slanted")[1] == "RegularItalic", lambda: (text()[:10], style("Title"), style("slanted")))
 

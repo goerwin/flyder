@@ -149,8 +149,22 @@ final class EditorTextView: NSTextView {
     var lineNumberFont = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular) {
         didSet { updateGutter() }
     }
+    /// A line's height for `font`: 1.4 times its natural height, like VS Code's spacing.
+    static func lineHeight(for font: NSFont) -> CGFloat {
+        (naturalHeight(for: font) * 1.4).rounded()
+    }
+
+    /// How far a line's text is drawn above where TextKit places it, to sit in the middle.
+    static func lift(for font: NSFont, lineHeight: CGFloat) -> CGFloat {
+        ((lineHeight - naturalHeight(for: font)) / 2).rounded()
+    }
+
+    private static let measurer = NSLayoutManager()
+    private static func naturalHeight(for font: NSFont) -> CGFloat { measurer.defaultLineHeight(for: font) }
+
     /// How far each line's text is drawn above where TextKit places it: TextKit puts a line's
-    /// extra height above the text, and this moves the text to the middle of its line.
+    /// extra height above the text, and this moves the text to the middle of its line. Lines
+    /// with their own font and height (Markdown headings) get their own.
     var textLift: CGFloat = 0 {
         didSet {
             guard textLift != oldValue, let layout = textLayoutManager else { return }
@@ -179,7 +193,9 @@ final class EditorTextView: NSTextView {
     }
 
     @objc private func storageDidProcessEditing(_ notification: Notification) {
-        guard let storage = notification.object as? NSTextStorage, storage.editedMask.contains(.editedCharacters) else { return }
+        guard let storage = notification.object as? NSTextStorage else { return }
+        // Styling alone (Markdown headings) can change line heights, so the numbers move.
+        guard storage.editedMask.contains(.editedCharacters) else { return redrawLineNumbers() }
         let lineCount = lineIndex.lineCount
         // `mutableString`, not `string`: bridging `string` copies the whole text.
         lineIndex.update(editedRange: storage.editedRange, changeInLength: storage.changeInLength, in: storage.mutableString)
@@ -267,11 +283,11 @@ final class EditorTextView: NSTextView {
         let currentLine = lineIndex.line(at: selectedRange().location)
         let ascender = lineNumberFont.ascender
 
-        func draw(_ line: Int, baseline: CGFloat) {
+        func draw(_ line: Int, baseline: CGFloat, lift: CGFloat) {
             let color: NSColor = line == currentLine ? .secondaryLabelColor : .tertiaryLabelColor
             let number = NSAttributedString(string: String(line), attributes: [.font: lineNumberFont, .foregroundColor: color])
             let x = origin.x - Self.gutterGap - number.size().width
-            number.draw(at: NSPoint(x: x, y: origin.y + baseline - textLift - ascender))
+            number.draw(at: NSPoint(x: x, y: origin.y + baseline - lift - ascender))
         }
 
         // Starts at the line at the top of `rect`; only laid-out (visible) lines are drawn.
@@ -281,13 +297,14 @@ final class EditorTextView: NSTextView {
             if frame.minY + origin.y > rect.maxY { return false }
             guard frame.maxY + origin.y >= rect.minY, let first = fragment.textLineFragments.first else { return true }
             let line = lineIndex.line(at: content.offset(from: documentStart, to: fragment.rangeInElement.location))
-            draw(line, baseline: frame.minY + first.typographicBounds.minY + first.glyphOrigin.y)
+            let lift = (fragment as? LiftedTextLayoutFragment)?.lift ?? textLift
+            draw(line, baseline: frame.minY + first.typographicBounds.minY + first.glyphOrigin.y, lift: lift)
             // After a final newline, the empty last line is an extra line in the last fragment.
             // Its own reported position is a line too low, so it's placed right under the line above.
             let lines = fragment.textLineFragments
             if lines.count > 1, let last = lines.last, last.characterRange.length == 0, line + 1 == lineIndex.lineCount {
                 let above = lines[lines.count - 2]
-                draw(line + 1, baseline: frame.minY + above.typographicBounds.maxY + above.glyphOrigin.y)
+                draw(line + 1, baseline: frame.minY + above.typographicBounds.maxY + above.glyphOrigin.y, lift: textLift)
             }
             return true
         }
@@ -432,21 +449,68 @@ extension EditorTextView: @MainActor NSTextLayoutManagerDelegate {
     func textLayoutManager(_ textLayoutManager: NSTextLayoutManager, textLayoutFragmentFor location: NSTextLocation, in textElement: NSTextElement) -> NSTextLayoutFragment {
         let fragment = LiftedTextLayoutFragment(textElement: textElement, range: textElement.elementRange)
         fragment.lift = textLift
+        guard let text = (textElement as? NSTextParagraph)?.attributedString, text.length > 0 else { return fragment }
+        let attributes = text.attributes(at: 0, effectiveRange: nil)
+        if let font = attributes[.font] as? NSFont, let style = attributes[.paragraphStyle] as? NSParagraphStyle, style.minimumLineHeight > 0 {
+            fragment.lift = Self.lift(for: font, lineHeight: style.minimumLineHeight)
+        }
+        fragment.block = (attributes[.flyderBlock] as? String).flatMap(Markdown.Block.init(rawValue:))
+        if let block = fragment.block { fragment.blockColor = block == .quote ? Colors.quoteBar : Colors.codeBlockBackground }
         return fragment
     }
 }
 
 /// Draws its text `lift` points higher, leaving its layout (and so the caret, selection and
-/// clicks) unchanged.
+/// clicks) unchanged. Behind the text it draws its Markdown block: a code block's band or a
+/// quote's bar (F19), so they always scroll and lay out with their lines.
 private final class LiftedTextLayoutFragment: NSTextLayoutFragment {
     var lift: CGFloat = 0
+    var block: Markdown.Block?
+    /// Set with `block`; resolved for the current appearance when drawn.
+    var blockColor: NSColor?
+
+    /// How far a code block's band reaches past the text on each side, and its corners.
+    private static let bandOutset: CGFloat = 8
+    private static let bandRadius: CGFloat = 6
 
     override var renderingSurfaceBounds: CGRect {
         let bounds = super.renderingSurfaceBounds
-        return bounds.union(bounds.offsetBy(dx: 0, dy: -lift))
+        let lifted = bounds.union(bounds.offsetBy(dx: 0, dy: -lift))
+        return blockRect.map(lifted.union) ?? lifted
+    }
+
+    /// Where the block is drawn, relative to the fragment.
+    private var blockRect: CGRect? {
+        guard let block else { return nil }
+        // Up to the last line with text: after a final newline, the last fragment also holds
+        // the empty line below it.
+        let height = textLineFragments.last { $0.characterRange.length > 0 }?.typographicBounds.maxY ?? layoutFragmentFrame.height
+        if block == .quote { return CGRect(x: -Self.bandOutset, y: 0, width: 2, height: height) }
+        // The band spans the text's width; without wrapping, the visible width.
+        var width = textLayoutManager?.textContainer?.size.width ?? 0
+        if width > 10_000 || width <= 0 { width = textLayoutManager?.textViewportLayoutController.viewportBounds.width ?? 0 }
+        return CGRect(x: -Self.bandOutset, y: 0, width: width + Self.bandOutset * 2, height: height)
     }
 
     override func draw(at point: CGPoint, in context: CGContext) {
+        if let block, let color = blockColor?.cgColor, let rect = blockRect?.offsetBy(dx: point.x, dy: point.y) {
+            context.saveGState()
+            if block == .quote {
+                context.setFillColor(color)
+                context.fill(rect)
+            } else {
+                // Rounded only at the block's first and last line: the shape reaches past
+                // the other edges and is clipped there.
+                var shape = rect
+                if block != .codeStart { shape.origin.y -= Self.bandRadius; shape.size.height += Self.bandRadius }
+                if block != .codeEnd { shape.size.height += Self.bandRadius }
+                context.clip(to: rect)
+                context.addPath(CGPath(roundedRect: shape, cornerWidth: Self.bandRadius, cornerHeight: Self.bandRadius, transform: nil))
+                context.setFillColor(color)
+                context.fillPath()
+            }
+            context.restoreGState()
+        }
         super.draw(at: CGPoint(x: point.x, y: point.y - lift), in: context)
     }
 }

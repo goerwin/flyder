@@ -126,6 +126,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 
 ### F19 - Markdown highlighting
 - [ ] `.md` files highlight headings, emphasis, inline/fenced code, links, lists and quotes.
+- [ ] The Markdown stays visible but steps back: markup is dimmer than the words, `#` and `##` headings are bigger and in the accent, list markers are in the accent, code blocks sit on a band, and quotes have a bar.
 - [ ] Editing only re-colors the affected paragraphs.
 - [ ] Other files are plain monospaced text.
 

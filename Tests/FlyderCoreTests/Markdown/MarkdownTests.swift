@@ -11,7 +11,8 @@ final class MarkdownTests: XCTestCase {
     }
 
     func testHeadings() {
-        XCTAssertEqual(styles("## Title\n"), ["## Title:heading", "##:syntax"])
+        XCTAssertEqual(styles("## Title\n"), ["## Title:heading(level: 2)", "##:syntax"])
+        XCTAssertEqual(styles("# Title\n"), ["# Title:heading(level: 1)", "#:syntax"])
         XCTAssertEqual(styles("#hashtag\n"), [], "needs a space after #")
     }
 
@@ -35,13 +36,17 @@ final class MarkdownTests: XCTestCase {
         XCTAssertEqual(styles("  - item"), ["-:listMarker"])
         XCTAssertEqual(styles("12. item"), ["12.:listMarker"])
         XCTAssertEqual(styles("> said"), ["> said:quote", ">:syntax"])
+        XCTAssertEqual(Markdown.line("> said", fence: nil).block, .quote)
         XCTAssertEqual(styles("---"), ["---:syntax"], "a rule, not a list")
     }
 
     func testCodeFencesCarryOverLines() {
         let open = Markdown.line("```swift\n", fence: nil)
         XCTAssertEqual(open.fence, "```")
-        XCTAssertEqual(styles("# not a heading\n", fence: "```"), ["# not a heading:code"])
+        XCTAssertEqual(open.block, .codeStart)
+        XCTAssertEqual(styles("# not a heading\n", fence: "```"), [], "code inside a block isn't styled")
+        XCTAssertEqual(Markdown.line("# not a heading\n", fence: "```").block, .code)
+        XCTAssertEqual(Markdown.line("```\n", fence: "```").block, .codeEnd)
         XCTAssertEqual(Markdown.line("~~~\n", fence: "```").fence, "```", "a different fence doesn't close it")
         XCTAssertEqual(Markdown.line("````\n", fence: "```").fence, nil, "a longer one does")
         XCTAssertEqual(Markdown.line("``\n", fence: "```").fence, "```", "a shorter one doesn't")
@@ -50,14 +55,15 @@ final class MarkdownTests: XCTestCase {
     func testDocumentStylesEveryLineWithTheFenceState() {
         let lines = Markdown.document("# A\n```\n*x*\n```\n*y*")
         XCTAssertEqual(lines.map(\.range.location), [0, 4, 8, 12, 16])
-        XCTAssertEqual(lines[2].line.spans.map(\.style), [.code])
+        XCTAssertEqual(lines.map(\.line.block), [nil, .codeStart, .code, .codeEnd, nil])
+        XCTAssertEqual(lines[2].line.spans, [], "*x* is code, not emphasis")
         XCTAssertEqual(lines[4].line.spans.first?.style, .emphasis)
     }
 
     func testDocumentCanStartMidwayInsideAFence() {
         let lines = Markdown.document("# A\n*x*\n```\n*y*", from: 4, fence: "```")
         XCTAssertEqual(lines.map(\.range.location), [4, 8, 12])
-        XCTAssertEqual(lines[0].line.spans.map(\.style), [.code])
+        XCTAssertEqual(lines[0].line.block, .code)
         XCTAssertNil(lines[1].line.fence, "the fence closes")
         XCTAssertEqual(lines[2].line.spans.first?.style, .emphasis)
     }

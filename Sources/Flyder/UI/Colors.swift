@@ -117,6 +117,41 @@ enum Colors {
         return (isDark ? NSColor.white : NSColor.black).withAlphaComponent(0.035)
     }
 
+    /// Markdown headings (F19): a light shade of the accent (dark) or the accent (light).
+    static let heading = NSColor(name: "FlyderHeading") { appearance in
+        let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let accent = accent.resolved(for: appearance)
+        return isDark ? accent.blended(withFraction: 0.4, of: .white) ?? accent : accent
+    }
+
+    /// Markdown markup ("**", "`", link URLs): dimmer than text so the words stand out, and
+    /// still 4.5:1 on the editor.
+    static let markup = NSColor(name: "FlyderMarkup") { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? NSColor(srgbRed: 0x82 / 255, green: 0x82 / 255, blue: 0x8A / 255, alpha: 1)
+            : NSColor(srgbRed: 0x6E / 255, green: 0x6E / 255, blue: 0x73 / 255, alpha: 1)
+    }
+
+    /// Bold Markdown text: full strength, a step above normal text.
+    static let strongText = NSColor(name: "FlyderStrongText") { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .white : .black
+    }
+
+    /// Behind inline Markdown code.
+    static let inlineCodeBackground = NSColor(name: "FlyderInlineCodeBackground") { appearance in
+        (appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor.white : NSColor.black).withAlphaComponent(0.07)
+    }
+
+    /// The band behind a Markdown code block. Translucent, so a selection under it shows.
+    static let codeBlockBackground = NSColor(name: "FlyderCodeBlockBackground") { appearance in
+        (appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor.white : NSColor.black).withAlphaComponent(0.045)
+    }
+
+    /// The bar left of a Markdown quote.
+    static let quoteBar = NSColor(name: "FlyderQuoteBar") { appearance in
+        (appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor.white : NSColor.black).withAlphaComponent(0.22)
+    }
+
     /// Markdown code (F19): warm, and at least 4.5:1 on the window background.
     static let code = NSColor(name: "FlyderCode") { appearance in
         appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua

@@ -5,6 +5,9 @@ extension NSAttributedString.Key {
     /// On every character of a line: the code fence still open after that line, so
     /// restyling can start at any line (F19).
     static let flyderFence = NSAttributedString.Key("FlyderFence")
+    /// On every character of a line in a code block or quote: its `Markdown.Block` raw
+    /// value, drawn behind the text by the editor.
+    static let flyderBlock = NSAttributedString.Key("FlyderBlock")
 }
 
 /// Colors Markdown in a text storage (F19). Opening a file styles it all in the
@@ -15,6 +18,8 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
     private let storage: NSTextStorage
     private let base: [NSAttributedString.Key: Any]
     private let styles: [Markdown.Style: [NSAttributedString.Key: Any]]
+    /// The "#" of a heading: the accent, like list markers.
+    private let headingMarker: [NSAttributedString.Key: Any]
     private var task: Task<Void, Never>?
     /// While the whole text is being styled: where the unstyled part starts.
     private var unstyledFrom: Int?
@@ -27,16 +32,28 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
         let font = base[.font] as? NSFont ?? .monospacedSystemFont(ofSize: 15, weight: .regular)
         let bold = NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask)
         let italic = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask)
-        styles = [
-            .syntax: [.foregroundColor: Colors.secondaryText],
-            .heading: [.font: bold],
-            .strong: [.font: bold],
+        let paragraph = base[.paragraphStyle] as? NSParagraphStyle ?? .default
+        var styles: [Markdown.Style: [NSAttributedString.Key: Any]] = [
+            .syntax: [.foregroundColor: Colors.markup],
+            .strong: [.font: bold, .foregroundColor: Colors.strongText],
             .emphasis: [.font: italic],
-            .code: [.foregroundColor: Colors.code],
-            .link: [.foregroundColor: Colors.link],
-            .listMarker: [.foregroundColor: Colors.secondaryText, .font: bold],
-            .quote: [.foregroundColor: Colors.secondaryText]
+            .code: [.foregroundColor: Colors.code, .backgroundColor: Colors.inlineCodeBackground],
+            .link: [.foregroundColor: Colors.link, .underlineStyle: NSUnderlineStyle.single.rawValue],
+            .listMarker: [.foregroundColor: Colors.accent, .font: bold],
+            .quote: [.foregroundColor: Colors.secondaryText, .font: italic]
         ]
+        // Bigger top headings show a note's outline at a glance; each gets a line height to fit.
+        for level in 1...6 {
+            let scale: CGFloat = level == 1 ? 1.45 : level == 2 ? 1.2 : 1
+            let headingFont = NSFont(descriptor: bold.fontDescriptor, size: (font.pointSize * scale).rounded()) ?? bold
+            let headingParagraph = (paragraph.mutableCopy() as? NSMutableParagraphStyle) ?? NSMutableParagraphStyle()
+            let lineHeight = EditorTextView.lineHeight(for: headingFont)
+            headingParagraph.minimumLineHeight = lineHeight
+            headingParagraph.maximumLineHeight = lineHeight
+            styles[.heading(level: level)] = [.font: headingFont, .paragraphStyle: headingParagraph, .foregroundColor: Colors.heading]
+        }
+        self.styles = styles
+        headingMarker = [.foregroundColor: Colors.accent]
         super.init()
         storage.delegate = self
     }
@@ -119,8 +136,11 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
     private func apply(_ line: Markdown.Line, at range: NSRange) {
         storage.setAttributes(base, range: range)
         if let fence = line.fence { storage.addAttribute(.flyderFence, value: fence, range: range) }
+        if let block = line.block { storage.addAttribute(.flyderBlock, value: block.rawValue, range: range) }
+        let isHeading = line.spans.contains { if case .heading = $0.style { true } else { false } }
         for span in line.spans {
-            guard let attributes = styles[span.style] else { continue }
+            guard var attributes = styles[span.style] else { continue }
+            if isHeading, span.style == .syntax { attributes = headingMarker }
             storage.addAttributes(attributes, range: NSRange(location: range.location + span.range.location, length: span.range.length))
         }
     }
