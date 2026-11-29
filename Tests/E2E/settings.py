@@ -79,6 +79,15 @@ check("F32 the windows come back with their tabs and unsaved text", lambda: "zoo
 configure("{}")
 check("F32 windowZoom back to 1 restores the sizes", lambda: (height(TAB), height(ROW)) == before and font_size() == "15" and inset() == 16, lambda: (height(TAB), height(ROW), font_size(), inset()))
 
+# A broken config file at launch is explained once the window is up, and the defaults apply.
+quit_app()
+open(CONFIG, "w").write('{"fontSize": 20,')
+open_app(); wait_launched()
+sh(CLI, P, f"{P}/lines.md")
+check("F32 a broken config file at launch is explained", lambda: "couldn't use config.json" in sheet() and "isn't valid JSON" in sheet(), lambda: sheet())
+key_code(36)  # OK
+check("F32 ...and the defaults apply", lambda: font_size() == "15", lambda: font_size())
+
 close_app()
 os.remove(CONFIG)
 finish()

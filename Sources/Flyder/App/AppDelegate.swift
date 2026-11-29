@@ -25,29 +25,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     /// Files and untitled windows opened during launch arrive before didFinishLaunching.
     private var isLaunched = false
     private let watcher: FileWatcher = FSEventsWatcher()
-    // MARK: Settings (F32)
-    private var config = Config()
-    /// Zoom and the wrap toggle (F24), saved in the session.
-    private var view = ViewState()
-    /// The config file's settings with `view` applied: what the windows use.
-    private var windowConfig: Config {
-        var config = config
-        config.editor = view.applied(to: config.editor)
-        return config
-    }
-    private var configStamp: FileStamp?
-    private let shortcuts = ShortcutOverrides()
-    private let loginItem: LoginItem = AppLoginItem()
-    /// A config error found at launch, shown once the window is up.
-    private var launchConfigError: ConfigError?
+    private let settings = SettingsController()
 
     // MARK: Launch
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSWindow.allowsAutomaticWindowTabbing = false
         NSApp.mainMenu = MainMenu.make(delegate: self)
+        settings.onChange = { [weak self] zoomChanged in self?.settingsDidChange(zoomChanged: zoomChanged) }
+        settings.showError = { [weak self] in self?.showConfigError($0) }
         // Before any window: the font size shapes the first frame.
-        reloadConfig(showErrors: false)
+        settings.load()
         loadSession()
     }
 
@@ -69,9 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             catchUpWithDisk()
-            syncLoginItem()
-            if let error = launchConfigError { showConfigError(error) }
-            launchConfigError = nil
+            settings.finishLaunching()
         }
     }
 
@@ -114,34 +100,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             for workspace in windows where !workspace.hasUnsavedUntitledText { workspace.discard() }
         }
         showAll(createIfEmpty: false)
-        var paths = paths
-        var target: WorkspaceWindowController?
-        if let first = paths.first, isFolder(first) {
-            paths.removeFirst()
-            target = window(forFolder: first)
-        }
-        for path in paths {
-            if isFolder(path) {
-                target = window(forFolder: path)
-                continue
-            }
-            if let existing = windows.first(where: { $0.contains(path: path) }) {
-                try? existing.open(path: path)
-                target = existing
-                continue
-            }
+        let target = open(paths) { [self] path, target in
             let candidates = windows.map { WindowRouter.Candidate(id: $0.id, folder: $0.folder) }
             let id = target?.id ?? WindowRouter.window(forFile: path, in: candidates, lastActive: lastActiveID)
-            let workspace = windows.first { $0.id == id } ?? makeWindow(WindowSession())
-            do {
-                try workspace.open(path: path)
-                target = workspace
-            } catch {
-                presentOpenError(error, path: path)
-            }
+            return windows.first { $0.id == id } ?? makeWindow(WindowSession())
         }
         if let target { focus(target) }
         if windows.isEmpty { newWindow(nil) }
+    }
+
+    /// A folder gets (or reuses) its window. A file already open in a window is shown there;
+    /// otherwise it opens in the window `place` picks, given the window used last. Returns
+    /// the window used last.
+    private func open(
+        _ paths: [String], place: (_ file: String, _ last: WorkspaceWindowController?) -> WorkspaceWindowController
+    ) -> WorkspaceWindowController? {
+        var target: WorkspaceWindowController?
+        for path in paths {
+            if isFolder(path) {
+                target = window(forFolder: path)
+            } else if let existing = windows.first(where: { $0.contains(path: path) }) {
+                try? existing.open(path: path)
+                target = existing
+            } else {
+                let workspace = place(path, target)
+                do {
+                    try workspace.open(path: path)
+                    target = workspace
+                } catch {
+                    presentOpenError(error, path: path)
+                }
+            }
+        }
+        return target
     }
 
     private func window(forFolder folder: String) -> WorkspaceWindowController {
@@ -227,7 +218,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
     private func makeWindow(_ session: WindowSession) -> WorkspaceWindowController {
         let workspace = WorkspaceWindowController(
-            session: session, config: windowConfig, fileLister: fileLister, fileMatcher: fileMatcher,
+            session: session, config: settings.windowConfig, fileLister: fileLister, fileMatcher: fileMatcher,
             fileSystem: LocalFileSystem(), searcher: contentSearcher, store: store, unsavedFiles: unsavedFiles
         )
         workspace.delegate = self
@@ -285,7 +276,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
     /// Checks every window and the config file against the disk, then watches them.
     private func catchUpWithDisk() {
-        reloadConfig(showErrors: true)
+        settings.reloadIfChanged()
         windows.forEach { $0.checkDisk() }
         updateWatching()
     }
@@ -296,42 +287,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         let configFolder = (ConfigFile.path as NSString).deletingLastPathComponent
         if FileManager.default.fileExists(atPath: configFolder) { paths.insert(configFolder) }
         watcher.watch(paths) { [weak self] changed in
-            self?.reloadConfig(showErrors: true)
+            self?.settings.reloadIfChanged()
             self?.windows.forEach { $0.diskDidChange(in: changed) }
         }
     }
 
     // MARK: Settings (F32)
 
-    /// Reads the config file if it changed. A bad one keeps the last good settings.
-    private func reloadConfig(showErrors: Bool) {
-        let stamp = LocalFileSystem().stamp(of: ConfigFile.path)
-        guard stamp != configStamp || !isLaunched && configStamp == nil else { return }
-        configStamp = stamp
-        switch ConfigFile.load() {
-        case .success(let loaded):
-            guard loaded != config || !isLaunched else { return }
-            let loginChanged = loaded.launchAtLogin != config.launchAtLogin
-            let zoomChanged = loaded.windowZoom != config.windowZoom
-            config = loaded
-            Zoom.factor = loaded.windowZoom
-            shortcuts.apply(loaded.shortcuts)
-            Colors.appearance = loaded.appearance
-            windows.forEach { $0.config = windowConfig }
-            if zoomChanged, isLaunched { reopenWindows() }
-            if loginChanged, isLaunched { syncLoginItem() }
-        case .failure(let error):
-            if showErrors { showConfigError(error) } else { launchConfigError = error }
-        }
-    }
-
-    private func syncLoginItem() {
-        guard loginItem.isEnabled != config.launchAtLogin else { return }
-        do {
-            try loginItem.setEnabled(config.launchAtLogin)
-        } catch {
-            showConfigError(ConfigError(message: "Couldn't \(config.launchAtLogin ? "turn on" : "turn off") launch at login: \(error.localizedDescription)"))
-        }
+    private func settingsDidChange(zoomChanged: Bool) {
+        windows.forEach { $0.config = settings.windowConfig }
+        if zoomChanged { reopenWindows() }
+        // Zoom and wrap are kept in the session.
+        scheduleSave()
     }
 
     private func showConfigError(_ error: ConfigError) {
@@ -347,22 +314,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
     // MARK: Zoom and wrap (F24)
 
-    @objc func zoomIn(_ sender: Any?) { changeView { $0.zoom(by: 1, base: config.editor.fontSize) } }
-    @objc func zoomOut(_ sender: Any?) { changeView { $0.zoom(by: -1, base: config.editor.fontSize) } }
-    @objc func resetZoom(_ sender: Any?) { changeView { $0.fontZoom = 0 } }
-    @objc func toggleWordWrap(_ sender: Any?) {
-        let wrap = !windowConfig.editor.wrap
-        changeView { $0.wrap = wrap }
-    }
-
-    private func changeView(_ change: (inout ViewState) -> Void) {
-        change(&view)
-        windows.forEach { $0.config = windowConfig }
-        scheduleSave()
-    }
+    @objc func zoomIn(_ sender: Any?) { settings.zoom(by: 1) }
+    @objc func zoomOut(_ sender: Any?) { settings.zoom(by: -1) }
+    @objc func resetZoom(_ sender: Any?) { settings.resetZoom() }
+    @objc func toggleWordWrap(_ sender: Any?) { settings.toggleWrap() }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-        if menuItem.action == #selector(toggleWordWrap(_:)) { menuItem.state = windowConfig.editor.wrap ? .on : .off }
+        if menuItem.action == #selector(toggleWordWrap(_:)) { menuItem.state = settings.wraps ? .on : .off }
         return true
     }
 
@@ -371,7 +329,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     private func loadSession() {
         guard let session = store.load() else { return }
         recents = session.recents
-        view = session.view ?? ViewState()
+        settings.view = session.view ?? ViewState()
         unsavedFiles.byPath = session.unsavedFiles
         launchSession = session
     }
@@ -418,7 +376,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         let ordered = windows.filter { $0.id != lastActiveID } + windows.filter { $0.id == lastActiveID }
         var backups: [UUID: String] = [:]
         let windows = ordered.map { $0.session(backups: &backups) }
-        let session = Session(windows: windows, recents: recents, view: view, unsavedFiles: unsavedFiles.byPath)
+        let session = Session(windows: windows, recents: recents, view: settings.view, unsavedFiles: unsavedFiles.byPath)
         sessionWriter.save(session, backups: backups, wait: wait)
     }
 
@@ -458,22 +416,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     /// Dropped files open as tabs in that window (or focus their tab if already open elsewhere).
     /// A window has one root folder, so each dropped folder opens in its own window.
     func workspace(_ workspace: WorkspaceWindowController, didReceiveDrop paths: [String]) {
-        var target = workspace
-        for path in paths {
-            if isFolder(path) {
-                target = window(forFolder: path)
-            } else if let existing = windows.first(where: { $0.contains(path: path) }) {
-                try? existing.open(path: path)
-                target = existing
-            } else {
-                do {
-                    try workspace.open(path: path)
-                    target = workspace
-                } catch {
-                    presentOpenError(error, path: path)
-                }
-            }
-        }
-        focus(target)
+        focus(open(paths) { _, _ in workspace } ?? workspace)
     }
 }
