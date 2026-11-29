@@ -153,6 +153,17 @@ final class EditorTextView: NSTextView, EditorActions {
         if modifiers == .command, event.keyCode == 117 {
             return scrollingSmoothly { delete(toLineEdge: .forward) }
         }
+        // Ctrl+Option+Left/Right move by word parts (Shift selects), and Ctrl+Option+Delete /
+        // Ctrl+Option+Fn+Delete delete by them, like VS Code.
+        if modifiers.subtracting(.shift) == [.control, .option], let text = textStorage?.mutableString {
+            switch (event.keyCode, modifiers.contains(.shift)) {
+            case (123, let extend): return scrollingSmoothly { perform(.partLeft, extend: extend) }
+            case (124, let extend): return scrollingSmoothly { perform(.partRight, extend: extend) }
+            case (51, false): return scrollingSmoothly { delete(WordMove.deletePartLeft(from: cursor.head, in: text)) }
+            case (117, false): return scrollingSmoothly { delete(WordMove.deletePartRight(from: cursor.head, in: text)) }
+            default: break
+            }
+        }
         // Home / End move to the line start / end, like VS Code (macOS only scrolls).
         if modifiers.subtracting(.shift).isEmpty, event.keyCode == 115 || event.keyCode == 119 {
             scrollingSmoothly { perform(event.keyCode == 115 ? .lineStart : .lineEnd, extend: modifiers.contains(.shift)) }
@@ -208,8 +219,39 @@ final class EditorTextView: NSTextView, EditorActions {
         return Cursor(anchor: range.location, head: NSMaxRange(range))
     }
 
+    /// Double-click selects like VS Code (`WordMove.word(at:in:)`), and dragging from it keeps
+    /// that word, taking whole words where the mouse is inside one and following it exactly
+    /// elsewhere. TextKit 2 picks words its own way, so this press is tracked here.
+    override func mouseDown(with event: NSEvent) {
+        guard event.clickCount == 2, event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty,
+              let text = textStorage?.mutableString, let window else { return super.mouseDown(with: event) }
+        let word = WordMove.word(at: offset(at: event), in: text)
+        setCursor(Cursor(anchor: word.location, head: NSMaxRange(word)), stillSelecting: true)
+        NSEvent.startPeriodicEvents(afterDelay: 0.1, withPeriod: 0.05)
+        defer { NSEvent.stopPeriodicEvents() }
+        var last = event
+        while let next = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp, .periodic]) {
+            if next.type != .periodic { last = next }
+            autoscroll(with: last)
+            let mouse = offset(at: last)
+            let cursor = if mouse < word.location {
+                Cursor(anchor: NSMaxRange(word), head: WordMove.word(inside: mouse, in: text)?.location ?? mouse)
+            } else if mouse > NSMaxRange(word) {
+                Cursor(anchor: word.location, head: WordMove.word(inside: mouse, in: text).map(NSMaxRange) ?? mouse)
+            } else {
+                Cursor(anchor: word.location, head: NSMaxRange(word))
+            }
+            setCursor(cursor, stillSelecting: next.type != .leftMouseUp)
+            if next.type == .leftMouseUp { break }
+        }
+    }
+
+    private func offset(at event: NSEvent) -> Int {
+        characterIndexForInsertion(at: convert(event.locationInWindow, from: nil))
+    }
+
     private enum Move {
-        case left, right, up, down, wordLeft, wordRight, lineStart, lineEnd, paragraphStart, paragraphEnd, documentStart, documentEnd
+        case left, right, up, down, wordLeft, wordRight, partLeft, partRight, lineStart, lineEnd, paragraphStart, paragraphEnd, documentStart, documentEnd
     }
 
     /// The keyboard's moves (macOS key bindings) and whether they extend the selection.
@@ -252,6 +294,8 @@ final class EditorTextView: NSTextView, EditorActions {
             (target, upstream, x) = vertical(from: from, upstream: !collapses && cursor.upstream, x: collapses ? nil : cursor.x, down: move == .down)
         case .wordLeft: target = WordMove.left(from: head, in: text)
         case .wordRight: target = WordMove.right(from: head, in: text)
+        case .partLeft: target = WordMove.partLeft(from: head, in: text)
+        case .partRight: target = WordMove.partRight(from: head, in: text)
         case .lineStart: target = lineStart(from: head, in: text)
         case .lineEnd: (target, upstream) = lineEnd(from: head, in: text)
         case .paragraphStart: target = text.paragraphRange(for: NSRange(location: head, length: 0)).location
@@ -259,11 +303,15 @@ final class EditorTextView: NSTextView, EditorActions {
         case .documentStart: target = 0
         case .documentEnd: target = text.length
         }
-        let anchor = extend ? cursor.anchor : target
-        cursor = Cursor(anchor: anchor, head: target, upstream: upstream, x: x)
+        setCursor(Cursor(anchor: extend ? cursor.anchor : target, head: target, upstream: upstream, x: x), stillSelecting: false)
+    }
+
+    private func setCursor(_ new: Cursor, stillSelecting: Bool) {
+        cursor = new
         isMovingCursor = true
         defer { isMovingCursor = false }
-        setSelectedRange(NSRange(location: min(anchor, target), length: abs(target - anchor)), affinity: upstream ? .upstream : .downstream, stillSelecting: false)
+        let range = NSRange(location: min(new.anchor, new.head), length: abs(new.head - new.anchor))
+        setSelectedRange(range, affinity: new.upstream ? .upstream : .downstream, stillSelecting: stillSelecting)
     }
 
     /// Up/Down from `offset`: where a click would land on the line above or below, at `x` (kept

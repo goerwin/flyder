@@ -12,7 +12,8 @@ EDITOR = f"text area 1 of {AREA}"
 LEFT, RIGHT, UP, DOWN, DELETE, FORWARD_DELETE = 123, 124, 126, 125, 51, 117
 PARAGRAPH = "  an indented paragraph that will certainly wrap in a narrow window because it has many words, more than fit on one line"
 TRAILING = "trailing spaces" + " " * 60
-TEXT = "\n".join([PARAGRAPH, "0123456789abcdef", "ab", "0123456789abcdef", TRAILING, "one two", "three four"])
+WORDS = "see foo.bar](x)  getHTTPResponse_now"
+TEXT = "\n".join([PARAGRAPH, "0123456789abcdef", "ab", "0123456789abcdef", TRAILING, WORDS, "one two", "three four"])
 def offset(line, column=0): return sum(len(l) + 1 for l in TEXT.split("\n")[:line]) + column
 
 def selection():
@@ -81,36 +82,74 @@ key_code(RIGHT, "command down")
 check("At the end of a line whose spaces hang past the edge, the caret stays in view",
       lambda: selection() == (offset(4, len(TRAILING)), 0) and caret() is not None and caret()[0] < area()[2], lambda: (selection(), caret()))
 
-go(offset(5, 7))
+go(offset(6, 7))
 key_code(LEFT, "option down, shift down")
-check("Option+Shift+Left selects the word to the left", lambda: selection() == (offset(5, 4), 3), selection)
+check("Option+Shift+Left selects the word to the left", lambda: selection() == (offset(6, 4), 3), selection)
 check("...and the caret shows at the selection's moving end, like VS Code", lambda: caret() is not None and caret()[0] < area()[2] / 4, caret)
 key_code(RIGHT, "shift down")
-check("Shift+Right then moves that end, shrinking the selection", lambda: selection() == (offset(5, 5), 2), selection)
+check("Shift+Right then moves that end, shrinking the selection", lambda: selection() == (offset(6, 5), 2), selection)
 
 def point(target):
     """The screen point where the caret at `target` is drawn, mid-line."""
     go(target); (left, line), (x, y, _, _) = caret(), area()
     return x + left, y + line + 12
-def mouse(step, at): sh(f"{E}/mouse", step, str(at[0]), str(at[1])); time.sleep(0.1)
-start, finish_at = point(offset(5, 7)), point(offset(5, 0))
+def mouse(step, at, clicks=1): sh(f"{E}/mouse", step, str(at[0]), str(at[1]), str(clicks)); time.sleep(0.1)
+start, finish_at = point(offset(6, 7)), point(offset(6, 0))
 front(); mouse("down", start); mouse("drag", ((start[0] + finish_at[0]) // 2, start[1])); mouse("drag", finish_at); mouse("up", finish_at)
-check("Dragging the mouse leftward selects, with the caret at the end the mouse moved", lambda: selection() == (offset(5), 7) and abs(caret()[0] - (finish_at[0] - area()[0])) <= 3,
+check("Dragging the mouse leftward selects, with the caret at the end the mouse moved", lambda: selection() == (offset(6), 7) and abs(caret()[0] - (finish_at[0] - area()[0])) <= 3,
       lambda: (selection(), caret(), finish_at[0] - area()[0]))
-go(offset(5, 7)); key_code(LEFT, "option down, shift down"); key_code(RIGHT, "shift down")
+go(offset(6, 7)); key_code(LEFT, "option down, shift down"); key_code(RIGHT, "shift down")
 
 key_code(DOWN)  # "three four", at the end of the line
 key_code(LEFT, "option down"); key_code(LEFT, "option down"); key_code(LEFT, "option down")
-check("Option+Left from a line start goes to the start of the last word above", lambda: selection() == (offset(5, 4), 0), selection)
+check("Option+Left from a line start goes to the start of the last word above", lambda: selection() == (offset(6, 4), 0), selection)
+
+# Word parts, double- and triple-click on WORDS. Expected values come from VS Code's code.
+W = offset(5)
+go(W + len(WORDS))
+stops = []
+for _ in range(4): key_code(LEFT, "control down, option down"); stops.append(head() - W)
+check("Ctrl+Option+Left stops at word parts (camelCase, capital runs, snake_case), like VS Code", lambda: stops == [33, 24, 20, 17], lambda: stops)
+key_code(RIGHT, "control down, option down, shift down")
+check("Ctrl+Option+Shift+Right selects to the next part", lambda: selection() == (W + 17, 3), selection)
+
+def inside(target):
+    """A screen point over the right half of the character at `target` (a click lands on the
+    nearest place between characters, so this is the place after it)."""
+    x, y = point(target + 1); return x - 2, y
+def clicks(at, count, to=None):
+    front()
+    for n in range(1, count + 1):
+        mouse("down", at, n)
+        if n < count: mouse("up", at, n)
+    if to: mouse("drag", to, count)
+    mouse("up", to or at, count)
+bar, bracket, start, see, response = inside(W + 9), inside(W + 11), point(W), inside(W + 1), inside(W + 26)
+clicks(bar, 2)
+check("Double-click selects \"bar\" in \"foo.bar\" (macOS takes \"foo.bar\"), like VS Code", lambda: selection() == (W + 8, 3), selection)
+clicks(bracket, 2)
+check("...and a run of punctuation whole", lambda: selection() == (W + 11, 2), selection)
+clicks(bar, 2, to=response)
+check("Dragging a double-click right keeps the word and takes the whole word under the mouse", lambda: selection() == (W + 8, 28) and caret()[0] > response[0] - area()[0], lambda: (selection(), caret()))
+clicks(bar, 2, to=see)
+check("...dragging left too, with the caret at the left end", lambda: selection() == (W, 11) and abs(caret()[0] - (start[0] - area()[0])) <= 3, lambda: (selection(), caret()))
+clicks(bar, 3)
+check("Triple-click selects the whole line with its line break, like VS Code", lambda: selection() == (W, len(WORDS) + 1), selection)
 
 def text(): keys("s", "command down"); time.sleep(0.2); return open(PATH).read()
-go(offset(6, 5))
+go(offset(7, 5))
 key_code(DELETE, "command down")
 check("Cmd+Delete deletes to the line start", lambda: text().endswith("one two\n four"), lambda: text()[-20:])
 key_code(DELETE, "command down")
 check("...and at the line start joins the line above, like VS Code", lambda: text().endswith("one two four"), lambda: text()[-20:])
 key_code(FORWARD_DELETE, "command down")
 check("Cmd+Fn+Delete deletes to the line end", lambda: text().endswith("one two"), lambda: text()[-20:])
+go(W + len(WORDS))
+key_code(DELETE, "control down, option down")
+check("Ctrl+Option+Delete deletes the word part before the caret", lambda: "  getHTTPResponse_\n" in text(), lambda: text()[W:W + 40])
+go(W + 17)
+key_code(FORWARD_DELETE, "control down, option down")
+check("Ctrl+Option+Fn+Delete deletes the word part after it", lambda: "](x)  HTTPResponse_\n" in text(), lambda: text()[W:W + 40])
 
 sh("killall", "Flyder")
 finish()

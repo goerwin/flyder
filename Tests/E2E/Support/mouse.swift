@@ -1,13 +1,17 @@
-// mouse down|drag|up <x> <y>: one step of a real mouse drag at screen point x,y (top-left
-// origin), so a test can check the screen between steps. `drag` moves there gradually.
+// mouse down|drag|up <x> <y> [clicks]: one step of a real mouse drag at screen point x,y (top-left
+// origin), so a test can check the screen between steps. `drag` moves there gradually. `clicks`
+// (default 1) is the click count: 2 for the second press of a double-click.
 import CoreGraphics
 import Foundation
 
 let arguments = CommandLine.arguments
 let point = CGPoint(x: Double(arguments[2])!, y: Double(arguments[3])!)
+let clicks = arguments.count > 4 ? Int64(arguments[4])! : 1
 
 func post(_ type: CGEventType, _ point: CGPoint) {
-    CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)!.post(tap: .cghidEventTap)
+    let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)!
+    event.setIntegerValueField(.mouseEventClickState, value: clicks)
+    event.post(tap: .cghidEventTap)
     usleep(50_000)
 }
 
