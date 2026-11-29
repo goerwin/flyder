@@ -724,10 +724,11 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             let name = document?.title ?? tab.path.map { ($0 as NSString).lastPathComponent } ?? "Untitled"
             return TabBarView.Item(
                 id: tab.id,
-                title: tab.path.map(deletedPaths.contains) == true ? name + " (deleted)" : name,
+                title: name,
                 hint: hint,
                 toolTip: tab.path.map { DisplayPath.string(for: $0, folder: nil) },
                 isPreview: tab.isPreview,
+                isDeleted: tab.path.map(deletedPaths.contains) == true,
                 isDirty: hasUnsaved(tab),
                 isActive: tab.id == tabs.activeID
             )

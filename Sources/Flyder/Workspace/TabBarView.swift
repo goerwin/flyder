@@ -11,6 +11,9 @@ final class TabBarView: NSView {
         /// Shown on hover: the file's full path ("~/notes/a.md"), or nil for untitled tabs.
         var toolTip: String?
         let isPreview: Bool
+        /// The file is gone from disk but the tab has unsaved changes: struck through,
+        /// like VS Code (no " (deleted)" text, so the tab keeps its width).
+        let isDeleted: Bool
         let isDirty: Bool
         let isActive: Bool
     }
@@ -307,6 +310,9 @@ private final class TabItemView: NSView {
         let text = NSMutableAttributedString(string: item.title, attributes: [
             .font: font, .foregroundColor: item.isActive ? NSColor.labelColor : Colors.secondaryText
         ])
+        if item.isDeleted {
+            text.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: NSRange(location: 0, length: text.length))
+        }
         if let hint = item.hint {
             text.append(NSAttributedString(string: "  " + hint, attributes: [.font: font, .foregroundColor: NSColor.tertiaryLabelColor]))
         }
@@ -316,10 +322,11 @@ private final class TabItemView: NSView {
         text.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: text.length))
         label.attributedStringValue = text
         toolTip = item.toolTip
-        setAccessibilityLabel(item.hint.map { "\(item.title) - \($0)" } ?? item.title)
+        let title = item.isDeleted ? item.title + " (deleted)" : item.title
+        setAccessibilityLabel(item.hint.map { "\(title) - \($0)" } ?? title)
         setAccessibilityValue(item.isActive ? 1 : 0)
         // The full path (also the hover tooltip), then the tab's state.
-        let state = item.isPreview ? "Preview" : (item.isDirty ? "Unsaved changes" : nil)
+        let state = item.isDeleted ? "Deleted from disk" : item.isPreview ? "Preview" : (item.isDirty ? "Unsaved changes" : nil)
         let help = [item.toolTip, state].compactMap { $0 }.joined(separator: ", ")
         setAccessibilityHelp(help.isEmpty ? nil : help)
         updateState()

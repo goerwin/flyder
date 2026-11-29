@@ -43,8 +43,11 @@ check("F23 Reload shows the file from disk", lambda: editor_text() == "# b, edit
 os.rename(f"{P}/a.md", f"{P}/renamed.md")
 check("F23 a tab follows its file when renamed outside Flyder", lambda: tab_titles()[0] == "renamed.md", lambda: tab_titles())
 
+def tab_sizes(): return ui("get size of every radio button of tab group 1 of front window")
+sizes_before = tab_sizes()
 os.remove(f"{P}/docs/c.md")
 check("F23 a deleted file keeps its tab, marked deleted", lambda: "c.md (deleted)" in tab_titles(), lambda: tab_titles())
+check("F23 the deleted tab is struck through, keeping its width", lambda: tab_sizes() == sizes_before, lambda: (tab_sizes(), sizes_before))
 keys("3", "command down"); keys("s", "command down")
 check("F23 saving a deleted file recreates it", lambda: read(f"{P}/docs/c.md") == "# c, edited elsewhere\n" and "c.md" in tab_titles(), lambda: tab_titles())
 

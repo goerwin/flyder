@@ -158,7 +158,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 ### F23 - External changes
 - [ ] A clean tab reloads silently when the file changes on disk and keeps the cursor near its position.
 - [ ] A dirty tab shows a "Changed on disk - Reload / Keep mine" banner.
-- [ ] A deleted file keeps its tab, marked "deleted", and saving recreates it.
+- [ ] A deleted file keeps its tab, its name struck through (the tab keeps its width), and saving recreates it.
 - [ ] An open file renamed or moved outside Flyder (Finder, git, terminal): its tab follows it to the new path.
 - [ ] The root folder renamed or moved outside Flyder: the window follows it (title, sidebar label, tabs and session update).
 - [ ] The root folder deleted or moved to the Trash: the window stays open, the sidebar says the folder is gone, and tabs with unsaved changes keep their text. Saving explains why it can't and offers Save As.
@@ -204,7 +204,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] File > New File... (Cmd+Option+N, folder windows) first picks the folder from a list: the current file's folder, the folder used last time, the root ("/"), then every folder A-Z (typing filters them). Folders show as "/docs".
 - [ ] Dragging a file or folder in the sidebar moves it, like Cursor: onto a folder moves it inside, onto a file into that file's folder, below the rows to the root. The folder opens and the moved item is selected; open tabs and open folders follow it. A folder can't move into itself. Rows dragged out of the sidebar are files (Finder copies them; the editor opens them).
 - [ ] Rename edits the name in its row when the sidebar shows it (otherwise in a sheet), with the name before the extension selected and without moving the text. Return or clicking away renames, Escape cancels, and the keyboard goes back where it was. Open tabs follow a renamed file, or files inside a renamed folder.
-- [ ] Move to Trash asks no confirmation (it can be put back). Tabs of trashed files close, unless they have unsaved changes: those stay, marked "(deleted)", and saving recreates the file.
+- [ ] Move to Trash asks no confirmation (it can be put back). Tabs of trashed files close, unless they have unsaved changes: those stay, struck through, and saving recreates the file.
 
 ### F27 - Cmd+P file picker
 - [ ] In folder windows, it fuzzy-searches the folder's files, including ones created or deleted outside Flyder since the window opened.
