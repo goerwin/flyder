@@ -316,13 +316,15 @@ final class EditorTextView: NSTextView, EditorActions {
 
     /// Up/Down from `offset`: where a click would land on the line above or below, at `x` (kept
     /// from the first move, so shorter lines don't pull the caret left for good). On the first or
-    /// last line they go to the text's start or end, like VS Code.
+    /// last line they go to the text's start or end, like VS Code, still keeping `x` for the
+    /// move back (unless already there).
     private func vertical(from offset: Int, upstream: Bool, x: CGFloat?, down: Bool) -> (Int, Bool, CGFloat?) {
-        let edge = (down ? textStorage?.length ?? 0 : 0, false, CGFloat?.none)
+        let edgeOffset = down ? textStorage?.length ?? 0 : 0
         guard let layout = textLayoutManager, let content = layout.textContentManager,
-              let line = caretRect(at: offset, upstream: upstream) else { return edge }
+              let line = caretRect(at: offset, upstream: upstream) else { return (edgeOffset, false, nil) }
         let origin = textContainerOrigin
         let x = x ?? line.minX
+        let edge = (edgeOffset, false, offset == edgeOffset ? nil : x)
         let point = CGPoint(x: x - origin.x, y: (down ? line.maxY + 1 : line.minY - 1) - origin.y)
         layout.ensureLayout(for: CGRect(x: 0, y: point.y, width: 1, height: 1))
         guard point.y >= 0, point.y < layout.usageBoundsForTextContainer.maxY,
@@ -651,6 +653,15 @@ final class EditorTextView: NSTextView, EditorActions {
     override func resignFirstResponder() -> Bool {
         defer { updateCaret() }
         return super.resignFirstResponder()
+    }
+
+    /// The selection is drawn by `SelectionView`. AppKit's own is clear while the app is
+    /// active (`selectedTextAttributes`), but has no setting for when it isn't: it then draws
+    /// gray blocks over the text. TextKit 2 draws it in this view, so it's made transparent
+    /// (AppKit shows it again when hidden).
+    override func didAddSubview(_ subview: NSView) {
+        super.didAddSubview(subview)
+        if NSStringFromClass(type(of: subview)) == "_NSTextSelectionView" { subview.alphaValue = 0 }
     }
 
     override func viewDidMoveToWindow() {
