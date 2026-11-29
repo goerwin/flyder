@@ -109,6 +109,8 @@ final class ContentSearchTests: XCTestCase {
         let range = TextPosition.range(line: 2, characters: 8..<12, in: text)
         XCTAssertEqual(range.map { (text as NSString).substring(with: $0) }, "come")
         XCTAssertNil(TextPosition.range(line: 9, characters: 0..<1, in: text))
+        XCTAssertEqual(TextPosition.range(line: 1, characters: 0..<5, in: text).map { (text as NSString).substring(with: $0) }, "first")
+        XCTAssertNil(TextPosition.range(line: 0, characters: 0..<1, in: text))
         XCTAssertEqual(TextPosition.range(line: 3, characters: 2..<99, in: text).map { (text as NSString).substring(with: $0) }, "st")
     }
 }

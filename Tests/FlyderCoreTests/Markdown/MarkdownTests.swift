@@ -19,6 +19,7 @@ final class MarkdownTests: XCTestCase {
         XCTAssertEqual(styles("a **b** c"), ["**b**:strong", "**:syntax", "**:syntax"])
         XCTAssertEqual(styles("a *b* _c_"), ["*b*:emphasis", "*:syntax", "*:syntax", "_c_:emphasis", "_:syntax", "_:syntax"])
         XCTAssertEqual(styles("run `ls *.md*` now"), ["`ls *.md*`:code", "`:syntax", "`:syntax"], "nothing inside code is styled")
+        XCTAssertEqual(styles("`a` **b**"), ["`a`:code", "`:syntax", "`:syntax", "**b**:strong", "**:syntax", "**:syntax"], "styles next to code still apply")
     }
 
     func testUnderscoresInsideWordsAreNotItalic() {

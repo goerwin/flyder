@@ -22,6 +22,8 @@ final class PaletteQueryTests: XCTestCase {
         XCTAssertEqual(PaletteQuery(":42"), .line(42))
         XCTAssertEqual(PaletteQuery(": 7 "), .line(7))
         XCTAssertEqual(PaletteQuery(":"), .line(nil))
+        XCTAssertEqual(PaletteQuery(":1"), .line(1))
+        XCTAssertEqual(PaletteQuery(":0"), .line(nil))
         XCTAssertEqual(PaletteQuery(":0"), .line(nil))
         XCTAssertEqual(PaletteQuery(":abc"), .line(nil))
     }

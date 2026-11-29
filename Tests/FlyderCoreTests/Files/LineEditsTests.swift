@@ -19,6 +19,7 @@ final class LineEditsTests: XCTestCase {
         XCTAssertEqual(indentation("- a\n    - b\n        - c\n    - d").unit, "    ", "4-space steps")
         XCTAssertEqual(indentation("a\n  b\n    c\n\td").unit, "  ", "mostly spaces")
         XCTAssertEqual(indentation("1. a\n   b\n").unit, "   ", "ordered list content")
+        XCTAssertEqual(indentation("a\n    b\nc\n  d").unit, "  ", "a tie picks the smaller step")
     }
 
     func testIndentationOfAFlatFileUsesTheDefault() {

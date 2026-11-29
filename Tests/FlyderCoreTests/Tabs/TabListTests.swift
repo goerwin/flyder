@@ -73,6 +73,9 @@ final class TabListTests: XCTestCase {
         ["/a", "/b", "/c"].forEach { list.open(path: $0) }
         list.activate(number: 1)
         XCTAssertEqual(list.active?.path, "/a")
+        list.activate(number: 3)
+        XCTAssertEqual(list.active?.path, "/c", "the number of the last tab")
+        list.activate(number: 1)
         list.activate(number: 9)
         XCTAssertEqual(list.active?.path, "/c")
         list.activate(number: 5)

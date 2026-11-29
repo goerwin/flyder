@@ -28,6 +28,11 @@ final class FileFinderTests: XCTestCase {
         XCTAssertEqual(results.first?.path, "notes.md")
     }
 
+    func testABetterMatchRanksAboveAShorterPath() {
+        let results = FileFinder().search("meeting", in: ["m-e-e-t-i-n-g.md", "a/long/folder/path/meeting.md"])
+        XCTAssertEqual(results.map(\.path), ["a/long/folder/path/meeting.md", "m-e-e-t-i-n-g.md"])
+    }
+
     func testAbbreviationsMatch() {
         XCTAssertEqual(FileFinder().search("srcmain", in: paths).first?.path, "src/app/main.swift")
     }

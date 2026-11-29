@@ -35,6 +35,11 @@ final class DiskCheckTests: XCTestCase {
 
     private func real(_ name: String) -> String { URL(fileURLWithPath: "\(folder!)/\(name)").resolvingSymlinksInPath().path }
 
+    func testAnotherFileInTheSameFolderIsNotTheSameFile() throws {
+        try write("two", to: "docs/b.md")
+        XCTAssertFalse(try stamp("docs/a.md").isSameFile(as: try stamp("docs/b.md")))
+    }
+
     func testAnUntouchedFileIsUnchanged() throws {
         XCTAssertEqual(change(of: "docs/a.md", since: try stamp("docs/a.md")), .unchanged)
     }
