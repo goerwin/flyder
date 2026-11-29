@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A newer push to the same branch replaces a run still going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    # The e2e suite (make e2e) isn't run here: it needs Accessibility and screen
+    # recording permissions, which hosted runners can't grant.
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: xcodebuild -version && swift --version
+
+      - uses: actions/cache@v4
+        with:
+          path: .build
+          key: build-${{ runner.os }}-${{ hashFiles('Package.resolved', 'Package.swift', 'Scripts/fetch-tool.sh') }}
+          restore-keys: build-${{ runner.os }}-
+
+      - name: Build the app
+        run: Scripts/build-app.sh debug
+
+      - name: Commands doc is up to date
+        run: Scripts/check-docs.sh
+
+      - name: Unit tests
+        run: make test
