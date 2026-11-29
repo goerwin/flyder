@@ -5,11 +5,26 @@ public protocol FileMatcher: Sendable {
     /// `pinned` first (e.g. recently opened files; with a query, the ones that match), then the
     /// best matches (or, with an empty query, the rest in order).
     func matches(for query: String, in paths: [String], pinned: [String], limit: Int) async throws -> [FileMatch]
+
+    /// The same matches, when they're quick enough to find while the user types (shown in
+    /// the same frame as the typed letter). Nil means use `matches`.
+    func immediateMatches(for query: String, in paths: [String], pinned: [String], limit: Int) -> [FileMatch]?
+}
+
+public extension FileMatcher {
+    func immediateMatches(for query: String, in paths: [String], pinned: [String], limit: Int) -> [FileMatch]? { nil }
 }
 
 extension FileFinder: FileMatcher {
+    /// Up to this many paths take a few milliseconds (50,000 fit in a frame, see F1).
+    static let immediateLimit = 20_000
+
     public func matches(for query: String, in paths: [String], pinned: [String], limit: Int) async throws -> [FileMatch] {
         search(query, in: paths, pinned: pinned, limit: limit)
+    }
+
+    public func immediateMatches(for query: String, in paths: [String], pinned: [String], limit: Int) -> [FileMatch]? {
+        paths.count <= Self.immediateLimit ? search(query, in: paths, pinned: pinned, limit: limit) : nil
     }
 }
 

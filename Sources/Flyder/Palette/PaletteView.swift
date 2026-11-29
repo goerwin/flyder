@@ -22,8 +22,15 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
     static let rowHeight: CGFloat = 30
     static let maxVisibleRows = 12
 
-    /// Returns rows for a query. Called on every keystroke.
-    var search: (@MainActor (String) async -> [Row])?
+    /// Rows for a query: right away when they're quick to find, so the list changes in the
+    /// same frame as the typed letter, else later.
+    enum Results {
+        case now([Row])
+        case later(@MainActor () async -> [Row])
+    }
+
+    /// Called on every keystroke.
+    var search: (@MainActor (String) -> Results)?
     var onChoose: ((Row) -> Void)?
     var onClose: (() -> Void)?
 
@@ -134,9 +141,17 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
     private func runSearch() {
         let query = field.stringValue
         searchTask?.cancel()
-        searchTask = Task { [weak self] in
-            guard let results = await self?.search?(query), !Task.isCancelled else { return }
-            self?.show(results)
+        switch search?(query) {
+        case .now(let rows):
+            show(rows)
+        case .later(let rows):
+            searchTask = Task { [weak self] in
+                let results = await rows()
+                guard !Task.isCancelled else { return }
+                self?.show(results)
+            }
+        case nil:
+            break
         }
     }
 

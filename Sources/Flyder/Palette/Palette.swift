@@ -53,15 +53,15 @@ final class Palette {
             : "Search files by name (> for commands, : to go to a line)", over: host, didClose: didClose)
 
         view.search = { [weak self] query in
-            guard let self else { return [] }
+            guard let self else { return .now([]) }
             switch PaletteQuery(query) {
             case .commands(let text):
-                return await commandRows(text)
+                return .now(commandRows(text))
             case .line(let line):
-                guard let line else { return [PaletteView.Row(title: "Type a line number to go to") {}] }
-                return [PaletteView.Row(title: "Go to line \(line)") { goToLine(line) }]
+                guard let line else { return .now([PaletteView.Row(title: "Type a line number to go to") {}]) }
+                return .now([PaletteView.Row(title: "Go to line \(line)") { goToLine(line) }])
             case .files(let text, let line):
-                return await fileRows(text, line: line, index: index, openPaths: openPaths, recentPaths: recentPaths, open: open)
+                return fileRows(text, line: line, index: index, openPaths: openPaths, recentPaths: recentPaths, open: open)
             }
         }
         view.setQuery(query)
@@ -85,17 +85,17 @@ final class Palette {
         isChoosing = true
         let finder = finder
         view.search = { query in
-            guard !query.isEmpty else { return rows }
+            guard !query.isEmpty else { return .now(rows) }
             let titles = searchable.map(\.title)
-            let matches = await Task.detached { finder.search(query, in: titles, limit: titles.count) }.value
+            let matches = finder.search(query, in: titles, limit: titles.count)
             let byTitle = Dictionary(searchable.map { ($0.title, $0) }, uniquingKeysWith: { first, _ in first })
-            return matches.compactMap { match in
+            return .now(matches.compactMap { match in
                 byTitle[match.path].map { row in
                     var row = row
                     row.highlights = match.highlights
                     return row
                 }
-            }
+            })
         }
         view.setQuery("")
     }
@@ -121,12 +121,12 @@ final class Palette {
         return view
     }
 
-    private func commandRows(_ query: String) async -> [PaletteView.Row] {
+    private func commandRows(_ query: String) -> [PaletteView.Row] {
         let commands = commands
         let titles = commands.map(\.title)
         let finder = finder
         let recent = Self.recentCommands.filter(Set(titles).contains)
-        let matches = await Task.detached { finder.search(query, in: titles, pinned: recent, limit: titles.count) }.value
+        let matches = finder.search(query, in: titles, pinned: recent, limit: titles.count)
         let byTitle = Dictionary(commands.map { ($0.title, $0) }, uniquingKeysWith: { first, _ in first })
         return matches.compactMap { match in
             guard let command = byTitle[match.path] else { return nil }
@@ -141,7 +141,7 @@ final class Palette {
     private func fileRows(
         _ query: String, line: Int?, index: FolderIndex?, openPaths: [String], recentPaths: [String],
         open: @escaping (String, Int?) -> Void
-    ) async -> [PaletteView.Row] {
+    ) -> PaletteView.Results {
         // Uses the last listing right away; `refresh` reruns the query when a fresh one lands.
         let files = index?.searchableFiles ?? openPaths
         // Like VS Code: recently opened files first (if they still exist and are in the folder).
@@ -152,8 +152,17 @@ final class Palette {
             return shown
         }
         let matcher = fileMatcher
-        let matches = await Task.detached { try? await matcher.matches(for: query, in: files, pinned: pinned, limit: 50) }.value ?? []
-        return matches.map { match in
+        if let matches = matcher.immediateMatches(for: query, in: files, pinned: pinned, limit: 50) {
+            return .now(Self.fileRows(matches, line: line, index: index, open: open))
+        }
+        return .later {
+            let matches = await Task.detached { try? await matcher.matches(for: query, in: files, pinned: pinned, limit: 50) }.value ?? []
+            return Self.fileRows(matches, line: line, index: index, open: open)
+        }
+    }
+
+    private static func fileRows(_ matches: [FileMatch], line: Int?, index: FolderIndex?, open: @escaping (String, Int?) -> Void) -> [PaletteView.Row] {
+        matches.map { match in
             let path = match.path as NSString
             let name = path.lastPathComponent
             let nameStart = match.path.count - name.count

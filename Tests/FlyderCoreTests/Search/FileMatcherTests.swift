@@ -27,6 +27,19 @@ final class FileMatcherTests: XCTestCase {
         }
     }
 
+    /// Cmd+P shows these in the same frame as the typed letter; big folders search in the background.
+    func testTheBuiltInMatcherAnswersRightAwayUnlessTheFolderIsHuge() async throws {
+        let finder = FileFinder()
+        let immediate = finder.immediateMatches(for: "meet", in: paths, pinned: [], limit: 10)
+        let later = try await finder.matches(for: "meet", in: paths, pinned: [], limit: 10)
+        XCTAssertEqual(immediate, later)
+        let huge = (0..<30_000).map { "folder/file-\($0).md" }
+        XCTAssertNil(finder.immediateMatches(for: "file", in: huge, pinned: [], limit: 10))
+        if let fzf = ExternalTool.find("fzf") {
+            XCTAssertNil(FzfMatcher(executable: fzf).immediateMatches(for: "meet", in: paths, pinned: [], limit: 10), "fzf starts a process")
+        }
+    }
+
     func testFzfIsFoundOutsideTheShellPath() throws {
         // Apps opened from Finder get a short PATH; Homebrew's folder is still checked.
         guard FileManager.default.isExecutableFile(atPath: "/opt/homebrew/bin/fzf") else { throw XCTSkip("no Homebrew fzf") }
