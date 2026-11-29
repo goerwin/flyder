@@ -274,6 +274,12 @@ final class EditorTextView: NSTextView {
         addSubview(caretView)
         selectionView.frame = bounds
         addSubview(selectionView, positioned: .below, relativeTo: nil)
+        if let clipView = enclosingScrollView?.contentView {
+            clipView.postsBoundsChangedNotifications = true
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(clipViewDidScroll(_:)), name: NSView.boundsDidChangeNotification, object: clipView
+            )
+        }
         NotificationCenter.default.addObserver(
             self, selector: #selector(storageDidProcessEditing(_:)),
             name: NSTextStorage.didProcessEditingNotification, object: storage
@@ -312,6 +318,8 @@ final class EditorTextView: NSTextView {
         let breakWidth = (" " as NSString).size(withAttributes: [.font: font ?? NSFont.systemFont(ofSize: 13)]).width
         Colors.textSelection.setFill()
 
+        // Lines AppKit asks for ahead of scrolling may not be laid out yet.
+        layout.ensureLayout(for: rect.offsetBy(dx: -origin.x, dy: -origin.y))
         let top = layout.textLayoutFragment(for: CGPoint(x: 0, y: max(rect.minY - origin.y, 0)))
         layout.enumerateTextLayoutFragments(from: top?.rangeInElement.location ?? documentStart) { fragment in
             let frame = fragment.layoutFragmentFrame
@@ -420,6 +428,7 @@ final class EditorTextView: NSTextView {
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         updateCaret()  // rewrapping moves it
+        redrawBesideText()
     }
 
     override func becomeFirstResponder() -> Bool {
@@ -452,6 +461,17 @@ final class EditorTextView: NSTextView {
         gutter.setNeedsDisplay(visibleRect)
     }
 
+    /// The selection and line numbers are drawn apart from the text, so they're redrawn
+    /// whenever lines may have moved: when the view scrolls or resizes, and when TextKit lays
+    /// lines out again (a wrapped line gets its real height only then, moving the lines below).
+    /// Otherwise they lag a frame or more behind the text while scrolling.
+    fileprivate func redrawBesideText() {
+        if selectedRange().length > 0 { selectionView.setNeedsDisplay(visibleRect) }
+        redrawLineNumbers()
+    }
+
+    @objc private func clipViewDidScroll(_ notification: Notification) { redrawBesideText() }
+
     /// Draws the numbers of the laid-out lines in `rect`, right-aligned just left of the text.
     fileprivate func drawLineNumbers(in rect: NSRect) {
         guard let layout = textLayoutManager, let content = layout.textContentManager else { return }
@@ -468,6 +488,8 @@ final class EditorTextView: NSTextView {
         }
 
         // Starts at the line at the top of `rect`; only laid-out (visible) lines are drawn.
+        // Lines AppKit asks for ahead of scrolling may not be laid out yet.
+        layout.ensureLayout(for: rect.offsetBy(dx: -origin.x, dy: -origin.y))
         let top = layout.textLayoutFragment(for: CGPoint(x: 0, y: max(rect.minY - origin.y, 0)))
         layout.enumerateTextLayoutFragments(from: top?.rangeInElement.location ?? documentStart) { fragment in
             let frame = fragment.layoutFragmentFrame
@@ -624,6 +646,7 @@ extension EditorTextView: @MainActor NSTextLayoutManagerDelegate {
     func textLayoutManager(_ textLayoutManager: NSTextLayoutManager, textLayoutFragmentFor location: NSTextLocation, in textElement: NSTextElement) -> NSTextLayoutFragment {
         let fragment = LiftedTextLayoutFragment(textElement: textElement, range: textElement.elementRange)
         fragment.lift = textLift
+        redrawBesideText()
         guard let text = (textElement as? NSTextParagraph)?.attributedString, text.length > 0 else { return fragment }
         let attributes = text.attributes(at: 0, effectiveRange: nil)
         fragment.block = (attributes[.flyderBlock] as? String).flatMap(Markdown.Block.init(rawValue:))
