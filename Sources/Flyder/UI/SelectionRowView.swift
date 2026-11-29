@@ -10,10 +10,19 @@ final class SelectionRowView: NSTableRowView {
         didSet { if isSelected != oldValue { needsDisplay = true } }
     }
 
+    /// Selection in gray while the list doesn't have the keyboard, like VS Code, so the
+    /// selected row and where typing goes are told apart.
+    var dimsWhenInactive = false
+
+    /// AppKit sets it while the list is first responder in the key window.
+    override var isEmphasized: Bool {
+        didSet { if isEmphasized != oldValue, dimsWhenInactive { needsDisplay = true } }
+    }
+
     override func drawBackground(in dirtyRect: NSRect) {
         super.drawBackground(in: dirtyRect)
         guard isSelected else { return }
-        Colors.selection.setFill()
+        (dimsWhenInactive && !isEmphasized ? Colors.inactiveSelection : Colors.selection).setFill()
         NSBezierPath(roundedRect: bounds.insetBy(dx: 8, dy: 1), xRadius: 6, yRadius: 6).fill()
     }
 }

@@ -2,7 +2,8 @@ import AppKit
 import FlyderCore
 
 /// The folder tree on the left of a folder window (F25).
-/// A click opens a file as a preview tab, a double-click (or Return) opens it for good.
+/// Like Cursor: a click or Space previews a file and keeps the keyboard in the tree; a
+/// double-click or Cmd+Down opens it for good; Return renames it in place.
 @MainActor
 final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate {
     /// File operations from the right-click menu (F26). Paths are relative; "" is the root folder.
@@ -19,6 +20,9 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
 
     /// Relative path of the file to open, and whether it's a preview.
     var onOpen: ((String, Bool) -> Void)?
+    /// An in-place rename was typed: the relative path and the new name. Returns the
+    /// renamed relative path, or nil if it wasn't renamed (the old name comes back).
+    var onRename: ((String, String) -> String?)?
     /// The set of expanded folders changed.
     var onExpandedChange: (() -> Void)?
     var onFileAction: ((FileAction) -> Void)?
@@ -42,6 +46,11 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
     private var needsReveal = false
     /// Expansion changes made by code (restoring, revealing) aren't the user's choice.
     private var isRestoring = false
+    /// While a name is edited in place, a new listing waits, so the row isn't replaced.
+    private var isRenaming = false
+    private var pendingTree: [FileNode]?
+    /// Selected after the next listing: a file just renamed.
+    private var selectAfterReload: String?
 
     /// The window's folder (absolute), for the rows' full-path tooltips.
     private let folder: String
@@ -73,7 +82,12 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
         outline.target = self
         outline.action = #selector(clicked)
         outline.doubleAction = #selector(doubleClicked)
-        outline.onReturn = { [weak self] in self?.openSelected(preview: false) }
+        outline.onReturn = { [weak self] in
+            guard let self, let item = outline.item(atRow: outline.selectedRow) as? Item else { return }
+            _ = beginRename(item.node.path)
+        }
+        outline.onSpace = { [weak self] in self?.openSelected(preview: true) }
+        outline.onOpen = { [weak self] in self?.openSelected(preview: false) }
         outline.onTrash = { [weak self] in
             guard let self, let item = outline.item(atRow: outline.selectedRow) as? Item else { return }
             onFileAction?(.trash(item.node.path))
@@ -165,6 +179,7 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
 
     /// Replaces the tree, keeping expanded folders, the highlighted file and the scroll position.
     func show(_ tree: [FileNode]) {
+        guard !isRenaming else { return pendingTree = tree }
         let scroll = scrollView.contentView.bounds.origin
         itemsByPath = [:]
         roots = items(listed: tree, in: "")
@@ -187,6 +202,11 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
         clipView.scroll(to: clipView.constrainBoundsRect(NSRect(origin: scroll, size: clipView.bounds.size)).origin)
         scrollView.reflectScrolledClipView(scrollView.contentView)
         reveal(revealed, scroll: isNew, expand: isNew)
+        if let path = selectAfterReload, let item = itemsByPath[path] {
+            selectAfterReload = nil
+            let row = outline.row(forItem: item)
+            if row >= 0 { outline.selectRowIndexes([row], byExtendingSelection: false) }
+        }
     }
 
     /// Highlights the active file: expands its folders and scrolls it into view.
@@ -198,15 +218,7 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
             outline.deselectAll(nil)
             return
         }
-        // Expanding a folder creates its rows, so a file inside an ignored folder is found too.
-        isRestoring = true
-        for folder in FileTree.ancestors(of: path) where expand {
-            if let parent = itemsByPath[folder] {
-                outline.expandItem(parent)
-                expanded.insert(folder)
-            }
-        }
-        isRestoring = false
+        if expand { expandAncestors(of: path) }
         guard let item = itemsByPath[path] else {
             needsReveal = true
             outline.deselectAll(nil)
@@ -220,7 +232,50 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
         onExpandedChange?()
     }
 
+    /// Expanding a folder creates its rows, so a file inside an ignored folder is found too.
+    private func expandAncestors(of path: String) {
+        isRestoring = true
+        for folder in FileTree.ancestors(of: path) {
+            if let parent = itemsByPath[folder] {
+                outline.expandItem(parent)
+                expanded.insert(folder)
+            }
+        }
+        isRestoring = false
+    }
+
     func focus() { window?.makeFirstResponder(outline) }
+
+    /// Edits the name of `path` (relative) in its row, like Cursor. The part before the
+    /// extension starts selected; Return or clicking away renames, Escape cancels.
+    /// Returns false when the row can't be shown (e.g. the sidebar is hidden).
+    func beginRename(_ path: String) -> Bool {
+        guard window != nil, !isHiddenOrHasHiddenAncestor, !scrollView.isHidden else { return false }
+        expandAncestors(of: path)
+        onExpandedChange?()
+        guard let item = itemsByPath[path] else { return false }
+        let row = outline.row(forItem: item)
+        guard row >= 0 else { return false }
+        outline.selectRowIndexes([row], byExtendingSelection: false)
+        outline.scrollRowToVisible(row)
+        guard let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: true) as? SidebarCell else { return false }
+        isRenaming = true
+        // The keyboard goes back where it was (the tree, or the editor for F2 on a tab).
+        let previous = window?.firstResponder
+        cell.beginEditing(selectingStem: !item.node.isFolder) { [weak self] name in
+            guard let self else { return false }
+            isRenaming = false
+            window?.makeFirstResponder(previous as? NSView ?? outline)
+            let renamed = name.flatMap { onRename?(path, $0) }
+            if let renamed { selectAfterReload = renamed }
+            if let tree = pendingTree {
+                pendingTree = nil
+                show(tree)
+            }
+            return renamed != nil
+        }
+        return true
+    }
 
     /// The selected row's relative path while the tree has the keyboard, so File menu
     /// commands (Reveal in Finder, Copy Path...) act on it instead of the active tab, like VS Code.
@@ -332,7 +387,9 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
     }
 
     func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? {
-        SelectionRowView()
+        let row = SelectionRowView()
+        row.dimsWhenInactive = true
+        return row
     }
 
     func outlineViewItemDidExpand(_ notification: Notification) { trackExpansion(notification, isExpanded: true) }
@@ -359,12 +416,20 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
 @MainActor
 private final class SidebarOutlineView: NSOutlineView {
     var onReturn: (() -> Void)?
+    var onSpace: (() -> Void)?
+    var onOpen: (() -> Void)?
     var onTrash: (() -> Void)?
 
     override func keyDown(with event: NSEvent) {
-        // Return (36) and keypad Enter (76) open the selected file; Cmd+Delete (51) trashes it, like Finder.
+        let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        // Like Cursor: Return (36) and keypad Enter (76) rename, Space (49) previews,
+        // Cmd+Down (125) opens for good. Cmd+Delete (51) trashes, like Finder.
         if event.keyCode == 36 || event.keyCode == 76 {
             onReturn?()
+        } else if event.keyCode == 49, modifiers.isEmpty {
+            onSpace?()
+        } else if event.keyCode == 125, modifiers == .command {
+            onOpen?()
         } else if event.keyCode == 51, event.modifierFlags.contains(.command) {
             onTrash?()
         } else if [123, 124].contains(event.keyCode), event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
@@ -413,7 +478,7 @@ private final class SidebarOutlineView: NSOutlineView {
 
 /// One row: an icon and the name.
 @MainActor
-private final class SidebarCell: NSTableCellView {
+private final class SidebarCell: NSTableCellView, NSTextFieldDelegate {
     static let identifier = NSUserInterfaceItemIdentifier("SidebarCell")
     private let icon = NSImageView()
     private let label = NSTextField(labelWithString: "")
@@ -443,6 +508,49 @@ private final class SidebarCell: NSTableCellView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    /// Gets the typed name (nil: cancelled) and returns whether it was used.
+    private var editDone: ((String?) -> Bool)?
+    private var nameBeforeEditing = ""
+
+    /// Turns the name into a text field, same font and place, so nothing moves.
+    func beginEditing(selectingStem: Bool, done: @escaping (String?) -> Bool) {
+        editDone = done
+        nameBeforeEditing = label.stringValue
+        label.isEditable = true
+        label.drawsBackground = true
+        label.backgroundColor = .textBackgroundColor
+        label.delegate = self
+        window?.makeFirstResponder(label)
+        // The field editor adds 2pt before the text; without it the name doesn't move.
+        (label.currentEditor() as? NSTextView)?.textContainer?.lineFragmentPadding = 0
+        let name = label.stringValue as NSString
+        let length = selectingStem ? (name.deletingPathExtension as NSString).length : name.length
+        label.currentEditor()?.selectedRange = NSRange(location: 0, length: length)
+    }
+
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        switch selector {
+        case #selector(NSResponder.cancelOperation(_:)): finishEditing(nil)
+        case #selector(NSResponder.insertNewline(_:)): finishEditing(label.stringValue)
+        default: return false
+        }
+        return true
+    }
+
+    /// Clicking away renames, like VS Code.
+    func controlTextDidEndEditing(_ notification: Notification) { finishEditing(label.stringValue) }
+
+    private func finishEditing(_ name: String?) {
+        guard let done = editDone else { return }
+        editDone = nil
+        label.isEditable = false
+        label.drawsBackground = false
+        label.delegate = nil
+        let typed = label.stringValue
+        label.stringValue = nameBeforeEditing
+        if done(name) { label.stringValue = typed }
+    }
 
     /// - Parameter toolTip: the full path, shown on hover (the name may be cut off), like tabs.
     func show(_ node: FileNode, toolTip: String) {

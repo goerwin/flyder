@@ -58,6 +58,26 @@ page(121)
 check("Page Down in the sidebar moves the selection a page down", lambda: selected() == rows()[-1], lambda: selected())
 page(116)
 check("Page Up moves it back up", lambda: selected() == first_row, lambda: selected())
+def select(name): osa(f'tell application "System Events" to tell process "Flyder" to select row {rows().index(name) + 1} of {OUTLINE}'); time.sleep(0.3)
+def selection_color(name):
+    """The selection background's color at the left of `name`'s row."""
+    x, y = map(int, ui(f"get position of row {rows().index(name) + 1} of {OUTLINE}").split(", "))
+    return row_pixels(x + 9, y + 13, 1)[0]
+select("README.md"); page(49)  # Space
+check("Space opens the file as a preview and keeps the keyboard in the tree, like Cursor",
+      lambda: title() == "README.md - side" and focused_role() == "AXOutline", lambda: (title(), focused_role()))
+focused_color = selection_color("README.md")
+select("main.swift"); page(36); keys("app"); page(36)  # Return renames in place; the name before ".swift" starts selected
+check("Return renames the file in its row", lambda: os.path.exists(f"{P}/src/app.swift") and selected() == "app.swift", lambda: (rows(), selected()))
+check("the keyboard stays in the tree after renaming", lambda: focused_role() == "AXOutline", lambda: focused_role())
+page(36); keys("zzz"); page(53)  # Escape
+check("Escape cancels the rename", lambda: os.path.exists(f"{P}/src/app.swift") and "app.swift" in rows(), lambda: rows())
+page(36); keys("main"); page(36)
+select(".gitignore"); osa('tell application "System Events" to key code 125 using command down'); time.sleep(0.4)
+check("Cmd+Down opens the file for good and moves the keyboard to the editor",
+      lambda: title() == ".gitignore - side" and focused_role() == "AXTextArea", lambda: (title(), focused_role()))
+check("the selected row turns gray when the tree doesn't have the keyboard, like Cursor",
+      lambda: selected() == ".gitignore" and selection_color(".gitignore") != focused_color, lambda: (selection_color(".gitignore"), focused_color))
 keys("e", "command down")
 check("Cmd+E focuses the editor", lambda: focused_role() == "AXTextArea", lambda: focused_role())
 keys("b", "command down")

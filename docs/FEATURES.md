@@ -189,7 +189,8 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] Expanded folders are remembered per window.
 - [ ] The active file is highlighted in the tree, with its parents expanded and the row scrolled into view.
 - [ ] Folders come first, names sort like Finder, and gitignored and hidden files are left out (F29).
-- [ ] A click opens a file as a preview tab; a double-click or Return opens it for good.
+- [ ] Like Cursor: a click or Space opens a file as a preview tab and keeps the keyboard in the tree; a double-click or Cmd+Down opens it for good and moves the keyboard to the editor. Return renames the selected file or folder.
+- [ ] The selected row shows in gray while the tree doesn't have the keyboard, and in the selection color while it does.
 - [ ] Dragging the sidebar's edge resizes it, and the width and visibility are remembered per window.
 - [ ] The tree updates live when files change on disk (F23), ignoring changes inside `.git`.
 - [ ] Arrow keys work like VS Code: Left on a file or collapsed folder selects its parent folder (a second Left collapses it), and Right on an open folder selects its first child.
@@ -201,7 +202,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] New File asks for a name, creates an empty file in the clicked folder (never overwriting) and opens it.
 - [ ] File > Rename File... (F2) and File > Delete File (moves it to the Trash) act on the active file (also in the palette). Trash has no shortcut in the editor, where Cmd+Delete deletes to the line start.
 - [ ] File > New File... (Cmd+Option+N, folder windows) first picks the folder from a list: the current file's folder, the folder used last time, the root ("/"), then every folder A-Z (typing filters them). Folders show as "/docs".
-- [ ] Rename starts with the name before the extension selected. Open tabs follow a renamed file, or files inside a renamed folder.
+- [ ] Rename edits the name in its row when the sidebar shows it (otherwise in a sheet), with the name before the extension selected and without moving the text. Return or clicking away renames, Escape cancels, and the keyboard goes back where it was. Open tabs follow a renamed file, or files inside a renamed folder.
 - [ ] Move to Trash asks no confirmation (it can be put back). Tabs of trashed files close, unless they have unsaved changes: those stay, marked "(deleted)", and saving recreates the file.
 
 ### F27 - Cmd+P file picker

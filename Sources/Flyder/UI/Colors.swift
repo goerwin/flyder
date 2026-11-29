@@ -55,6 +55,13 @@ enum Colors {
         return (isDark ? NSColor.white : NSColor.black).withAlphaComponent(isHighContrast ? 0.22 : 0.1)
     }
 
+    /// `selection` in a list without the keyboard: neutral gray, even with accent details.
+    static let inactiveSelection = NSColor(name: "FlyderInactiveSelection") { appearance in
+        let isHighContrast = appearance.name.rawValue.contains("HighContrast")
+        let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        return (isDark ? NSColor.white : NSColor.black).withAlphaComponent(isHighContrast ? 0.14 : 0.055)
+    }
+
     /// Background of the active tab: like `selection`, fainter with accent details.
     static let activeTab = NSColor(name: "FlyderActiveTab") { appearance in
         guard Colors.appearance.accentDetails else { return selection.resolved(for: appearance) }

@@ -1,7 +1,7 @@
 """Shared helpers for the e2e suites: driving Flyder with real keystrokes, reading its UI
 through Accessibility, and checks that wait for the UI instead of sleeping a fixed time.
 A suite runs as: python3 -I <suite> <Flyder.app> <work dir with the compiled Support tools>."""
-import json, os, subprocess, sys, time
+import json, os, struct, subprocess, sys, time
 
 APP = os.path.abspath(sys.argv[1]); E = sys.argv[2]; CLI = f"{APP}/Contents/MacOS/flyder-cli"
 OUTLINE = "outline 1 of scroll area 1 of front window"
@@ -87,3 +87,14 @@ def finish():
     close_app()
     print("ALL PASS" if ok else "SOME FAILED")
     sys.exit(0 if ok else 1)
+
+def row_pixels(x, y, w):
+    """(r, g, b) of each screen pixel (2 per point on Retina) in the row at point y, from x to x + w."""
+    path = f"{E}/row.bmp"
+    sh("screencapture", "-x", "-t", "bmp", "-R", f"{x},{y},{w},1", path)
+    data = open(path, "rb").read()
+    offset, width, height = struct.unpack_from("<I", data, 10)[0], struct.unpack_from("<i", data, 18)[0], struct.unpack_from("<i", data, 22)[0]
+    bits = struct.unpack_from("<H", data, 28)[0] // 8
+    row = (width * bits + 3) // 4 * 4
+    start = offset + (abs(height) - 1) * row if height > 0 else offset
+    return [tuple(reversed(data[start + i * bits:start + i * bits + 3])) for i in range(width)]

@@ -55,11 +55,28 @@ struct FileActions {
     func rename(_ path: String, window: NSWindow, moved: @escaping (_ from: String, _ to: String) -> Void) {
         let name = (path as NSString).lastPathComponent
         askName(title: "Rename", message: "Enter a new name for \"\(name)\".", initial: name, window: window) { newName in
-            guard newName != name else { return }
-            let destination = ((path as NSString).deletingLastPathComponent as NSString).appendingPathComponent(newName)
-            try fileSystem.move(path, to: destination)
-            moved(path, destination)
+            try move(path, to: newName, moved: moved)
         }
+    }
+
+    /// Renames the file or folder at `path` to `name` (typed in the sidebar). Errors are shown.
+    /// Returns false if it wasn't renamed.
+    @discardableResult
+    func rename(_ path: String, to name: String, window: NSWindow, moved: (_ from: String, _ to: String) -> Void) -> Bool {
+        do {
+            return try move(path, to: try FileNaming.validate(name), moved: moved)
+        } catch {
+            window.presentError(error)
+            return false
+        }
+    }
+
+    private func move(_ path: String, to name: String, moved: (_ from: String, _ to: String) -> Void) throws -> Bool {
+        guard name != (path as NSString).lastPathComponent else { return false }
+        let destination = ((path as NSString).deletingLastPathComponent as NSString).appendingPathComponent(name)
+        try fileSystem.move(path, to: destination)
+        moved(path, destination)
+        return true
     }
 
     /// Moves `path` to the Trash. No confirmation: it can be put back from the Trash.

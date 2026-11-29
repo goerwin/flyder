@@ -23,17 +23,6 @@ def pixel(x, y):
     start = offset + (abs(height) - 1) * row if height > 0 else offset  # the top-left pixel
     b, g, r = data[start:start + 3]
     return r, g, b
-def row_pixels(x, y, w):
-    """(r, g, b) of each screen pixel (2 per point on Retina) in the row at point y, from x to x + w."""
-    path = f"{E}/appearance/row.bmp"
-    sh("screencapture", "-x", "-t", "bmp", "-R", f"{x},{y},{w},1", path)
-    data = open(path, "rb").read()
-    offset, width, height = struct.unpack_from("<I", data, 10)[0], struct.unpack_from("<i", data, 18)[0], struct.unpack_from("<i", data, 22)[0]
-    bits = struct.unpack_from("<H", data, 28)[0] // 8
-    row = (width * bits + 3) // 4 * 4
-    start = offset + (abs(height) - 1) * row if height > 0 else offset
-    return [tuple(reversed(data[start + i * bits:start + i * bits + 3])) for i in range(width)]
-
 P = f"{E}/appearance/proj"
 os.makedirs(f"{P}/docs", exist_ok=True)
 open(f"{P}/README.md", "w").write("# readme")
@@ -64,9 +53,9 @@ spot = (row[0] + row[2] - 30, row[1] + row[3] // 2)  # selected row, right of it
 def blueness(color): r, g, b = color; return b - r
 check("without accent details the selected row is gray", lambda: abs(blueness(pixel(*spot))) < 12, lambda: pixel(*spot))
 configure(accentDetails=True)
-check("accent details tint the selected row with the accent", lambda: blueness(pixel(*spot)) > 20, lambda: pixel(*spot))
+check("accent details: the selected row stays gray while the tree doesn't have the keyboard", lambda: abs(blueness(pixel(*spot))) < 12, lambda: pixel(*spot))
 key_code(14, "command down, shift down")
-check("the focused sidebar keeps the accent selection, not the system's blue", lambda: blueness(pixel(*spot)) > 20 and pixel(*spot)[2] < 200, lambda: pixel(*spot))
+check("accent details tint the focused sidebar's selection with the accent, not the system's blue", lambda: blueness(pixel(*spot)) > 20 and pixel(*spot)[2] < 200, lambda: pixel(*spot))
 
 title_spot = (WINDOW[0] + WINDOW[2] - 40, WINDOW[1] + 12)
 configure(windowOpacity=1)

@@ -157,6 +157,15 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             delegate?.workspaceDidChange(self)
         }
         sidebar.onFileAction = { [weak self] action in self?.perform(action, in: folderIndex) }
+        sidebar.onRename = { [weak self] path, name in
+            guard let self, let window else { return nil }
+            var renamed: String?
+            fileActions.rename(folderIndex.absolutePath(of: path), to: name, window: window) { source, destination in
+                renamed = folderIndex.relativePath(of: destination)
+                moved(source, to: destination)
+            }
+            return renamed
+        }
         sidebar.readFolder = { [fileSystem] folder in
             fileSystem.contents(of: folder.isEmpty ? folderIndex.folder : folderIndex.absolutePath(of: folder))
         }
@@ -208,12 +217,15 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         }
     }
 
+    /// In place in the tree when the file shows there, like Cursor; otherwise in a sheet.
     private func rename(_ path: String, window: NSWindow) {
-        fileActions.rename(path, window: window) { [weak self] source, destination in
-            guard let self else { return }
-            delegate?.workspace(self, didMove: source, to: destination)
-            reloadSidebar()
-        }
+        if sidebarState.isVisible, let relative = folderIndex?.relativePath(of: path), sidebar?.beginRename(relative) == true { return }
+        fileActions.rename(path, window: window) { [weak self] source, destination in self?.moved(source, to: destination) }
+    }
+
+    private func moved(_ source: String, to destination: String) {
+        delegate?.workspace(self, didMove: source, to: destination)
+        reloadSidebar()
     }
 
     private func trash(_ path: String, window: NSWindow) {
