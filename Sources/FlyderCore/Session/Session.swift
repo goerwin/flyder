@@ -6,16 +6,49 @@ public struct Session: Codable, Equatable, Sendable {
     public var recents: RecentItems
     /// Nil in sessions saved before zoom and the wrap toggle existed.
     public var view: ViewState?
+    /// Unsaved text of files, by path. It outlives the file's tab and window: opening the
+    /// file again, in any window, brings it back. Untitled tabs keep theirs in `tabStates`.
+    public var unsavedFiles: [String: UnsavedText]
 
-    public init(windows: [WindowSession] = [], recents: RecentItems = RecentItems(), view: ViewState? = nil) {
+    public init(
+        windows: [WindowSession] = [], recents: RecentItems = RecentItems(), view: ViewState? = nil,
+        unsavedFiles: [String: UnsavedText] = [:]
+    ) {
         self.windows = windows
         self.recents = recents
         self.view = view
+        self.unsavedFiles = unsavedFiles
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        windows = try container.decode([WindowSession].self, forKey: .windows)
+        recents = try container.decode(RecentItems.self, forKey: .recents)
+        view = try container.decodeIfPresent(ViewState.self, forKey: .view)
+        unsavedFiles = try container.decodeIfPresent([String: UnsavedText].self, forKey: .unsavedFiles) ?? [:]
     }
 
     /// The backups of unsaved text this session refers to.
     public var backupIDs: Set<UUID> {
-        Set(windows.flatMap { $0.tabStates.values.compactMap(\.unsaved?.backup) })
+        Set(windows.flatMap { $0.tabStates.values.compactMap(\.unsaved?.backup) } + unsavedFiles.values.map(\.backup))
+    }
+
+    /// The windows to bring back at launch. Opened with files or folders, Flyder shows only
+    /// those, plus windows holding unsaved untitled text, which exists nowhere else.
+    public func windowsToRestore(openingPaths: Bool) -> [WindowSession] {
+        let windows = windows.filter { !$0.tabs.tabs.isEmpty || $0.folder != nil }
+        return openingPaths ? windows.filter(\.hasUnsavedUntitledText) : windows
+    }
+
+    /// Sessions saved before `unsavedFiles` existed kept a file's unsaved text in its tab.
+    mutating func moveUnsavedTextToFiles() {
+        for index in windows.indices {
+            for tab in windows[index].tabs.tabs {
+                guard let path = tab.path, let unsaved = windows[index].tabStates[tab.id]?.unsaved else { continue }
+                unsavedFiles[path] = unsaved
+                windows[index].tabStates[tab.id]?.unsaved = nil
+            }
+        }
     }
 }
 
@@ -66,6 +99,10 @@ public struct WindowSession: Codable, Equatable, Sendable {
         self.tabs = tabs
         self.tabStates = tabStates
         self.sidebar = sidebar
+    }
+
+    public var hasUnsavedUntitledText: Bool {
+        tabs.tabs.contains { $0.path == nil && tabStates[$0.id]?.unsaved != nil }
     }
 }
 
@@ -181,6 +218,7 @@ public struct FileSessionStore: SessionStore {
                 session.windows[windowIndex].tabStates[id] = migrated
             }
         }
+        session.moveUnsavedTextToFiles()
         return session
     }
 

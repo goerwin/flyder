@@ -23,7 +23,9 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] Unsaved text is kept in backup files next to the session, rewritten only for tabs edited since the last save of the session, and written off the main thread, so big files never slow typing.
 
 ### F3 - Restore on launch
-- [ ] Relaunch restores the exact state from F2.
+- [ ] Launching without files or folders restores the exact state from F2.
+- [ ] Launching with files or folders (Finder, Alfred, CLI) opens only those, plus any window holding unsaved untitled text. The same applies when Flyder is hidden (F4).
+- [ ] A file's unsaved text is kept by path, not by window: opening the file again later, in any window, brings it back still unsaved. Saving it, or closing its tab with Don't Save, forgets it.
 - [ ] Unsaved buffers come back still marked unsaved, and the file on disk is unchanged.
 - [ ] Undo history starts empty after relaunch (by design).
 - [ ] If a file changed on disk while the app was closed, F23 rules apply.
@@ -33,7 +35,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] While hidden: no Dock icon and not in Cmd+Tab. A menu bar icon shows Flyder is running.
 - [ ] The menu bar icon offers New Window, Open Recent and Quit Completely.
 - [ ] While hidden, Flyder does no work: no timers, file watchers stopped, ~0% CPU and 0 idle wakeups.
-- [ ] Opening a file (Alfred, Finder, CLI) or New Window from the menu bar icon restores the session and shows the windows.
+- [ ] Opening Flyder again (Dock, Alfred, `flyder` with no args) or New Window from the menu bar icon shows the windows. Opening files or folders shows only those (F3).
 - [ ] Quit Completely (Cmd+Option+Q, menu bar icon, palette, `flyder --quit`) saves the session and exits the process.
 
 ### F5 - Closing a non-last window

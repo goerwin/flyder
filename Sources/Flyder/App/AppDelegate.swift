@@ -14,6 +14,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         return FileSessionStore.applicationSupport()
     }()
     private lazy var sessionWriter = SessionWriter(store: store)
+    /// The saved session until launch decides which of its windows come back (F3).
+    private var launchSession: Session?
+    private let unsavedFiles = UnsavedFiles()
     private var saveWork: DispatchWorkItem?
     private var menuBarItem: MenuBarItem?
     private var messagePort: MessagePortServer?
@@ -45,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         NSApp.mainMenu = MainMenu.make(delegate: self)
         // Before any window: the font size shapes the first frame.
         reloadConfig(showErrors: false)
-        restoreSession()
+        loadSession()
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -59,6 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                 NSApp.terminate(nil)
             }
         }
+        restoreWindows(openingPaths: false)
         isLaunched = true
         LaunchBenchmark.markWindowReady()
         // Not needed for the first frame.
@@ -71,7 +75,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         }
     }
 
-    func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool { windows.isEmpty }
+    /// Asked when Flyder launches without files or folders: the whole session comes back.
+    func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool {
+        restoreWindows(openingPaths: false)
+        return windows.isEmpty
+    }
 
     func applicationOpenUntitledFile(_ sender: NSApplication) -> Bool {
         newWindow(nil)
@@ -86,6 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
+        restoreWindows(openingPaths: true)
         open(urls.map { $0.standardizedFileURL.path })
         if isLaunched { LaunchBenchmark.markWindowReady() }
     }
@@ -100,6 +109,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     /// `[folder] [file ...]`: a leading folder gets (or reuses) its window and the files open in it.
     /// Files alone go to the window whose folder contains them, else the last active window.
     func open(_ paths: [String]) {
+        // Like a fresh launch with paths: only these show, not the hidden session (F3).
+        if isHidden {
+            for workspace in windows where !workspace.hasUnsavedUntitledText { workspace.discard() }
+        }
         showAll(createIfEmpty: false)
         var paths = paths
         var target: WorkspaceWindowController?
@@ -215,7 +228,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     private func makeWindow(_ session: WindowSession) -> WorkspaceWindowController {
         let workspace = WorkspaceWindowController(
             session: session, config: windowConfig, fileLister: fileLister, fileMatcher: fileMatcher,
-            fileSystem: LocalFileSystem(), searcher: contentSearcher, store: store
+            fileSystem: LocalFileSystem(), searcher: contentSearcher, store: store, unsavedFiles: unsavedFiles
         )
         workspace.delegate = self
         if session.frame == nil, let previous = activeWindow?.window, let window = workspace.window {
@@ -352,11 +365,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
     // MARK: Session (F2, F3, F6)
 
-    private func restoreSession() {
+    private func loadSession() {
         guard let session = store.load() else { return }
         recents = session.recents
         view = session.view ?? ViewState()
-        for windowSession in session.windows where !windowSession.tabs.isEmpty || windowSession.folder != nil {
+        unsavedFiles.byPath = session.unsavedFiles
+        launchSession = session
+    }
+
+    /// Brings back the saved windows, once, at launch. With paths, only the ones holding
+    /// unsaved untitled text. Files' unsaved text comes back whenever the file is opened.
+    private func restoreWindows(openingPaths: Bool) {
+        guard let session = launchSession else { return }
+        launchSession = nil
+        for windowSession in session.windowsToRestore(openingPaths: openingPaths) {
             let workspace = makeWindow(windowSession)
             workspace.window?.orderFront(nil)
             lastActiveID = workspace.id
@@ -378,7 +400,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         // The last active window is restored last, so it ends up in front.
         let ordered = windows.filter { $0.id != lastActiveID } + windows.filter { $0.id == lastActiveID }
         var backups: [UUID: String] = [:]
-        let session = Session(windows: ordered.map { $0.session(backups: &backups) }, recents: recents, view: view)
+        let windows = ordered.map { $0.session(backups: &backups) }
+        let session = Session(windows: windows, recents: recents, view: view, unsavedFiles: unsavedFiles.byPath)
         sessionWriter.save(session, backups: backups, wait: wait)
     }
 
@@ -407,6 +430,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     }
 
     func workspace(_ workspace: WorkspaceWindowController, didMove source: String, to destination: String) {
+        unsavedFiles.pathDidMove(from: source, to: destination)
         windows.forEach { $0.pathDidMove(from: source, to: destination) }
     }
 

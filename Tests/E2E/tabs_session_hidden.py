@@ -17,9 +17,11 @@ def running(): return sh("pgrep", "-x", "Flyder") != ""
 def session(): return json.load(open(SESSION))
 def tabs(s): return [os.path.basename(t["path"]) if t.get("path") else None for t in s["windows"][-1]["tabs"]["tabs"]]
 def unsaved(s):
-    states = s["windows"][-1]["tabStates"][1::2]  # Swift encodes [UUID: TabSession] as [key, value, ...]
-    backups = os.path.join(os.path.dirname(SESSION), "backups")  # unsaved text lives in backup files
-    return [open(os.path.join(backups, v["unsaved"]["backup"] + ".txt")).read() for v in states if v.get("unsaved")]
+    """Unsaved text of files (kept by path) and of untitled tabs, read from the backup files."""
+    states = s["windows"][-1]["tabStates"][1::2] if s["windows"] else []  # Swift encodes [UUID: TabSession] as [key, value, ...]
+    kept = list(s.get("unsavedFiles", {}).values()) + [v["unsaved"] for v in states if v.get("unsaved")]
+    backups = os.path.join(os.path.dirname(SESSION), "backups")
+    return [open(os.path.join(backups, k["backup"] + ".txt")).read() for k in kept]
 
 quit_app()
 for f, t in [("alpha", "# Alpha\n\nFirst file.\n"), ("beta", "# Beta\n\nSecond file.\n"), ("gamma", "# Gamma\n\nThird file.\n")]:
@@ -52,9 +54,10 @@ keys("q", "command down")
 check("F4 Cmd+Q keeps Flyder running", lambda: running())
 check("F4 Cmd+Q hides all windows and leaves front", lambda: windows() == "0" and frontmost() != "Flyder", lambda: f"windows={windows()} front={frontmost()}")
 check("F4 no Dock icon while hidden", lambda: "UIElement" in sh("lsappinfo", "info", "-only", "ApplicationType", "Flyder"), lambda: sh("lsappinfo", "info", "-only", "ApplicationType", "Flyder"))
-open_app(f"{E}/beta.md")
-check("F4 opening a file shows the windows again", lambda: windows() == "1" and frontmost() == "Flyder" and title() == "beta.md", lambda: f"windows={windows()} front={frontmost()} title={title()}")
+open_app()
+check("F4 opening Flyder again shows the windows", lambda: windows() == "1" and frontmost() == "Flyder" and title() == "gamma.md", lambda: f"windows={windows()} front={frontmost()} title={title()}")
 check("F4 Dock icon is back", lambda: "Foreground" in sh("lsappinfo", "info", "-only", "ApplicationType", "Flyder"))
+keys("9", "command down")
 
 keys("q", "command down, option down")
 check("F4 Quit Completely exits the process", lambda: not running())

@@ -43,6 +43,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     private let fileActions: FileActions
     /// Reads the backups of unsaved text restored from the session (F2).
     private let store: SessionStore
+    private let unsavedFiles: UnsavedFiles
     private let fileSystem: FileSystem
     /// What each tab's file looked like on disk when last loaded, saved or checked (F23).
     private var stamps: [UUID: FileStamp] = [:]
@@ -75,10 +76,11 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
 
     init(
         session: WindowSession, config: Config, fileLister: FileLister, fileMatcher: FileMatcher,
-        fileSystem: FileSystem, searcher: ContentSearcher, store: SessionStore
+        fileSystem: FileSystem, searcher: ContentSearcher, store: SessionStore, unsavedFiles: UnsavedFiles
     ) {
         self.config = config
         self.store = store
+        self.unsavedFiles = unsavedFiles
         palette = Palette(fileMatcher: fileMatcher)
         fileActions = FileActions(fileSystem: fileSystem)
         self.fileSystem = fileSystem
@@ -368,8 +370,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     func pathWasTrashed(_ trashed: String) {
         for tab in tabs.tabs {
             guard let path = tab.path, PathMove.moved(path, from: trashed, to: trashed) != nil else { continue }
-            let hasUnsaved = documents[tab.id]?.isDirty ?? (pendingStates[tab.id]?.unsaved != nil)
-            if hasUnsaved {
+            if hasUnsaved(tab) {
                 deletedPaths.insert(path)
             } else {
                 tabs.close(tab.id)
@@ -517,12 +518,28 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    var isDirty: Bool { documents.values.contains(where: \.isDirty) || pendingStates.values.contains { $0.unsaved != nil } }
+    var isDirty: Bool { tabs.tabs.contains(where: hasUnsaved) }
 
-    /// The window's session. Unsaved text that changed since its last backup is added to `backups`.
+    /// Unsaved untitled text exists nowhere else, so this window is kept when Flyder opens other paths.
+    var hasUnsavedUntitledText: Bool { tabs.tabs.contains { $0.path == nil && hasUnsaved($0) } }
+
+    private func hasUnsaved(_ tab: Tab) -> Bool {
+        if let document = documents[tab.id] { return document.isDirty }
+        return pendingStates[tab.id]?.unsaved != nil || tab.path.map { unsavedFiles.byPath[$0] != nil } == true
+    }
+
+    /// The window's session. Unsaved text that changed since its last backup is added to `backups`,
+    /// and files' unsaved text goes to `unsavedFiles`.
     func session(backups: inout [UUID: String]) -> WindowSession {
         var states = pendingStates
-        for (id, document) in documents { states[id] = document.session(backups: &backups) }
+        for (id, document) in documents {
+            var state = document.session(backups: &backups)
+            if let path = document.url?.path {
+                unsavedFiles.byPath[path] = state.unsaved
+                state.unsaved = nil
+            }
+            states[id] = state
+        }
         let frame = window?.frame ?? .zero
         return WindowSession(
             id: id,
@@ -544,8 +561,11 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             // Stamped before reading, so a change made meanwhile is caught by the next check.
             let stamp = fileSystem.stamp(of: path)
             let document: Document?
+            let kept = unsavedFiles.byPath[path]
             do {
-                document = try Document(contentsOf: URL(fileURLWithPath: path), editor: config.editor)
+                document = try Document(
+                    contentsOf: URL(fileURLWithPath: path), unsaved: kept.flatMap(unsavedText), backup: kept?.backup, editor: config.editor
+                )
             } catch is TextFileError {
                 document = nil  // Not text: the tab says "No preview available".
             }
@@ -623,8 +643,9 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         if let document = documents[tab.id] { return document }
         let state = pendingStates.removeValue(forKey: tab.id)
         // Unsaved text is read from its backup only now, when the tab is first shown.
-        let backup = state?.unsaved?.backup
-        let unsaved = state?.unsaved.flatMap { unsaved in store.readBackup(unsaved.backup).map(unsaved.file) }
+        let kept = state?.unsaved ?? tab.path.flatMap { unsavedFiles.byPath[$0] }
+        let backup = kept?.backup
+        let unsaved = kept.flatMap(unsavedText)
         let document: Document
         if let path = tab.path {
             let url = URL(fileURLWithPath: path)
@@ -646,6 +667,10 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             document.engine.scrollY = state.scrollY
         }
         return document
+    }
+
+    private func unsavedText(_ unsaved: UnsavedText) -> TextFile? {
+        store.readBackup(unsaved.backup).map(unsaved.file)
     }
 
     private func add(_ document: Document, for id: UUID) {
@@ -681,7 +706,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
                 hint: hint,
                 toolTip: tab.path.map { DisplayPath.string(for: $0, folder: nil) },
                 isPreview: tab.isPreview,
-                isDirty: document?.isDirty ?? (pendingStates[tab.id]?.unsaved != nil),
+                isDirty: hasUnsaved(tab),
                 isActive: tab.id == tabs.activeID
             )
         })
@@ -795,12 +820,16 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     }
 
     func closeTab(_ id: UUID) {
+        // A tab restored lazily with unsaved text loads first, so closing it asks to save.
+        if documents[id] == nil, let tab = tabs.tabs.first(where: { $0.id == id }), hasUnsaved(tab) { _ = document(for: tab) }
         guard let document = documents[id], document.isDirty, let window else { return removeTab(id) }
         activate(id)
         confirmSave(of: [document], in: window) { [weak self] in self?.removeTab(id) }
     }
 
     private func removeTab(_ id: UUID) {
+        // Closed with "Don't Save" (or saved): opening the file again shows it as on disk.
+        if let path = tabs.tabs.first(where: { $0.id == id })?.path { unsavedFiles.byPath[path] = nil }
         tabs.close(id)
         documents[id] = nil
         unsupported[id] = nil
@@ -870,7 +899,10 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             }
             do {
                 try document.save(to: url)
-                if let path = tabs.tabs.first(where: { $0.id == id })?.path { deletedPaths.remove(path) }
+                if let path = tabs.tabs.first(where: { $0.id == id })?.path {
+                    deletedPaths.remove(path)
+                    unsavedFiles.byPath[path] = nil
+                }
                 tabs.setPath(url.path, for: id)
                 stamps[id] = fileSystem.stamp(of: url.path)
                 conflicts.remove(id)
@@ -926,14 +958,23 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             return false
         }
         // Load lazily restored tabs with unsaved text so they can be saved.
-        for tab in tabs.tabs where pendingStates[tab.id]?.unsaved != nil { _ = document(for: tab) }
+        for tab in tabs.tabs where documents[tab.id] == nil && hasUnsaved(tab) { _ = document(for: tab) }
         let unsaved = tabs.tabs.compactMap { documents[$0.id] }.filter(\.isDirty)
         guard !unsaved.isEmpty else { return true }
         confirmSave(of: unsaved, in: sender) { [weak self] in
-            self?.isCloseConfirmed = true
+            guard let self else { return }
+            // Saved or discarded: the files' unsaved text is no longer kept.
+            for path in tabs.tabs.compactMap(\.path) { unsavedFiles.byPath[path] = nil }
+            isCloseConfirmed = true
             sender.performClose(nil)
         }
         return false
+    }
+
+    /// Closes without asking to save. Files' unsaved text stays in `unsavedFiles` (F2).
+    func discard() {
+        isCloseConfirmed = true
+        close()
     }
 
     func windowWillClose(_ notification: Notification) {

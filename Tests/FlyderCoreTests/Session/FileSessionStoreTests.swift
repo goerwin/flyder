@@ -17,7 +17,7 @@ final class FileSessionStoreTests: XCTestCase {
         var tabs = TabList()
         let saved = tabs.open(path: "/notes/a.md")
         let untitled = tabs.openUntitled()
-        let backup = UUID()
+        let (backup, fileBackup) = (UUID(), UUID())
         var recents = RecentItems()
         recents.add("/notes")
         let session = Session(
@@ -31,7 +31,8 @@ final class FileSessionStoreTests: XCTestCase {
                 ],
                 sidebar: SidebarSession(isVisible: false, width: 300, expanded: ["docs", "docs/notes"])
             )],
-            recents: recents
+            recents: recents,
+            unsavedFiles: ["/notes/b.md": UnsavedText(backup: fileBackup)]
         )
 
         try store.save(session)
@@ -39,6 +40,41 @@ final class FileSessionStoreTests: XCTestCase {
 
         XCTAssertEqual(store.load(), session)
         XCTAssertEqual(store.readBackup(backup), "draft ñ\n")
+        XCTAssertEqual(session.backupIDs, [backup, fileBackup])
+    }
+
+    func testUnsavedTextOfFilesKeptInTheirTabsByOlderVersionsMovesToUnsavedFiles() throws {
+        let store = FileSessionStore(url: folder.appending(path: "session.json"))
+        var tabs = TabList()
+        let file = tabs.open(path: "/notes/a.md")
+        let untitled = tabs.openUntitled()
+        let (fileBackup, untitledBackup) = (UUID(), UUID())
+        try store.save(Session(windows: [WindowSession(tabs: tabs, tabStates: [
+            file.id: TabSession(unsaved: UnsavedText(backup: fileBackup), selection: 4),
+            untitled.id: TabSession(unsaved: UnsavedText(backup: untitledBackup))
+        ])]))
+
+        let loaded = try XCTUnwrap(store.load())
+        XCTAssertEqual(loaded.unsavedFiles, ["/notes/a.md": UnsavedText(backup: fileBackup)])
+        XCTAssertEqual(loaded.windows[0].tabStates[file.id], TabSession(selection: 4))
+        XCTAssertEqual(loaded.windows[0].tabStates[untitled.id]?.unsaved?.backup, untitledBackup)
+    }
+
+    func testOpeningPathsAtLaunchRestoresOnlyWindowsWithUnsavedUntitledText() {
+        var withDraft = TabList()
+        let draft = withDraft.openUntitled()
+        var withFile = TabList()
+        let file = withFile.open(path: "/notes/a.md")
+        let windows = [
+            WindowSession(folder: "/notes", tabs: withFile, tabStates: [file.id: TabSession(unsaved: UnsavedText(backup: UUID()))]),
+            WindowSession(tabs: withDraft, tabStates: [draft.id: TabSession(unsaved: UnsavedText(backup: UUID()))]),
+            WindowSession(tabs: withDraft),
+            WindowSession()
+        ]
+        let session = Session(windows: windows)
+
+        XCTAssertEqual(session.windowsToRestore(openingPaths: false), Array(windows.prefix(3)))
+        XCTAssertEqual(session.windowsToRestore(openingPaths: true), [windows[1]])
     }
 
     func testBackupsNoLongerReferredToAreRemoved() throws {
