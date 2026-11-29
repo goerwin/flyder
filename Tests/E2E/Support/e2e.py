@@ -16,6 +16,21 @@ def osa(script):
     return json.loads(_driver.stdout.readline()).strip()
 
 def sh(*a): return subprocess.run(a, capture_output=True, text=True).stdout.strip()
+
+def screen(x, y, w, h):
+    """The screen's pixels in the rectangle (points), as a function (x, y) -> (r, g, b) in points
+    from its top-left corner. Needs Screen Recording permission."""
+    path = f"{E}/screen.bmp"
+    sh("screencapture", "-x", "-t", "bmp", "-R", f"{x},{y},{w},{h}", path)
+    data = open(path, "rb").read()
+    offset, width, height = struct.unpack_from("<I", data, 10)[0], struct.unpack_from("<i", data, 18)[0], struct.unpack_from("<i", data, 22)[0]
+    bits = struct.unpack_from("<H", data, 28)[0] // 8
+    row, scale = (width * bits + 3) // 4 * 4, width / w
+    def pixel(px, py):
+        line = int(py * scale) if height < 0 else abs(height) - 1 - int(py * scale)  # BMP rows are stored bottom-up
+        b, g, r = data[offset + line * row + int(px * scale) * bits:][:3]
+        return r, g, b
+    return pixel
 def ui(s, app="Flyder"): return osa(f'tell application "System Events" to tell process "{app}" to {s}')
 def front(): ui("set frontmost to true")
 

@@ -475,8 +475,10 @@ final class EditorTextView: NSTextView, EditorActions {
     /// whenever lines may have moved: when the view scrolls or resizes, and when TextKit lays
     /// lines out again (a wrapped line gets its real height only then, moving the lines below).
     /// Otherwise they lag a frame or more behind the text while scrolling.
+    /// The selection is redrawn even when there's none: one drawn before may still be there in
+    /// the parts that scroll into view (a selection change redraws only what showed then).
     fileprivate func redrawBesideText() {
-        if selectedRange().length > 0 { selectionView.setNeedsDisplay(visibleRect) }
+        selectionView.setNeedsDisplay(visibleRect)
         redrawLineNumbers()
     }
 

@@ -1,7 +1,7 @@
 """End-to-end check of the appearance settings (F32): layouts, accent details, window opacity
 and glow, changed live through the config file. Reads screen pixels.
 Usage: python3 <script> <Flyder.app> <work dir>. Needs Accessibility and Screen Recording permission for the terminal."""
-import json, os, struct, subprocess, sys, time
+import json, os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
 from e2e import *
 SESSION = use_session(f"{E}/appearance/session.json")
@@ -13,16 +13,7 @@ def configure(**settings):
     open(CONFIG, "w").write(json.dumps(settings)); time.sleep(1.2)  # picked up by the file watcher
 def pixel(x, y):
     """(r, g, b) on screen at point (x, y)."""
-    path = f"{E}/appearance/pixel.bmp"
-    sh("screencapture", "-x", "-t", "bmp", "-R", f"{x},{y},1,1", path)
-    data = open(path, "rb").read()
-    offset, height = struct.unpack_from("<I", data, 10)[0], struct.unpack_from("<i", data, 22)[0]
-    bits = struct.unpack_from("<H", data, 28)[0] // 8
-    width = struct.unpack_from("<i", data, 18)[0]
-    row = (width * bits + 3) // 4 * 4
-    start = offset + (abs(height) - 1) * row if height > 0 else offset  # the top-left pixel
-    b, g, r = data[start:start + 3]
-    return r, g, b
+    return screen(x, y, 1, 1)(0, 0)
 P = f"{E}/appearance/proj"
 os.makedirs(f"{P}/docs", exist_ok=True)
 open(f"{P}/README.md", "w").write("# readme")

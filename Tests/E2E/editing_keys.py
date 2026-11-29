@@ -133,4 +133,21 @@ check("Cmd+Down scrolls to the end", lambda: selection()[0] == len(LINES) and pl
 code(126, "command down")
 check("Cmd+Up scrolls back to the top", lambda: selection() == (0, 0) and place(0)[0] < place(0)[2], lambda: place(0))
 
+AREA = "scroll area 1 of front window"
+def tinted():
+    """Percent of the editor tinted like the selection (a shade of the accent)."""
+    x, y = map(int, ui(f"get position of {AREA}").split(", ")); w, h = map(int, ui(f"get size of {AREA}").split(", "))
+    pixel = screen(x, y, w, h)
+    spots = [pixel(px, py) for py in range(0, h, 4) for px in range(0, w, 4)]
+    return round(100 * sum(1 for r, g, b in spots if b - r > 40) / len(spots), 1)
+load("".join(f"line {i:03} some words here to select and see\n" for i in range(300)))
+code(126, "command down"); time.sleep(0.4)
+for select, collapse, back, name in [(DOWN, UP, DOWN, "Cmd+Shift+Down, then Up"), (UP, DOWN, UP, "Cmd+Shift+Up, then Down")]:
+    code(select, "command down, shift down"); time.sleep(0.4)
+    selected = tinted()
+    code(collapse); time.sleep(0.4)
+    here = tinted()
+    code(back, "command down"); time.sleep(0.4)  # back where the selection was drawn
+    check(f"{name} leaves no selection drawn anywhere", lambda: selected > 4 and here == 0 and tinted() == 0, lambda: (selected, here, tinted()))
+
 finish()
