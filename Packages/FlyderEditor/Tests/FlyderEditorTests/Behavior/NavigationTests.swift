@@ -145,6 +145,21 @@ final class NavigationTests: XCTestCase {
         XCTAssertGreaterThan(editor.drawnCaret!.minY, lineStart.minY)
     }
 
+    // MARK: Pages (scrolling to keep the caret in view is checked e2e: it needs the screen)
+
+    private let manyLines = (0..<300).map { "line \($0)" }.joined(separator: "\n")
+
+    func testPageDownAndUpMoveTheCaretByAPage() {
+        let editor = EditorDriver(text: manyLines, head: 0)
+        editor.press("pagedown")
+        XCTAssertGreaterThan(editor.caret, 100)
+        editor.press("pageup")
+        XCTAssertEqual(editor.caret, 0)
+        editor.press("shift+pagedown")
+        XCTAssertEqual(editor.selection.location, 0)
+        XCTAssertGreaterThan(editor.selection.length, 100)
+    }
+
     // MARK: Up/Down
 
     func testUpAndDownKeepTheLineEnd() {

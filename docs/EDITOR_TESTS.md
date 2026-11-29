@@ -27,17 +27,25 @@ Cases ported from VS Code's own tests keep its expected values and name the test
 | | Word parts: Ctrl+Option+Left/Right | NavigationTests (VS Code), WordMoveTests |
 | | Line edges: Cmd+Left/Right, Home/End, on wrapped lines too | NavigationTests (VS Code) |
 | | Up/Down: kept column, wide characters, first and last line | NavigationTests (VS Code) |
-| | Page Up/Down, keeping the caret in view while moving | e2e: editing_keys (to move) |
+| | Page Up/Down | NavigationTests |
+| | Keeping the caret in view while moving, Cmd+Up/Down scrolling | CaretScrollTests (the math), e2e: editing_keys |
 | Selection | Shift moves the caret's end; the caret is drawn there | SelectionTests |
 | | Option+Shift, Shift+Home/End, across wrap points | SelectionTests (VS Code) |
 | | Mouse: click and drag, double-click words, drag after a double-click, triple-click | SelectionTests (VS Code) |
 | | Drawn only behind the text | SelectionTests |
 | | Nothing left drawn after it's cleared, in parts that scroll back into view | e2e: editing_keys (offscreen drawing always redraws everything, so it can't see this) |
-| | Cmd+L, Cursor Undo/Redo | e2e: editing_keys (to move) |
+| | Cmd+L, Cursor Undo/Redo | EditingTests |
 | Deleting | Words, word parts, line edges, joining lines, emoji | DeletionTests (VS Code) |
-| | Each delete is one undo step | e2e: editing_keys (to move) |
-| Editing | Indent/outdent, Tab, Enter continuing lists, line commands | LineEditsTests, NewlineTests, e2e: editing_keys, move_line (to move) |
-| Markdown | Highlighting, hidden markup, one font size | MarkdownTests, e2e: markdown, hidden_edits (to move) |
+| | Each delete is one undo step | EditingTests |
+| Editing | Indent/outdent, Tab, Enter continuing lists, line commands, moving lines | EditingTests; edge cases in LineEditsTests, LineMoveTests, NewlineTests |
+| Markdown | Highlighting while typing, code fences, one font size | MarkdownStylingTests; each syntax in MarkdownTests, CodeSyntaxTests |
+
+## What stays end-to-end
+
+What needs the app or the real screen: the menu's shortcuts reaching the editor (move_line),
+`.md` files opening highlighted and others plain (markdown), the find bar (editing_keys), smooth
+scrolling, which runs on the screen's refresh (editing_keys), and drawing left behind on screen
+(editing_keys).
 
 ## VS Code tests that don't apply
 

@@ -25,6 +25,7 @@ final class EditorDriver {
     /// For text that has the marker characters in it: the caret at `head` (and nil `anchor`: no selection).
     init(text: String, anchor: Int? = nil, head: Int, width: CGFloat = 600, height: CGFloat = 400, wrap: Bool = true, wrapColumns: Int? = nil, markdown: Bool = false) {
         _ = NSApplication.shared
+        // Never on screen, so smooth scrolling doesn't run: checks of scrolling are e2e.
         window = KeyWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height), styleMask: [.titled], backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: .aqua)
         window.contentView = engine.view
@@ -87,7 +88,9 @@ final class EditorDriver {
             default: preconditionFailure("unknown modifier \(part)")
             }
         }
-        let (code, characters, isFunctionKey) = Self.keys[name] ?? (0, name, false)
+        var (code, characters, isFunctionKey) = Self.keys[name] ?? (0, name, false)
+        // Shift+Tab types a back tab.
+        if name == "tab", modifiers.contains(.shift) { characters = String(UnicodeScalar(UInt16(NSBackTabCharacter))!) }
         if isFunctionKey { modifiers.insert(.function) }
         if (123...126).contains(code) { modifiers.insert(.numericPad) }
         send(code: code, characters: characters, modifiers: modifiers)
@@ -107,7 +110,15 @@ final class EditorDriver {
     func choose(_ action: Selector) {
         let handled = window.firstResponder?.tryToPerform(action, with: nil) ?? false
         precondition(handled, "nothing handles \(action)")
+        endEvent()
     }
+
+    func choose(_ action: Selector, times count: Int) {
+        for _ in 0..<count { choose(action) }
+    }
+
+    func undo() { choose(Selector(("undo:"))) }
+    func redo() { choose(Selector(("redo:"))) }
 
     private func send(code: UInt16, characters: String, modifiers: NSEvent.ModifierFlags) {
         let event = NSEvent.keyEvent(
@@ -115,6 +126,12 @@ final class EditorDriver {
             context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code
         )!
         window.sendEvent(event)
+        endEvent()
+    }
+
+    /// Lets the run loop turn once, as it does after each real event (it ends the undo group).
+    private func endEvent() {
+        RunLoop.main.run(mode: .default, before: Date())
     }
 
     private static func key(_ code: UInt16, _ unicode: Int, function: Bool = true) -> (UInt16, String, Bool) {
@@ -209,21 +226,29 @@ final class EditorDriver {
         drawing().share { $0.alpha > 0 && Int($0.green) > Int($0.red) + 40 && Int($0.green) > Int($0.blue) + 40 }
     }
 
-    /// Scrolls to show `offset`'s line at the top, like scrolling with a trackpad.
-    func scroll(toShow offset: Int) {
-        let rect = textView.firstRect(forCharacterRange: NSRange(location: offset, length: 0), actualRange: nil)
-        let inView = textView.convert(window.convertFromScreen(rect), from: nil)
-        textView.scroll(NSPoint(x: 0, y: inView.minY - textView.textContainerOrigin.y))
+    /// The color and font the first character of `word` is drawn with.
+    func style(of word: String) -> (color: NSColor, font: NSFont) {
+        let offset = (text as NSString).range(of: word).location
+        precondition(offset != NSNotFound, "no \(word) in the text")
+        let attributes = textView.attributedSubstring(forProposedRange: NSRange(location: offset, length: 1), actualRange: nil)!.attributes(at: 0, effectiveRange: nil)
+        return ((attributes[.foregroundColor] as? NSColor ?? .labelColor).usingColorSpace(.sRGB)!, attributes[.font] as! NSFont)
     }
 
-    /// The offset of the first character shown at the editor's top.
-    var firstVisibleOffset: Int {
-        textView.characterIndexForInsertion(at: NSPoint(x: textView.textContainerOrigin.x, y: textView.visibleRect.minY + 1))
+    /// The font sizes the text is drawn with.
+    var fontSizes: Set<CGFloat> {
+        var sizes: Set<CGFloat> = []
+        textView.textStorage!.enumerateAttribute(.font, in: NSRange(location: 0, length: engine.textLength)) { font, _, _ in
+            if let font = font as? NSFont { sizes.insert(font.pointSize) }
+        }
+        return sizes
     }
 
-    /// Lets smooth scrolling and other animations run for `seconds`.
-    func wait(_ seconds: TimeInterval = 0.3) {
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds))
+    /// Lets the editor work (background styling) until `condition` holds, for up to 2 s.
+    @discardableResult
+    func wait(until condition: () -> Bool) -> Bool {
+        let deadline = Date(timeIntervalSinceNow: 2)
+        while !condition(), Date() < deadline { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02)) }
+        return condition()
     }
 
     // MARK: Markers

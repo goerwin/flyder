@@ -1,6 +1,6 @@
-"""End-to-end check of editing keys that follow VS Code: word delete undo, indentation, line commands,
-find and replace, cursor undo and caret scrolling. Cursor moves and selections are in the
-editor package's tests (Packages/FlyderEditor/Tests/FlyderEditorTests/Behavior).
+"""End-to-end check of what the editor needs the app or the real screen for: find and replace (the
+find bar), keeping the caret in view while it moves, and no leftover selection drawn. Everything
+else the editor does is in its package's tests (see docs/EDITOR_TESTS.md).
 Usage: python3 <script> <Flyder.app> <work dir>."""
 import os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
@@ -18,48 +18,12 @@ def load(content):
     open(PATH, "w").write(content)
     wait_until(lambda: ui(f"get value of {EDITOR}") == content)  # reloads from disk (F23)
     code(125, "command down")  # end of the text
-DELETE, RIGHT, END = 51, 124, 119
+UP, DOWN = 126, 125
 
 open(PATH, "w").write("")
 quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
 open_app(PATH); wait_launched()
-
-load("foo(bar) baz")
-code(DELETE, "option down"); code(DELETE, "option down")
-check("Option+Delete deletes words and bracket runs", lambda: text() == "foo(bar", lambda: text())
-keys("z", "command down")
-check("each word delete is its own undo step", lambda: text() == "foo(bar) ", lambda: text())
-
-TAB, RETURN, UP, DOWN = 48, 36, 126, 125
-load("a\nb")
-keys("a", "command down"); code(TAB)
-check("Tab with several lines selected indents them", lambda: text() == "    a\n    b", lambda: text())
-code(TAB, "shift down")
-check("Shift+Tab outdents them", lambda: text() == "a\nb", lambda: text())
-code(UP, "command down"); code(TAB)
-check("Tab without a selection inserts one indentation level (spaces by default)", lambda: text() == "    a\nb", lambda: text())
-load("\tx\ny")
-keys("]", "command down")
-check("Cmd+] indents with tabs in a tab-indented file", lambda: text() == "\tx\n\ty", lambda: text())
-keys("[", "command down"); keys("[", "command down")
-check("Cmd+[ outdents, stopping at the line start", lambda: text() == "\tx\ny", lambda: text())
-
-load("one\ntwo\nthree")
-code(UP); keys("k", "command down, shift down")
-check("Cmd+Shift+K deletes the line", lambda: text() == "one\nthree", lambda: text())
-code(DOWN, "option down, shift down")
-check("Option+Shift+Down copies the line down", lambda: text() == "one\nthree\nthree", lambda: text())
-code(UP, "option down, shift down")
-check("Option+Shift+Up copies the line up", lambda: text() == "one\nthree\nthree\nthree", lambda: text())
-code(UP, "command down"); keys("l", "command down"); keys("l", "command down")
-check("Cmd+L selects the line, then the next one", lambda: selection() == (0, 10), lambda: selection())
-
-load("  - item\nend")
-code(UP); code(RETURN, "command down"); keys("x")
-check("Cmd+Enter inserts an indented line below", lambda: text() == "  - item\n  x\nend", lambda: text())
-code(RETURN, "command down, shift down"); keys("y")
-check("Cmd+Shift+Enter inserts an indented line above", lambda: text() == "  - item\n  y\n  x\nend", lambda: text())
 
 load("cat cat dog")
 keys("f", "command down, option down")
@@ -73,33 +37,9 @@ for field, value in [(1, "cat"), (2, "cow")]:
 click_on('first button of group 2 of scroll area 1 of front window whose description is "All"')
 check("Cmd+Option+F replaces in the file, like VS Code", lambda: text() == "cow cow dog", lambda: text())
 
-PAGE_DOWN, PAGE_UP = 121, 116
 code(53)  # close the replace bar so keys reach the editor
-# Cursor Undo / Redo step through earlier carets and selections, not edits, like VS Code.
-load("one two three")
-code(126, "command down")
-code(RIGHT, "option down"); code(RIGHT, "option down"); code(END, "shift down")  # carets 3, 7, then 7-13 selected
-keys("u", "command down")
-check("Cmd+U goes back to the previous caret", lambda: selection() == (7, 0), selection)
-keys("u", "command down")
-check("and again to the one before", lambda: selection() == (3, 0), selection)
-keys("u", "command down, shift down"); keys("u", "command down, shift down")
-check("Cmd+Shift+U goes forward again, up to the selection", lambda: selection() == (7, 6), selection)
-keys("X")
-keys("u", "command down")
-check("typing isn't a step: Cmd+U goes to the caret before the selection, and keeps the text",
-      lambda: selection() == (7, 0) and text() == "one twoX", lambda: (selection(), text()))
-
 LINES = "".join(f"line {i}\n" for i in range(300))
 load(LINES)
-code(126, "command down")  # start of the text
-code(PAGE_DOWN)
-check("Page Down moves the caret a page down, like VS Code", lambda: selection()[0] > 100 and selection()[1] == 0, selection)
-code(PAGE_UP)
-check("Page Up moves it back up", lambda: selection() == (0, 0), lambda: selection())
-code(PAGE_DOWN, "shift down")
-check("Shift+Page Down selects a page", lambda: selection()[0] == 0 and selection()[1] > 100, lambda: selection())
-
 def place(offset):
     """Points between the caret's line at `offset` and the editor's top and bottom, and the line height."""
     front(); return tuple(map(int, sh(f"{E}/caret_place", str(offset)).split("\t")))

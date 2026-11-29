@@ -1,0 +1,141 @@
+import XCTest
+@testable import FlyderEditor
+
+/// Editing commands as a person uses them: keys, or the menu items the app gives shortcuts to
+/// (`choose`). Their edge cases are in Editing/ (LineEdits, LineMove, Newline...); these check
+/// that each one reaches the editor, is one undo step and leaves the right selection.
+@MainActor
+final class EditingTests: XCTestCase {
+    // MARK: Undo
+
+    func testEachWordDeleteIsItsOwnUndoStep() {
+        let editor = EditorDriver("foo(bar) baz|")
+        editor.press("opt+backspace", times: 2)
+        XCTAssertEqual(editor.text, "foo(bar")
+        editor.undo()
+        XCTAssertEqual(editor.text, "foo(bar) ")
+    }
+
+    // MARK: Indentation
+
+    func testTabIndentsSelectedLinesAndShiftTabOutdentsThem() {
+        let editor = EditorDriver("^a\nb|")
+        editor.press("tab")
+        XCTAssertEqual(editor.text, "    a\n    b")
+        editor.press("shift+tab")
+        XCTAssertEqual(editor.text, "a\nb")
+    }
+
+    func testTabWithoutASelectionInsertsOneIndentationLevel() {
+        let editor = EditorDriver("|a\nb")
+        editor.press("tab")
+        XCTAssertEqual(editor.state, "    |a\nb")
+    }
+
+    func testIndentAndOutdentFollowTheFilesIndentation() {
+        let editor = EditorDriver("\tx\n|y")
+        editor.choose(#selector(EditorActions.indentLines(_:)))
+        XCTAssertEqual(editor.text, "\tx\n\ty")
+        editor.choose(#selector(EditorActions.outdentLines(_:)))
+        editor.choose(#selector(EditorActions.outdentLines(_:)))
+        XCTAssertEqual(editor.text, "\tx\ny", "outdenting stops at the line start")
+    }
+
+    // MARK: Line commands
+
+    func testLineCommands() {
+        let editor = EditorDriver("one\ntw|o\nthree")
+        editor.choose(#selector(EditorActions.deleteLine(_:)))
+        XCTAssertEqual(editor.text, "one\nthree")
+        editor.choose(#selector(EditorActions.copyLineDown(_:)))
+        XCTAssertEqual(editor.text, "one\nthree\nthree")
+        editor.choose(#selector(EditorActions.copyLineUp(_:)))
+        XCTAssertEqual(editor.text, "one\nthree\nthree\nthree")
+        editor.undo()
+        XCTAssertEqual(editor.text, "one\nthree\nthree", "each command is one undo step")
+    }
+
+    func testALineCommandRightAfterTypingIsAnUndoStepOfItsOwn() {
+        let editor = EditorDriver("one\ntwo|")
+        editor.type("x")
+        editor.choose(#selector(EditorActions.deleteLine(_:)))
+        editor.undo()
+        XCTAssertEqual(editor.text, "one\ntwox")
+    }
+
+    func testSelectLineTakesTheNextLineEachTime() {
+        let editor = EditorDriver("|one\ntwo\nthree")
+        editor.choose(#selector(NSResponder.selectLine(_:)))
+        editor.choose(#selector(NSResponder.selectLine(_:)))
+        XCTAssertEqual(editor.state, "^one\ntwo\n|three")
+    }
+
+    func testInsertLineBelowAndAboveKeepTheIndentation() {
+        let editor = EditorDriver("  - it|em\nend")
+        editor.choose(#selector(EditorActions.insertLineBelow(_:)))
+        editor.type("x")
+        XCTAssertEqual(editor.text, "  - item\n  x\nend")
+        editor.choose(#selector(EditorActions.insertLineAbove(_:)))
+        editor.type("y")
+        XCTAssertEqual(editor.text, "  - item\n  y\n  x\nend")
+    }
+
+    func testMoveLineMovesTheLineAndIsOneUndoStep() {
+        let editor = EditorDriver("one\ntw|o\nthree\nfour")
+        editor.choose(#selector(EditorActions.moveLineUp(_:)))
+        XCTAssertEqual(editor.state, "tw|o\none\nthree\nfour")
+        editor.choose(#selector(EditorActions.moveLineDown(_:)))
+        editor.choose(#selector(EditorActions.moveLineDown(_:)))
+        XCTAssertEqual(editor.text, "one\nthree\ntwo\nfour")
+        editor.undo()
+        XCTAssertEqual(editor.state, "one\ntw|o\nthree\nfour", "undo also puts the caret back")
+        editor.redo()
+        XCTAssertEqual(editor.state, "one\nthree\ntw|o\nfour", "and redo puts it after the move")
+    }
+
+    func testMoveLineMovesSelectedLinesTogetherAndKeepsTheSelection() {
+        let editor = EditorDriver("one\n^two\nthree\n|four")
+        editor.choose(#selector(EditorActions.moveLineDown(_:)))
+        XCTAssertEqual(editor.state, "one\nfour\n^two\nthree|")
+        editor.choose(#selector(EditorActions.moveLineUp(_:)), times: 3)
+        XCTAssertEqual(editor.text, "two\nthree\none\nfour", "lines stop at the top")
+        let upward = EditorDriver("one\n|two\nthr^ee\nfour")
+        upward.choose(#selector(EditorActions.moveLineDown(_:)))
+        XCTAssertEqual(upward.state, "one\nfour\n|two\nthr^ee", "the caret stays at the end it was on")
+    }
+
+    // MARK: Enter
+
+    func testEnterContinuesMarkdownListsAndAnEmptyItemEndsThem() {
+        let editor = EditorDriver("|", markdown: true)
+        editor.type("- [x] one")
+        editor.press("enter")
+        editor.type("two")
+        editor.press("enter", times: 2)
+        editor.type("1. a")
+        editor.press("enter")
+        editor.type("b")
+        editor.press("enter", times: 2)
+        editor.type("x")
+        XCTAssertEqual(editor.text, "- [x] one\n- [ ] two\n1. a\n2. b\nx")
+        editor.choose(#selector(EditorActions.indentLines(_:)))
+        XCTAssertEqual(editor.text, "- [x] one\n- [ ] two\n1. a\n2. b\n  x", "Markdown indents with 2 spaces")
+    }
+
+    // MARK: Cursor Undo / Redo
+
+    func testCursorUndoAndRedoStepThroughEarlierCaretsNotEdits() {
+        let editor = EditorDriver("|one two three")
+        editor.press("opt+right", times: 2)
+        editor.press("shift+end")
+        editor.choose(#selector(EditorActions.cursorUndo(_:)))
+        XCTAssertEqual(editor.state, "one two| three")
+        editor.choose(#selector(EditorActions.cursorUndo(_:)))
+        XCTAssertEqual(editor.state, "one| two three")
+        editor.choose(#selector(EditorActions.cursorRedo(_:)), times: 2)
+        XCTAssertEqual(editor.state, "one two^ three|")
+        editor.type("X")
+        editor.choose(#selector(EditorActions.cursorUndo(_:)))
+        XCTAssertEqual(editor.state, "one two|X", "typing isn't a step, and the text stays")
+    }
+}
