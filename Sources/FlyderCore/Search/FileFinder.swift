@@ -19,15 +19,24 @@ public struct FileFinder: Sendable {
 
     public init() {}
 
-    /// - Parameter pinned: paths shown first when the query is empty (e.g. open tabs).
+    /// - Parameter pinned: paths shown first, in their order (e.g. recently opened files, like
+    ///   VS Code). With a query, only the ones that match it.
     public func search(_ query: String, in paths: [String], pinned: [String] = [], limit: Int = 50) -> [FileMatch] {
         let query = query.trimmingCharacters(in: .whitespaces)
+        let pinnedSet = Set(pinned)
         guard !query.isEmpty else {
-            let pinnedSet = Set(pinned)
             let rest = paths.lazy.filter { !pinnedSet.contains($0) }
             return (pinned + rest.prefix(limit)).prefix(limit).map { FileMatch(path: $0) }
         }
         let prepared = matcher.prepare(query)
+        let pinnedMatches = pinned.compactMap { path in
+            matcher.highlight(path, against: prepared).map { FileMatch(path: path, highlights: offsets(of: $0, in: path)) }
+        }
+        let rest = ranked(query, prepared: prepared, in: paths, limit: limit).filter { !pinnedSet.contains($0.path) }
+        return Array((pinnedMatches + rest).prefix(limit))
+    }
+
+    private func ranked(_ query: String, prepared: FuzzyQuery, in paths: [String], limit: Int) -> [FileMatch] {
         // Rank a bit wider than shown, then prefer matches in the file name and shorter paths.
         let candidates = matcher.topMatches(paths, against: prepared, limit: limit * 2)
         var ranked: [(path: String, score: Double)] = candidates.map { result in

@@ -43,15 +43,19 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
     /// Expansion changes made by code (restoring, revealing) aren't the user's choice.
     private var isRestoring = false
 
-    /// - Parameter title: the root folder's name, shown above the tree (not clickable).
-    init(title: String, expanded: Set<String>) {
+    /// The window's folder (absolute), for the rows' full-path tooltips.
+    private let folder: String
+
+    /// - Parameter folder: the root folder; its name is shown above the tree (not clickable).
+    init(folder: String, expanded: Set<String>) {
+        self.folder = folder
         self.expanded = expanded
         super.init(frame: .zero)
         header.font = .systemFont(ofSize: 12, weight: .semibold)
         header.textColor = Colors.secondaryText
         header.lineBreakMode = .byTruncatingMiddle
         header.setAccessibilityRole(.staticText)
-        self.title = title
+        title = (folder as NSString).lastPathComponent
         message.font = .systemFont(ofSize: 12)
         message.textColor = Colors.secondaryText
         message.isHidden = true
@@ -316,7 +320,7 @@ final class SidebarView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate,
     func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
         guard let item = item as? Item else { return nil }
         let cell = outlineView.makeView(withIdentifier: SidebarCell.identifier, owner: nil) as? SidebarCell ?? SidebarCell()
-        cell.show(item.node)
+        cell.show(item.node, toolTip: DisplayPath.string(for: (folder as NSString).appendingPathComponent(item.node.path), folder: nil))
         return cell
     }
 
@@ -433,11 +437,16 @@ private final class SidebarCell: NSTableCellView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func show(_ node: FileNode) {
+    /// - Parameter toolTip: the full path, shown on hover (the name may be cut off), like tabs.
+    func show(_ node: FileNode, toolTip: String) {
         label.stringValue = node.name
+        // On the row and its text, so it shows anywhere on the row.
+        self.toolTip = toolTip
+        label.toolTip = toolTip
         // Ignored files stay visible, muted, like VS Code (F29).
         label.textColor = node.isIgnored ? Colors.secondaryText : .labelColor
-        label.setAccessibilityHelp(node.isIgnored ? "Ignored" : nil)
+        // Accessibility help replaces the tooltip's, so it holds both.
+        label.setAccessibilityHelp(node.isIgnored ? "\(toolTip) (ignored)" : toolTip)
         icon.image = NSImage(systemSymbolName: node.isFolder ? "folder" : "doc.text", accessibilityDescription: nil)
         icon.contentTintColor = node.isFolder ? Colors.folderIcon : Colors.fileIcon
     }

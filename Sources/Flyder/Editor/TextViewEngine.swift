@@ -188,7 +188,8 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         apply(config)
         textView.textColor = .labelColor
         textView.insertionPointColor = Colors.accent
-        textView.selectedTextAttributes = [.backgroundColor: Colors.textSelection]
+        // EditorTextView draws the selection itself, behind the characters only.
+        textView.selectedTextAttributes = [.backgroundColor: NSColor.clear]
         // No spellcheck or substitutions: they cost typing speed and alter plain text.
         textView.isContinuousSpellCheckingEnabled = false
         textView.isGrammarCheckingEnabled = false

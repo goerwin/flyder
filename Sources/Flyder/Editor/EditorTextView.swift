@@ -186,8 +186,25 @@ final class EditorTextView: NSTextView {
 
     override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
         super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
+        highlightSelection()
         // The current line's number is brighter.
         redrawLineNumbers()
+    }
+
+    /// Like VS Code, the selection is drawn only behind the selected characters, not to the
+    /// end of each line, so spaces at a line's end show. AppKit's own selection is clear
+    /// (`selectedTextAttributes`); this is a rendering attribute, which redraws only the
+    /// visible lines it touches.
+    private func highlightSelection() {
+        guard let layout = textLayoutManager, let content = layout.textContentManager else { return }
+        let document = content.documentRange
+        layout.removeRenderingAttribute(.backgroundColor, for: document)
+        for range in selectedRanges.map(\.rangeValue) where range.length > 0 {
+            guard let start = content.location(document.location, offsetBy: range.location),
+                  let end = content.location(start, offsetBy: range.length),
+                  let textRange = NSTextRange(location: start, end: end) else { continue }
+            layout.addRenderingAttribute(.backgroundColor, value: Colors.textSelection, for: textRange)
+        }
     }
 
     private func updateGutter() {

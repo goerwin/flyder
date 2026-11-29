@@ -33,6 +33,8 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     /// Folder windows only.
     private let folderIndex: FolderIndex?
     private let sidebar: SidebarView?
+    /// Files shown in this window, most recent first, for Cmd+P.
+    private var recentPaths: [String] = []
     /// The folder "New File..." used last (relative; "" is the root).
     private var lastNewFileFolder: String?
     /// Tabs showing a file that isn't text (an image, a PDF...).
@@ -86,7 +88,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         folderIndex?.includeIgnored = config.includeIgnoredFiles
         sidebarState = session.sidebar ?? SidebarSession()
         let expanded = Set(sidebarState.expanded)
-        sidebar = session.folder.map { SidebarView(title: ($0 as NSString).lastPathComponent, expanded: expanded) }
+        sidebar = session.folder.map { SidebarView(folder: $0, expanded: expanded) }
         id = session.id
         folder = session.folder
         tabs = session.tabs
@@ -594,6 +596,11 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             return
         }
         workspaceView.showEditor(document.engine.view)
+        if let path = tab.path {
+            recentPaths.removeAll { $0 == path }
+            recentPaths.insert(path, at: 0)
+            if recentPaths.count > 30 { recentPaths.removeLast() }
+        }
         document.engine.focus()
         refresh()
     }
@@ -699,6 +706,8 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             over: workspaceView,
             index: folderIndex,
             openPaths: tabs.tabs.compactMap(\.path),
+            // The current file isn't the one you're looking for: the one before it comes first.
+            recentPaths: recentPaths.filter { $0 != tabs.active?.path },
             open: { [weak self] path, line in
                 guard let self else { return }
                 do { try open(path: path) } catch { presentError(error); return }
@@ -724,7 +733,6 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         guard let folderIndex else { return }
         let activeFile = tabs.active?.path.flatMap { folderIndex.relativePath(of: $0) }
         let targets = NewFileTargets.targets(files: folderIndex.files, activeFile: activeFile, lastUsed: lastNewFileFolder)
-        let rootName = (folderIndex.folder as NSString).lastPathComponent
         let rows = targets.map { target in
             let detail = switch target.kind {
             case .activeFileFolder: "current file's folder"
@@ -732,7 +740,8 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             case .root: "root folder"
             case .folder: ""
             }
-            return PaletteView.Row(title: target.folder.isEmpty ? rootName : target.folder, detail: detail) { [weak self] in
+            // "/" is the root, so it can't be mistaken for a folder with the root's name.
+            return PaletteView.Row(title: "/" + target.folder, detail: detail) { [weak self] in
                 self?.createFile(in: target.folder, index: folderIndex)
             }
         }

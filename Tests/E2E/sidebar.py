@@ -32,6 +32,9 @@ sh(CLI, P, f"{P}/docs/notes/meeting.md"); time.sleep(1.0)
 check("F25 the sidebar shows the folder tree, folders first (gitignored ones too, muted: F29)",
       rows() == ["build", "docs", "notes", "meeting.md", "src", ".gitignore", "README.md"], rows())
 check("F25 the active file is highlighted with its folders expanded", selected() == "meeting.md", selected())
+readme_row = rows().index("README.md") + 1
+tip = ui(f"get help of static text 1 of UI element 1 of row {readme_row} of {OUTLINE}")
+check("F25 hovering a row shows its full path", tip.endswith("/side/README.md"), tip)
 click_row("README.md")
 check("F25 clicking a file opens it", title() == "README.md - side", title())
 check("F25 the highlight follows the active file", selected() == "README.md", selected())

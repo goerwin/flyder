@@ -177,6 +177,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] Files that aren't text (images, PDFs, non-UTF-8) open in a tab saying "No preview available", with "Open in Default App". They are never saved or reloaded.
 - [ ] Page Up / Page Down move the caret by a page in the editor (Shift selects), and the selection by a page in the palette and the sidebar, like VS Code.
 - [ ] Cmd+Shift+E focuses the sidebar (showing it if hidden), like VS Code; Cmd+E focuses the editor.
+- [ ] Hovering a row shows its full path, like tabs (long names are cut with "...").
 - [ ] Each window has one root folder, whose name is shown as a plain label at the top of the sidebar.
 - [ ] Expanded folders are remembered per window.
 - [ ] The active file is highlighted in the tree, with its parents expanded and the row scrolled into view.
@@ -191,8 +192,8 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] The File menu (and the command palette) has Reveal in Finder (Opt+Cmd+R), Copy Path (Opt+Cmd+C) and Copy Relative Path (Opt+Shift+Cmd+C) for the active file, like VS Code. They're off for untitled tabs.
 - [ ] Duplicate copies a file or folder next to itself, named like Finder ("notes copy.md", "notes copy 2.md"), and opens a copied file.
 - [ ] New File asks for a name, creates an empty file in the clicked folder (never overwriting) and opens it.
-- [ ] File > Rename File... (F2) and File > Move File to Trash act on the active file (also in the palette). Trash has no shortcut in the editor, where Cmd+Delete deletes to the line start.
-- [ ] File > New File... (Cmd+Option+N, folder windows) first picks the folder from a list: the current file's folder, the folder used last time, the root, then every folder A-Z (typing filters them).
+- [ ] File > Rename File... (F2) and File > Delete File (moves it to the Trash) act on the active file (also in the palette). Trash has no shortcut in the editor, where Cmd+Delete deletes to the line start.
+- [ ] File > New File... (Cmd+Option+N, folder windows) first picks the folder from a list: the current file's folder, the folder used last time, the root ("/"), then every folder A-Z (typing filters them). Folders show as "/docs".
 - [ ] Rename starts with the name before the extension selected. Open tabs follow a renamed file, or files inside a renamed folder.
 - [ ] Move to Trash asks no confirmation (it can be put back). Tabs of trashed files close, unless they have unsaved changes: those stay, marked "(deleted)", and saving recreates the file.
 
@@ -200,6 +201,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] In folder windows, it fuzzy-searches the folder's files, including ones created or deleted outside Flyder since the window opened.
 - [ ] In loose-file windows, it searches only that window's open tabs.
 - [ ] Enter opens the selection as a regular tab (not a preview).
+- [ ] Like VS Code, files opened recently in the window come first (the one before the current file at the top), also while typing if they match.
 - [ ] Results show the file name, then its folder, on one line (cut with "..."). Hovering shows the full path.
 
 ### F28 - Cmd+Shift+F folder search
@@ -227,7 +229,8 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 ### F31 - Command list & palette
 - [ ] Every action is one command in a single list: Flyder's own menu items (items macOS adds aren't commands).
 - [ ] The palette and the menus show the same commands and shortcuts.
-- [ ] The palette fuzzy-filters commands, shows their shortcuts, and only lists commands available right now.
+- [ ] The palette fuzzy-filters commands, shows their shortcuts, and only lists commands available right now. The commands run last come first.
+- [ ] Commands used only by their keys (Copy, Paste, Undo, Delete Line, Tab 1-9, Hide Others, Minimize...) stay in the menus but not in the palette.
 - [ ] Like VS Code, Cmd+P searches files, and typing ">" switches to commands. Removing the ">" goes back to files. Cmd+Shift+P opens it with ">" already typed.
 
 ### F32 - Config file
@@ -249,6 +252,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] The editor's text keeps the same 16pt from all four card edges (line numbers, when shown, start there).
 - [ ] The folder name sits one row above the tree, on the tab titles' baseline. Scrolled rows fade out at a clean edge below it.
 - [ ] Flyder's accent is indigo (the caret in the app icon): the text caret, text selection and search highlights use it.
+- [ ] Like VS Code, the text selection covers only the selected characters (spaces included), not the rest of each line.
 - [ ] Scrollbars are thin and square like Cursor's: no rail, a translucent thumb (brighter on hover) that fades when idle.
 - [ ] The title shows the active file's path relative to the folder, then the folder name ("docs/a.md - notes"). Files outside the folder, and files in loose windows, show their full path ("~/x.md").
 - [ ] The title bar drags the window, and double-clicking it follows the system setting (zoom or minimize).

@@ -2,7 +2,8 @@ import Foundation
 
 /// Fuzzy file matching for Cmd+P, as a port so the backend can be swapped (F30).
 public protocol FileMatcher: Sendable {
-    /// Best matches first. With an empty query: `pinned` first (e.g. open tabs), then the rest in order.
+    /// `pinned` first (e.g. recently opened files; with a query, the ones that match), then the
+    /// best matches (or, with an empty query, the rest in order).
     func matches(for query: String, in paths: [String], pinned: [String], limit: Int) async throws -> [FileMatch]
 }
 
@@ -29,9 +30,12 @@ public struct FzfMatcher: FileMatcher {
         let output = try await ProcessRunner.run(
             executable, arguments: ["--filter", query, "--scheme", "path"], in: NSTemporaryDirectory(), input: input
         )
-        return output.split(separator: "\n").prefix(limit).map { line in
-            let path = String(line)
-            return FileMatch(path: path, highlights: finder.highlights(of: query, in: path))
+        let found = output.split(separator: "\n").map(String.init)
+        let matched = Set(found)
+        let pinnedSet = Set(pinned)
+        let ordered = pinned.filter(matched.contains) + found.filter { !pinnedSet.contains($0) }
+        return ordered.prefix(limit).map { path in
+            FileMatch(path: path, highlights: finder.highlights(of: query, in: path))
         }
     }
 }

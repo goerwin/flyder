@@ -15,6 +15,14 @@ final class FileFinderTests: XCTestCase {
         XCTAssertEqual(results.map(\.path), ["notes.md", "README.md", "docs/notes/meeting.md", "src/app/main.swift"])
     }
 
+    func testPinnedFilesThatMatchComeFirstInTheirOrder() {
+        let results = FileFinder().search("notes", in: paths, pinned: ["archive/2024/old-meeting-notes.txt", "src/app/main.swift", "docs/notes/meeting.md"])
+        XCTAssertEqual(results.prefix(3).map(\.path), ["archive/2024/old-meeting-notes.txt", "docs/notes/meeting.md", "notes.md"])
+        XCTAssertEqual(results.count, Set(results.map(\.path)).count)
+        XCTAssertFalse(results.contains { $0.path == "src/app/main.swift" })
+        XCTAssertFalse(results[0].highlights.isEmpty)
+    }
+
     func testFileNameMatchRanksAboveDeepPathMatch() {
         let results = FileFinder().search("notes", in: paths)
         XCTAssertEqual(results.first?.path, "notes.md")

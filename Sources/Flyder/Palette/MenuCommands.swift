@@ -21,8 +21,10 @@ enum MenuCommands {
     /// Marks Flyder's own menu items. Items macOS adds (Writing Tools, the window
     /// list) and dynamic ones (Open Recent) aren't commands.
     static let identifier = NSUserInterfaceItemIdentifier("flyder.command")
+    /// Flyder's items that aren't listed in the palette (Copy, Minimize...).
+    static let keysOnlyIdentifier = NSUserInterfaceItemIdentifier("flyder.command.keysOnly")
 
-    /// The commands that are available right now (enabled menu items), in menu order.
+    /// The palette's commands that are available right now (enabled menu items), in menu order.
     /// Call it while the editor still has focus, so items are validated against it.
     static func available(in menu: NSMenu?, excluding excluded: Set<Selector>) -> [MenuCommand] {
         guard let menu else { return [] }
@@ -44,7 +46,10 @@ enum MenuCommands {
         return menu.items.flatMap { item -> [MenuCommand] in
             if item.isSeparatorItem || item.isAlternate || (onlyEnabled && item.isHidden) { return [] }
             if let submenu = item.submenu { return commands(in: submenu, group: item.title, excluding: excluded, onlyEnabled: onlyEnabled) }
-            guard item.identifier == identifier, let action = item.action, !onlyEnabled || item.isEnabled, !excluded.contains(action) else { return [] }
+            // The palette (enabled items only) leaves key-only commands out; the config can
+            // still change their shortcuts.
+            let allowed: Set<NSUserInterfaceItemIdentifier> = onlyEnabled ? [identifier] : [identifier, keysOnlyIdentifier]
+            guard let id = item.identifier, allowed.contains(id), let action = item.action, !onlyEnabled || item.isEnabled, !excluded.contains(action) else { return [] }
             var title = item.title
             for suffix in ["...", "…"] where title.hasSuffix(suffix) { title.removeLast(suffix.count) }
             return [MenuCommand(title: "\(group): \(title)", shortcut: shortcut(of: item), item: item)]
@@ -64,6 +69,8 @@ enum MenuCommands {
         case 0x0D: key = "↩"
         case 0x1B: key = "⎋"
         case 0x20: key = "Space"
+        case 0x08, 0x7F: key = "⌫"
+        case NSF1FunctionKey...NSF35FunctionKey: key = "F\(Int(scalar.value) - NSF1FunctionKey + 1)"
         default:
             // An uppercase key equivalent means Shift is part of the shortcut.
             if CharacterSet.uppercaseLetters.contains(scalar) { modifiers.insert(.shift) }

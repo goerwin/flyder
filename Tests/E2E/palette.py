@@ -58,6 +58,19 @@ check("F31 Cmd+Shift+P fuzzy-filters commands", results().split(", ")[0] == "Vie
 key_code(36)
 menu = osa('tell application "System Events" to tell process "Flyder" to get name of menu item 2 of menu "View" of menu bar 1')
 check("F31 Enter runs the command", menu == "Show Sidebar", menu)
+keys("p", "command down, shift down")
+listed = results()
+check("F31 the palette lists the important commands only (no Copy, Hide Others, Delete Line, Tab 3)",
+      "File: Delete File" in listed and not any(c in listed for c in ["Edit: Copy,", "Flyder: Hide Others", "Edit: Delete Line", "Tab: Tab 3"]), listed)
+keys("word wrap"); key_code(36)
+keys("p", "command down, shift down")
+check("F31 the command run last comes first", results().split(", ")[0] == "View: Word Wrap", results())
+key_code(36)  # wrap back on
+keys("p", "command down")
+check("F27 Cmd+P lists the file opened before this one first", results().split(", ")[0] == "README.md", results())
+keys("md")
+check("F27 with a query, recent files that match come first", results().split(", ")[0] == "README.md", results())
+key_code(53)
 
 keys("p", "command down"); keys("lines:4"); key_code(36)
 check("F27 name:line opens the file at that line", title() == "lines.md - proj" and cursor_line() == 4, (title(), cursor_line()))
@@ -102,12 +115,12 @@ def new_file(row_down, name):
 keys("p", "command down"); keys("meet"); key_code(36)
 first = new_file(1, "at-root.md")
 check("New File offers the current file's folder, then the root, then every folder",
-      first[0].startswith("docs/notes") and "current" in first[0] and first[1].startswith("proj") and "root" in first[1]
-      and [r for r in first[2:] if r][:3] == ["a-really-long-folder-name-for-wrapping", "a-really-long-folder-name-for-wrapping/another-quite-long-folder-name", f"{LONG}"], first)
+      first[0].startswith("/docs/notes") and "current" in first[0] and first[1].startswith("/ ") and "root" in first[1]
+      and [r for r in first[2:] if r][:3] == ["/a-really-long-folder-name-for-wrapping", "/a-really-long-folder-name-for-wrapping/another-quite-long-folder-name", f"/{LONG}"], first)
 check("it creates the file in the picked folder and opens it", os.path.exists(f"{P}/at-root.md") and title().startswith("at-root.md"), title())
 keys("p", "command down"); keys("meet"); key_code(36)
 second = new_file(0, "in-notes.md")
-check("the folder used last time comes second", second[1].startswith("proj") and "last used" in second[1], second[:3])
+check("the folder used last time comes second", second[1].startswith("/ ") and "last used" in second[1], second[:3])
 check("Enter on the first choice uses the current file's folder", os.path.exists(f"{P}/docs/notes/in-notes.md"), title())
 
 def selected_row():

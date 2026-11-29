@@ -10,7 +10,7 @@ def keys(k, mods=""):
 def key_code(c): front(); sh("osascript", "-e", f'tell application "System Events" to key code {c}'); time.sleep(0.5)
 OUTLINE = "outline 1 of scroll area 1 of front window"
 def rows(): return ui(f"get value of static text 1 of UI element 1 of every row of {OUTLINE}").split(", ")
-def ignored(): return [name for name, help in zip(rows(), ui(f"get help of static text 1 of UI element 1 of every row of {OUTLINE}").split(", ")) if help == "Ignored"]
+def ignored(): return [name for name, help in zip(rows(), ui(f"get help of static text 1 of UI element 1 of every row of {OUTLINE}").split(", ")) if help.endswith(" (ignored)")]
 def row(name): return f"row {rows().index(name) + 1} of {OUTLINE}"
 def palette(): return ui("get value of static text 1 of every UI element of every row of table 1 of last scroll area of front window")
 ok = True

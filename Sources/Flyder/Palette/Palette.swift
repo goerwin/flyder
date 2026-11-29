@@ -19,6 +19,8 @@ final class Palette {
     /// Snapshot taken when the palette opens, while the editor still has focus, so
     /// commands like Copy are validated against the editor, not the search field.
     private var commands: [MenuCommand] = []
+    /// Commands run from the palette, most recent first (app-wide), listed first like VS Code.
+    private static var recentCommands: [String] = []
 
     var isShown: Bool { view != nil }
     /// The open palette is a `choose` list, not files and commands.
@@ -30,12 +32,13 @@ final class Palette {
 
     /// - Parameters:
     ///   - index: the window's folder files, or nil for a loose-file window (searches `openPaths` only).
-    ///   - openPaths: absolute paths of the open tabs, shown first.
+    ///   - openPaths: absolute paths of the open tabs, shown first after `recentPaths`.
+    ///   - recentPaths: absolute paths opened recently, most recent first.
     ///   - open: called with the chosen file's absolute path, and a line to go to.
     ///   - goToLine: goes to a line of the current file.
     ///   - didClose: called after the palette closes, to give focus back.
     func show(
-        _ mode: Mode, over host: NSView, index: FolderIndex?, openPaths: [String],
+        _ mode: Mode, over host: NSView, index: FolderIndex?, openPaths: [String], recentPaths: [String],
         open: @escaping (String, Int?) -> Void, goToLine: @escaping (Int) -> Void, didClose: @escaping () -> Void
     ) {
         let query = mode == .commands ? Self.commandPrefix : ""
@@ -58,7 +61,7 @@ final class Palette {
                 guard let line else { return [PaletteView.Row(title: "Type a line number to go to") {}] }
                 return [PaletteView.Row(title: "Go to line \(line)") { goToLine(line) }]
             case .files(let text, let line):
-                return await fileRows(text, line: line, index: index, openPaths: openPaths, open: open)
+                return await fileRows(text, line: line, index: index, openPaths: openPaths, recentPaths: recentPaths, open: open)
             }
         }
         view.setQuery(query)
@@ -122,22 +125,32 @@ final class Palette {
         let commands = commands
         let titles = commands.map(\.title)
         let finder = finder
-        let matches = await Task.detached { finder.search(query, in: titles, limit: titles.count) }.value
+        let recent = Self.recentCommands.filter(Set(titles).contains)
+        let matches = await Task.detached { finder.search(query, in: titles, pinned: recent, limit: titles.count) }.value
         let byTitle = Dictionary(commands.map { ($0.title, $0) }, uniquingKeysWith: { first, _ in first })
         return matches.compactMap { match in
             guard let command = byTitle[match.path] else { return nil }
             return PaletteView.Row(title: command.title, highlights: match.highlights, shortcut: command.shortcut) {
+                Self.recentCommands.removeAll { $0 == command.title }
+                Self.recentCommands.insert(command.title, at: 0)
                 command.run()
             }
         }
     }
 
     private func fileRows(
-        _ query: String, line: Int?, index: FolderIndex?, openPaths: [String], open: @escaping (String, Int?) -> Void
+        _ query: String, line: Int?, index: FolderIndex?, openPaths: [String], recentPaths: [String],
+        open: @escaping (String, Int?) -> Void
     ) async -> [PaletteView.Row] {
         // Uses the last listing right away; `refresh` reruns the query when a fresh one lands.
         let files = index?.searchableFiles ?? openPaths
-        let pinned = openPaths.map { index?.relativePath(of: $0) ?? $0 }
+        // Like VS Code: recently opened files first (if they still exist and are in the folder).
+        var seen = Set<String>()
+        let pinned = (recentPaths.filter { FileManager.default.fileExists(atPath: $0) } + openPaths).compactMap { path -> String? in
+            let shown = index == nil ? path : index?.relativePath(of: path)
+            guard let shown, seen.insert(shown).inserted else { return nil }
+            return shown
+        }
         let matcher = fileMatcher
         let matches = await Task.detached { try? await matcher.matches(for: query, in: files, pinned: pinned, limit: 50) }.value ?? []
         return matches.map { match in

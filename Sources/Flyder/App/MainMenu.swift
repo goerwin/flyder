@@ -13,12 +13,12 @@ enum MainMenu {
 
         let menu = NSMenu()
         menu.addSubmenu("Flyder", [
-            item("About Flyder", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+            keysOnly(item("About Flyder", #selector(NSApplication.orderFrontStandardAboutPanel(_:)))),
             .separator(),
             item("Settings...", #selector(AppDelegate.openSettings(_:)), ","),
             .separator(),
-            item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
-            item("Show All", #selector(NSApplication.unhideAllApplications(_:))),
+            keysOnly(item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option])),
+            keysOnly(item("Show All", #selector(NSApplication.unhideAllApplications(_:)))),
             .separator(),
             // Cmd+Q hides Flyder and keeps it running, so the next open is instant (F4).
             item("Quit Flyder", #selector(AppDelegate.hideFlyder(_:)), "q"),
@@ -43,22 +43,22 @@ enum MainMenu {
             item("Copy Relative Path", #selector(WorkspaceWindowController.copyActiveRelativePath(_:)), "c", [.command, .option, .shift]),
             .separator(),
             item("Rename File...", #selector(WorkspaceWindowController.renameActiveFile(_:)), String(UnicodeScalar(NSF2FunctionKey)!), []),
-            item("Move File to Trash", #selector(WorkspaceWindowController.trashActiveFile(_:)))
+            item("Delete File", #selector(WorkspaceWindowController.trashActiveFile(_:)))
         ])
         menu.addSubmenu("Edit", [
-            item("Undo", Selector(("undo:")), "z"),
-            item("Redo", Selector(("redo:")), "z", [.command, .shift]),
+            keysOnly(item("Undo", Selector(("undo:")), "z")),
+            keysOnly(item("Redo", Selector(("redo:")), "z", [.command, .shift])),
             .separator(),
-            item("Cut", #selector(NSText.cut(_:)), "x"),
-            item("Copy", #selector(NSText.copy(_:)), "c"),
-            item("Paste", #selector(NSText.paste(_:)), "v"),
-            item("Select All", #selector(NSText.selectAll(_:)), "a"),
+            keysOnly(item("Cut", #selector(NSText.cut(_:)), "x")),
+            keysOnly(item("Copy", #selector(NSText.copy(_:)), "c")),
+            keysOnly(item("Paste", #selector(NSText.paste(_:)), "v")),
+            keysOnly(item("Select All", #selector(NSText.selectAll(_:)), "a")),
             .separator(),
             item("Move Line Up", #selector(EditorTextView.moveLineUp(_:)), "k", .option),
             item("Move Line Down", #selector(EditorTextView.moveLineDown(_:)), "j", .option),
             item("Copy Line Up", #selector(EditorTextView.copyLineUp(_:)), arrow(NSUpArrowFunctionKey), [.option, .shift]),
             item("Copy Line Down", #selector(EditorTextView.copyLineDown(_:)), arrow(NSDownArrowFunctionKey), [.option, .shift]),
-            item("Delete Line", #selector(EditorTextView.deleteLine(_:)), "k", [.command, .shift]),
+            keysOnly(item("Delete Line", #selector(EditorTextView.deleteLine(_:)), "k", [.command, .shift])),
             item("Select Line", #selector(NSResponder.selectLine(_:)), "l"),
             item("Insert Line Below", #selector(EditorTextView.insertLineBelow(_:)), "\r"),
             item("Insert Line Above", #selector(EditorTextView.insertLineAbove(_:)), "\r", [.command, .shift]),
@@ -97,10 +97,10 @@ enum MainMenu {
             .separator()
         ] + (1...9).map(tabNumberItem))
         let window = menu.addSubmenu("Window", [
-            item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
-            item("Zoom", #selector(NSWindow.performZoom(_:))),
+            keysOnly(item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m")),
+            keysOnly(item("Zoom", #selector(NSWindow.performZoom(_:)))),
             .separator(),
-            item("Bring All to Front", #selector(NSApplication.arrangeInFront(_:)))
+            keysOnly(item("Bring All to Front", #selector(NSApplication.arrangeInFront(_:))))
         ])
         NSApp.windowsMenu = window
         return menu
@@ -110,10 +110,17 @@ enum MainMenu {
         String(Character(UnicodeScalar(UInt16(key))!))
     }
 
-    /// Cmd+1...9 (Cmd+9 is the last tab).
+    /// Cmd+1...9 (Cmd+9 is the last tab). Key-only: nine palette rows nobody would pick.
     private static func tabNumberItem(_ number: Int) -> NSMenuItem {
-        let item = item(number == 9 ? "Last Tab" : "Tab \(number)", #selector(WorkspaceWindowController.selectTabByNumber(_:)), "\(number)")
+        let item = keysOnly(item(number == 9 ? "Last Tab" : "Tab \(number)", #selector(WorkspaceWindowController.selectTabByNumber(_:)), "\(number)"))
         item.tag = number
+        return item
+    }
+
+    /// A command used by its shortcut, left out of the palette to keep it short (F31). Its
+    /// shortcut can still be changed in the config file.
+    private static func keysOnly(_ item: NSMenuItem) -> NSMenuItem {
+        item.identifier = MenuCommands.keysOnlyIdentifier
         return item
     }
 
