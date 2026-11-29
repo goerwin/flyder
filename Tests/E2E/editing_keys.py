@@ -1,4 +1,6 @@
-"""End-to-end check of editing keys that follow VS Code: word moves, word delete, Home / End.
+"""End-to-end check of editing keys that follow VS Code: word delete undo, indentation, line commands,
+find and replace, cursor undo and caret scrolling. Cursor moves and selections are in the
+editor package's tests (Packages/FlyderEditor/Tests/FlyderEditorTests/Behavior).
 Usage: python3 <script> <Flyder.app> <work dir>."""
 import os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
@@ -16,39 +18,18 @@ def load(content):
     open(PATH, "w").write(content)
     wait_until(lambda: ui(f"get value of {EDITOR}") == content)  # reloads from disk (F23)
     code(125, "command down")  # end of the text
-LEFT, RIGHT, DELETE, HOME, END = 123, 124, 51, 115, 119
+DELETE, RIGHT, END = 51, 124, 119
 
 open(PATH, "w").write("")
 quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
 open_app(PATH); wait_launched()
 
-load("see [link](url) x")
-stops = []
-for _ in range(6): code(LEFT, "option down"); stops.append(selection()[0])
-check("Option+Left stops at word starts and bracket runs, skipping a lone bracket after a word, like VS Code", lambda: stops == [16, 11, 9, 5, 4, 0], lambda: stops)
-stops = []
-for _ in range(6): code(RIGHT, "option down"); stops.append(selection()[0])
-check("Option+Right stops at word and bracket ends, skipping a lone bracket before a word", lambda: stops == [3, 9, 11, 14, 15, 17], lambda: stops)
-
-code(LEFT, "option down, shift down"); code(LEFT, "option down, shift down")
-check("Option+Shift+Left selects by the same stops", lambda: selection() == (11, 6), lambda: selection())
-code(RIGHT, "option down, shift down")
-check("Option+Shift+Right shrinks the selection from its moving end", lambda: selection() == (14, 3), lambda: selection())
-
 load("foo(bar) baz")
 code(DELETE, "option down"); code(DELETE, "option down")
 check("Option+Delete deletes words and bracket runs", lambda: text() == "foo(bar", lambda: text())
 keys("z", "command down")
 check("each word delete is its own undo step", lambda: text() == "foo(bar) ", lambda: text())
-
-load("one\n    two three")
-code(HOME)
-check("Home goes to the first non-blank character, like VS Code", lambda: selection() == (8, 0), lambda: selection())
-code(HOME)
-check("Home again goes to the line start", lambda: selection() == (4, 0), lambda: selection())
-code(END, "shift down")
-check("Shift+End selects to the line end", lambda: selection() == (4, 13), lambda: selection())
 
 TAB, RETURN, UP, DOWN = 48, 36, 126, 125
 load("a\nb")
@@ -135,6 +116,7 @@ check("Cmd+Down scrolls to the end", lambda: selection()[0] == len(LINES) and pl
 code(126, "command down")
 check("Cmd+Up scrolls back to the top", lambda: selection() == (0, 0) and place(0)[0] < place(0)[2], lambda: place(0))
 
+# Needs the real screen: drawing offscreen always redraws everything.
 AREA = "scroll area 1 of front window"
 def tinted():
     """Percent of the editor tinted like the selection (a shade of the accent)."""
