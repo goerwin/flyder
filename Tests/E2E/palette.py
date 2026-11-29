@@ -24,8 +24,7 @@ sh(CLI, P, f"{P}/README.md"); time.sleep(0.8)
 
 keys("p", "command down")
 keys(".md")
-found = results()
-check("F29 Cmd+P lists folder files but skips gitignored ones", lambda: "README.md" in found and "out.md" not in found, lambda: found)
+check("F29 Cmd+P lists folder files but skips gitignored ones", lambda: "README.md" in results() and "out.md" not in results(), lambda: results())
 key_code(53)  # Escape
 check("F27 Escape closes the picker without opening anything", lambda: title() == "README.md - proj", lambda: title())
 
@@ -52,9 +51,8 @@ key_code(36)
 menu = osa('tell application "System Events" to tell process "Flyder" to get name of menu item 2 of menu "View" of menu bar 1')
 check("F31 Enter runs the command", lambda: menu == "Show Sidebar", lambda: menu)
 keys("p", "command down, shift down")
-listed = results()
 check("F31 the palette lists the important commands only (no Copy, Hide Others, Delete Line, Tab 3)",
-      lambda: "File: Delete File" in listed and not any(c in listed for c in ["Edit: Copy,", "Flyder: Hide Others", "Edit: Delete Line", "Tab: Tab 3"]), lambda: listed)
+      lambda: "File: Delete File" in results() and not any(c in results() for c in ["Edit: Copy,", "Flyder: Hide Others", "Edit: Delete Line", "Tab: Tab 3"]), lambda: results())
 keys("word wrap"); key_code(36)
 keys("p", "command down, shift down")
 check("F31 the command run last comes first", lambda: results().split(", ")[0] == "View: Word Wrap", lambda: results())

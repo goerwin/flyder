@@ -20,7 +20,7 @@ def ui(s, app="Flyder"): return osa(f'tell application "System Events" to tell p
 def front(): ui("set frontmost to true")
 
 # Long enough for AppKit to handle a keystroke before the next one. Checks wait for results.
-SETTLE = 0.15
+SETTLE = 0.05
 def keys(k, mods=""):
     k = k.replace("\\", "\\\\").replace('"', '\\"')  # AppleScript string escaping
     front(); osa(f'tell application "System Events" to keystroke "{k}"' + (f" using {{{mods}}}" if mods else "")); time.sleep(SETTLE)
@@ -32,10 +32,12 @@ def tabs(): return ui("get description of every radio button of tab group 1 of f
 def rows(): return ui(f"get value of static text 1 of UI element 1 of every row of {OUTLINE}").split(", ")
 
 def wait_until(condition, timeout=3.0):
-    """Polls `condition` until it's truthy or `timeout` passes; returns its last value."""
+    """Polls `condition` until it's truthy or `timeout` passes; returns its last value. A
+    condition that raises (the UI it reads isn't there yet) counts as not yet true."""
     deadline = time.time() + timeout
     while True:
-        value = condition()
+        try: value = condition()
+        except Exception: value = None
         if value or time.time() > deadline: return value
         time.sleep(0.05)
 
@@ -58,7 +60,8 @@ def check(name, condition, detail="", timeout=3.0):
     `detail` (a value or a function) is printed to show what was seen."""
     global ok
     result = wait_until(condition, timeout) if callable(condition) else condition
-    shown = detail() if callable(detail) else detail
+    try: shown = detail() if callable(detail) else detail
+    except Exception as error: shown = repr(error)
     ok &= bool(result)
     print(("PASS " if result else "FAIL ") + name + (f"  [{shown}]" if shown != "" else ""))
 

@@ -4,8 +4,7 @@ import os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
 from e2e import *
 SESSION = f"{E}/session-keys.json"
-def code(c, mods=""):
-    front(); osa(f'tell application "System Events" to key code {c}' + (f" using {{{mods}}}" if mods else "")); time.sleep(0.25)
+code = key_code
 EDITOR = "text area 1 of scroll area 1 of front window"
 PATH = f"{E}/keys.txt"
 def selection():
@@ -14,7 +13,8 @@ def selection():
     return (start - 1, end - start + 1)
 def text(): keys("s", "command down"); time.sleep(0.2); return open(PATH).read()
 def load(content):
-    open(PATH, "w").write(content); time.sleep(1.0)  # reloads from disk (F23)
+    open(PATH, "w").write(content)
+    wait_until(lambda: ui(f"get value of {EDITOR}") == content)  # reloads from disk (F23)
     code(125, "command down")  # end of the text
 LEFT, RIGHT, DELETE, HOME, END = 123, 124, 51, 115, 119
 
