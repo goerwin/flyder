@@ -25,16 +25,16 @@ open_app(PATH); wait_launched()
 
 load("see [link](url) x")
 stops = []
-for _ in range(7): code(LEFT, "option down"); stops.append(selection()[0])
-check("Option+Left stops at brackets too, like VS Code", lambda: stops == [16, 14, 11, 9, 5, 4, 0], lambda: stops)
+for _ in range(6): code(LEFT, "option down"); stops.append(selection()[0])
+check("Option+Left stops at word starts and bracket runs, skipping a lone bracket after a word, like VS Code", lambda: stops == [16, 11, 9, 5, 4, 0], lambda: stops)
 stops = []
-for _ in range(7): code(RIGHT, "option down"); stops.append(selection()[0])
-check("Option+Right stops at word and bracket ends", lambda: stops == [3, 5, 9, 11, 14, 15, 17], lambda: stops)
+for _ in range(6): code(RIGHT, "option down"); stops.append(selection()[0])
+check("Option+Right stops at word and bracket ends, skipping a lone bracket before a word", lambda: stops == [3, 9, 11, 14, 15, 17], lambda: stops)
 
 code(LEFT, "option down, shift down"); code(LEFT, "option down, shift down")
-check("Option+Shift+Left selects by the same stops", lambda: selection() == (14, 3), lambda: selection())
+check("Option+Shift+Left selects by the same stops", lambda: selection() == (11, 6), lambda: selection())
 code(RIGHT, "option down, shift down")
-check("Option+Shift+Right shrinks the selection from its moving end", lambda: selection() == (15, 2), lambda: selection())
+check("Option+Shift+Right shrinks the selection from its moving end", lambda: selection() == (14, 3), lambda: selection())
 
 load("foo(bar) baz")
 code(DELETE, "option down"); code(DELETE, "option down")
@@ -44,7 +44,9 @@ check("each word delete is its own undo step", lambda: text() == "foo(bar) ", la
 
 load("one\n    two three")
 code(HOME)
-check("Home goes to the line start", lambda: selection() == (4, 0), lambda: selection())
+check("Home goes to the first non-blank character, like VS Code", lambda: selection() == (8, 0), lambda: selection())
+code(HOME)
+check("Home again goes to the line start", lambda: selection() == (4, 0), lambda: selection())
 code(END, "shift down")
 check("Shift+End selects to the line end", lambda: selection() == (4, 13), lambda: selection())
 

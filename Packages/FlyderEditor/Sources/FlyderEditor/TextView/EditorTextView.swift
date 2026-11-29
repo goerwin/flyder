@@ -24,14 +24,7 @@ final class EditorTextView: NSTextView, EditorActions {
         let lines = max(Int(clipView.bounds.height / lineHeight) - 1, 1)
         let origin = scrollDestination
         withoutScrolling {
-            for _ in 0..<lines {
-                switch (down, select) {
-                case (true, false): moveDown(nil)
-                case (false, false): moveUp(nil)
-                case (true, true): moveDownAndModifySelection(nil)
-                case (false, true): moveUpAndModifySelection(nil)
-                }
-            }
+            for _ in 0..<lines { perform(down ? .down : .up, extend: select) }
         }
         let maxY = max(frame.height - clipView.bounds.height, 0)
         let y = min(max(origin.y + CGFloat(down ? lines : -lines) * lineHeight, 0), maxY)
@@ -71,27 +64,41 @@ final class EditorTextView: NSTextView, EditorActions {
         guard !isScrollingSmoothly, let clipView = enclosingScrollView?.contentView else { return command() }
         isScrollingSmoothly = true
         defer { isScrollingSmoothly = false }
-        let before = selectedRange(), origin = clipView.bounds.origin
+        let before = cursor, origin = clipView.bounds.origin
         command()
-        let after = selectedRange(), jumped = clipView.bounds.origin
+        // Sideways, AppKit's own reveal (for unwrapped lines) is kept.
+        if cursor != before, clipView.bounds.origin == origin { scrollRangeToVisible(NSRange(location: cursor.head, length: 0)) }
+        let jumped = clipView.bounds.origin
         if jumped != origin { clipView.scroll(to: origin) }
-        guard after != before || jumped != origin,
+        guard cursor != before || jumped != origin,
               let lineHeight = defaultParagraphStyle?.minimumLineHeight,
-              let caret = caretRect(at: after.location != before.location ? after.location : NSMaxRange(after)) else { return }
+              let caret = caretRect(at: cursor.head, upstream: cursor.upstream) else { return }
         let y = CaretScroll.target(
             caret: caret.minY...caret.maxY, top: scrollDestination.y, height: clipView.bounds.height,
             contentHeight: frame.height, margin: Self.caretMargin * lineHeight
         )
-        // Sideways, AppKit's own reveal (for unwrapped lines) is kept.
         scrollSmoothly(to: NSPoint(x: jumped.x, y: y))
     }
 
-    /// The caret's line rectangle at `offset`, in view coordinates.
-    private func caretRect(at offset: Int) -> NSRect? {
+    /// The caret's line rectangle at `offset`, in view coordinates. `upstream`: at a wrap, at the
+    /// end of the line above instead of the start of the next one.
+    private func caretRect(at offset: Int, upstream: Bool = false) -> NSRect? {
+        if upstream, let line = visualLine(at: offset, upstream: true), !line.isLast, NSMaxRange(line.range) == offset,
+           let above = caretRect(at: line.range.location), let last = segmentRect(NSRange(location: offset - 1, length: 1)) {
+            return NSRect(x: last.maxX, y: above.minY, width: above.width, height: above.height)
+        }
+        return segmentRect(NSRange(location: offset, length: 0))
+    }
+
+    /// Where the text in `range` is laid out (for an empty range, the caret's line), in view coordinates.
+    private func segmentRect(_ range: NSRange) -> NSRect? {
+        let offset = range.location
         guard let layout = textLayoutManager, let content = layout.textContentManager,
-              let location = content.location(content.documentRange.location, offsetBy: offset) else { return nil }
+              let location = content.location(content.documentRange.location, offsetBy: offset),
+              let end = content.location(location, offsetBy: range.length),
+              let textRange = NSTextRange(location: location, end: end) else { return nil }
         var rect: NSRect?
-        layout.enumerateTextSegments(in: NSTextRange(location: location), type: .standard, options: [.rangeNotRequired]) { _, frame, _, _ in
+        layout.enumerateTextSegments(in: textRange, type: .standard, options: [.rangeNotRequired]) { _, frame, _, _ in
             rect = frame
             return false
         }
@@ -142,41 +149,29 @@ final class EditorTextView: NSTextView, EditorActions {
            NSApp.mainMenu?.performKeyEquivalent(with: event) == true {
             return
         }
+        // Cmd+Fn+Delete deletes to the line end, like VS Code (macOS has no binding for it).
+        if modifiers == .command, event.keyCode == 117 {
+            return scrollingSmoothly { delete(toLineEdge: .forward) }
+        }
         // Home / End move to the line start / end, like VS Code (macOS only scrolls).
         if modifiers.subtracting(.shift).isEmpty, event.keyCode == 115 || event.keyCode == 119 {
-            let extend = modifiers.contains(.shift)
-            scrollingSmoothly {
-                if event.keyCode == 115 {
-                    extend ? moveToBeginningOfLineAndModifySelection(nil) : moveToBeginningOfLine(nil)
-                } else {
-                    extend ? moveToEndOfLineAndModifySelection(nil) : moveToEndOfLine(nil)
-                }
-            }
+            scrollingSmoothly { perform(event.keyCode == 115 ? .lineStart : .lineEnd, extend: modifiers.contains(.shift)) }
             return
         }
         super.keyDown(with: event)
     }
-
-    // MARK: Word moves (Option+Left/Right), like VS Code
-
-    /// The moving end of the selection, remembered for the selection it belongs to.
-    /// AppKit doesn't expose it, so it's learned from keyboard selection changes.
-    private var selectionHead: (offset: Int, range: NSRange)?
 
     override func doCommand(by selector: Selector) {
         scrollingSmoothly { run(selector) }
     }
 
     private func run(_ selector: Selector) {
+        if let (move, extend) = Self.moves[selector] { return perform(move, extend: extend) }
         switch selector {
-        case #selector(moveWordLeft(_:)), #selector(moveWordBackward(_:)): moveByWord(left: true, extend: false)
-        case #selector(moveWordRight(_:)), #selector(moveWordForward(_:)): moveByWord(left: false, extend: false)
-        case #selector(moveWordLeftAndModifySelection(_:)), #selector(moveWordBackwardAndModifySelection(_:)):
-            moveByWord(left: true, extend: true)
-        case #selector(moveWordRightAndModifySelection(_:)), #selector(moveWordForwardAndModifySelection(_:)):
-            moveByWord(left: false, extend: true)
-        case #selector(deleteWordBackward(_:)): deleteByWord(left: true)
-        case #selector(deleteWordForward(_:)): deleteByWord(left: false)
+        case #selector(deleteWordBackward(_:)): delete(textStorage.flatMap { WordMove.deleteLeft(from: cursor.head, in: $0.mutableString) })
+        case #selector(deleteWordForward(_:)): delete(textStorage.flatMap { WordMove.deleteRight(from: cursor.head, in: $0.mutableString) })
+        case #selector(deleteToBeginningOfLine(_:)): delete(toLineEdge: .backward)
+        case #selector(deleteToEndOfLine(_:)): delete(toLineEdge: .forward)
         // Tab indents when the selection spans lines, and inserts one indentation level otherwise.
         case #selector(insertTab(_:)) where (selectedText as NSString).contains("\n"): indentLines(nil)
         case #selector(insertTab(_:)): insertText(indentUnit, replacementRange: selectedRange())
@@ -184,53 +179,205 @@ final class EditorTextView: NSTextView, EditorActions {
         case #selector(insertNewline(_:)):
             if let text = textStorage?.mutableString { apply(Newline.edit(selectedRange(), in: text, markdown: isMarkdown), asUndoStep: false) }
         default:
-            let before = selectedRange()
             super.doCommand(by: selector)
-            let after = selectedRange()
-            if NSStringFromSelector(selector).hasSuffix("AndModifySelection:") {
-                // Whichever end moved is the head.
-                selectionHead = (after.location != before.location ? after.location : NSMaxRange(after), after)
-            }
         }
     }
 
     private var selectedText: String { (string as NSString).substring(with: selectedRange()) }
 
-    private func head(movingLeft: Bool) -> Int {
-        let range = selectedRange()
-        if let selectionHead, selectionHead.range == range { return selectionHead.offset }
-        // Unknown (e.g. a mouse selection): assume the end in the direction of travel.
-        return movingLeft ? range.location : NSMaxRange(range)
+    // MARK: Cursor, like VS Code
+
+    /// The selection's ends: `anchor` stays put and `head` moves, with the caret, like VS Code.
+    private struct Cursor: Equatable {
+        var anchor = 0, head = 0
+        /// At a wrap, the head is at the end of the line above, not the start of the next one
+        /// (the same offset).
+        var upstream = false
+        /// Where Up/Down keep the caret across shorter lines; nil after other moves.
+        var x: CGFloat?
+    }
+    private var cursor = Cursor()
+    /// While a move sets the selection, so its cursor isn't guessed from the range.
+    private var isMovingCursor = false
+
+    /// The cursor for a selection made some other way (the mouse, Select All, find): the end
+    /// away from the previous anchor moves, or the end of the selection when neither end is it.
+    private func guessCursor(for range: NSRange) -> Cursor {
+        if range.length == 0 { return Cursor(anchor: range.location, head: range.location) }
+        if cursor.anchor == NSMaxRange(range) { return Cursor(anchor: NSMaxRange(range), head: range.location) }
+        return Cursor(anchor: range.location, head: NSMaxRange(range))
     }
 
-    private func moveByWord(left: Bool, extend: Bool) {
+    private enum Move {
+        case left, right, up, down, wordLeft, wordRight, lineStart, lineEnd, paragraphStart, paragraphEnd, documentStart, documentEnd
+    }
+
+    /// The keyboard's moves (macOS key bindings) and whether they extend the selection.
+    private static let moves: [Selector: (Move, Bool)] = [
+        #selector(moveLeft(_:)): (.left, false), #selector(moveBackward(_:)): (.left, false),
+        #selector(moveLeftAndModifySelection(_:)): (.left, true), #selector(moveBackwardAndModifySelection(_:)): (.left, true),
+        #selector(moveRight(_:)): (.right, false), #selector(moveForward(_:)): (.right, false),
+        #selector(moveRightAndModifySelection(_:)): (.right, true), #selector(moveForwardAndModifySelection(_:)): (.right, true),
+        #selector(moveUp(_:)): (.up, false), #selector(moveUpAndModifySelection(_:)): (.up, true),
+        #selector(moveDown(_:)): (.down, false), #selector(moveDownAndModifySelection(_:)): (.down, true),
+        #selector(moveWordLeft(_:)): (.wordLeft, false), #selector(moveWordBackward(_:)): (.wordLeft, false),
+        #selector(moveWordLeftAndModifySelection(_:)): (.wordLeft, true), #selector(moveWordBackwardAndModifySelection(_:)): (.wordLeft, true),
+        #selector(moveWordRight(_:)): (.wordRight, false), #selector(moveWordForward(_:)): (.wordRight, false),
+        #selector(moveWordRightAndModifySelection(_:)): (.wordRight, true), #selector(moveWordForwardAndModifySelection(_:)): (.wordRight, true),
+        #selector(moveToLeftEndOfLine(_:)): (.lineStart, false), #selector(moveToBeginningOfLine(_:)): (.lineStart, false),
+        #selector(moveToLeftEndOfLineAndModifySelection(_:)): (.lineStart, true), #selector(moveToBeginningOfLineAndModifySelection(_:)): (.lineStart, true),
+        #selector(moveToRightEndOfLine(_:)): (.lineEnd, false), #selector(moveToEndOfLine(_:)): (.lineEnd, false),
+        #selector(moveToRightEndOfLineAndModifySelection(_:)): (.lineEnd, true), #selector(moveToEndOfLineAndModifySelection(_:)): (.lineEnd, true),
+        #selector(moveToBeginningOfParagraph(_:)): (.paragraphStart, false), #selector(moveToBeginningOfParagraphAndModifySelection(_:)): (.paragraphStart, true),
+        #selector(moveToEndOfParagraph(_:)): (.paragraphEnd, false), #selector(moveToEndOfParagraphAndModifySelection(_:)): (.paragraphEnd, true),
+        #selector(moveToBeginningOfDocument(_:)): (.documentStart, false), #selector(moveToBeginningOfDocumentAndModifySelection(_:)): (.documentStart, true),
+        #selector(moveToEndOfDocument(_:)): (.documentEnd, false), #selector(moveToEndOfDocumentAndModifySelection(_:)): (.documentEnd, true),
+    ]
+
+    /// Moves the head (and, without `extend`, the anchor with it) like VS Code's cursor commands.
+    private func perform(_ move: Move, extend: Bool) {
         guard let text = textStorage?.mutableString else { return }
         let range = selectedRange()
-        let head = head(movingLeft: left)
-        let target = left ? WordMove.left(from: head, in: text) : WordMove.right(from: head, in: text)
-        if extend {
-            let anchor = range.length == 0 ? range.location : (head == range.location ? NSMaxRange(range) : range.location)
-            let selection = NSRange(location: min(anchor, target), length: abs(target - anchor))
-            setSelectedRange(selection)
-            selectionHead = (target, selection)
-        } else {
-            setSelectedRange(NSRange(location: target, length: 0))
+        // Without Shift, Left/Right/Up/Down first leave a selection at its start or end.
+        let collapses = range.length > 0 && !extend
+        let head = cursor.head
+        var upstream = false
+        var x: CGFloat?
+        let target: Int
+        switch move {
+        case .left: target = collapses ? range.location : (head > 0 ? text.rangeOfComposedCharacterSequence(at: head - 1).location : 0)
+        case .right: target = collapses ? NSMaxRange(range) : (head < text.length ? NSMaxRange(text.rangeOfComposedCharacterSequence(at: head)) : head)
+        case .up, .down:
+            let from = collapses ? (move == .up ? range.location : NSMaxRange(range)) : head
+            (target, upstream, x) = vertical(from: from, upstream: !collapses && cursor.upstream, x: collapses ? nil : cursor.x, down: move == .down)
+        case .wordLeft: target = WordMove.left(from: head, in: text)
+        case .wordRight: target = WordMove.right(from: head, in: text)
+        case .lineStart: target = lineStart(from: head, in: text)
+        case .lineEnd: (target, upstream) = lineEnd(from: head, in: text)
+        case .paragraphStart: target = text.paragraphRange(for: NSRange(location: head, length: 0)).location
+        case .paragraphEnd: target = paragraphEnd(of: head, in: text)
+        case .documentStart: target = 0
+        case .documentEnd: target = text.length
+        }
+        let anchor = extend ? cursor.anchor : target
+        cursor = Cursor(anchor: anchor, head: target, upstream: upstream, x: x)
+        isMovingCursor = true
+        defer { isMovingCursor = false }
+        setSelectedRange(NSRange(location: min(anchor, target), length: abs(target - anchor)), affinity: upstream ? .upstream : .downstream, stillSelecting: false)
+    }
+
+    /// Up/Down from `offset`: where a click would land on the line above or below, at `x` (kept
+    /// from the first move, so shorter lines don't pull the caret left for good). On the first or
+    /// last line they go to the text's start or end, like VS Code.
+    private func vertical(from offset: Int, upstream: Bool, x: CGFloat?, down: Bool) -> (Int, Bool, CGFloat?) {
+        let edge = (down ? textStorage?.length ?? 0 : 0, false, CGFloat?.none)
+        guard let layout = textLayoutManager, let content = layout.textContentManager,
+              let line = caretRect(at: offset, upstream: upstream) else { return edge }
+        let origin = textContainerOrigin
+        let x = x ?? line.minX
+        let point = CGPoint(x: x - origin.x, y: (down ? line.maxY + 1 : line.minY - 1) - origin.y)
+        layout.ensureLayout(for: CGRect(x: 0, y: point.y, width: 1, height: 1))
+        guard point.y >= 0, point.y < layout.usageBoundsForTextContainer.maxY,
+              let caret = layout.textSelectionNavigation.textSelections(
+                interactingAt: point, inContainerAt: layout.documentRange.location, anchors: [], modifiers: [], selecting: false, bounds: .zero
+              ).first,
+              let target = caret.textRanges.first?.location else { return edge }
+        return (content.offset(from: layout.documentRange.location, to: target), caret.affinity == .upstream, x)
+    }
+
+    /// The wrapped (visual) line at `offset`: its range without the line break, and whether it's
+    /// its paragraph's first and last. `upstream`: at a wrap, the line that ends there.
+    private func visualLine(at offset: Int, upstream: Bool) -> (range: NSRange, isFirst: Bool, isLast: Bool)? {
+        guard let layout = textLayoutManager, let content = layout.textContentManager, let text = textStorage?.mutableString,
+              text.length > 0 else { return nil }
+        // After a final line break: the empty last line.
+        if offset == text.length, text.character(at: text.length - 1) == 10 { return (NSRange(location: offset, length: 0), true, true) }
+        let documentStart = layout.documentRange.location
+        guard let location = content.location(documentStart, offsetBy: min(offset, text.length - 1)) else { return nil }
+        layout.ensureLayout(for: NSTextRange(location: location))
+        guard let fragment = layout.textLayoutFragment(for: location) else { return nil }
+        let start = content.offset(from: documentStart, to: fragment.rangeInElement.location)
+        let lines = fragment.textLineFragments.map { NSRange(location: start + $0.characterRange.location, length: $0.characterRange.length) }
+            .filter { $0.length > 0 }
+        guard var index = lines.lastIndex(where: { $0.location <= offset }) else { return nil }
+        if upstream, index > 0, lines[index].location == offset { index -= 1 }
+        var range = lines[index]
+        let isLast = index == lines.count - 1
+        if isLast { range.length = paragraphEnd(of: range.location, in: text) - range.location }
+        return (range, index == 0, isLast)
+    }
+
+    /// Where the paragraph (the line between line breaks) at `offset` ends, before its line break.
+    private func paragraphEnd(of offset: Int, in text: NSString) -> Int {
+        var end = 0
+        text.getParagraphStart(nil, end: nil, contentsEnd: &end, for: NSRange(location: offset, length: 0))
+        return end
+    }
+
+    /// Cmd+Left / Home, like VS Code: on a wrapped line, its start first; then the paragraph's
+    /// first non-blank character, then its start, back and forth.
+    private func lineStart(from head: Int, in text: NSString) -> Int {
+        func firstNonBlank(_ range: NSRange) -> Int {
+            var index = range.location
+            while index < NSMaxRange(range), [0x20, 0x09].contains(text.character(at: index)) { index += 1 }
+            return index < NSMaxRange(range) ? index : range.location
+        }
+        let paragraph = text.paragraphRange(for: NSRange(location: head, length: 0))
+        let contents = NSRange(location: paragraph.location, length: paragraphEnd(of: head, in: text) - paragraph.location)
+        if let line = visualLine(at: head, upstream: cursor.upstream), !line.isFirst, head != firstNonBlank(line.range) {
+            return firstNonBlank(line.range)
+        }
+        let first = firstNonBlank(contents)
+        return head == first ? contents.location : first
+    }
+
+    /// Cmd+Right / End, like VS Code: on a wrapped line, its end first (upstream), then the
+    /// paragraph's end.
+    private func lineEnd(from head: Int, in text: NSString) -> (Int, Bool) {
+        guard let line = visualLine(at: head, upstream: cursor.upstream), !line.isLast, head != NSMaxRange(line.range) else {
+            return (paragraphEnd(of: head, in: text), false)
+        }
+        return (NSMaxRange(line.range), true)
+    }
+
+    /// Deletes `range`, or the selection if there is one. Each delete is its own undo step.
+    private func delete(_ range: NSRange?) {
+        guard selectedRange().length == 0 else { return deleteBackward(nil) }
+        guard let range, range.length > 0 else { return }
+        breakUndoCoalescing()
+        guard shouldChangeText(in: range, replacementString: "") else { return }
+        textStorage?.replaceCharacters(in: range, with: "")
+        didChangeText()
+        setSelectedRange(NSRange(location: range.location, length: 0))
+    }
+
+    private enum Side { case backward, forward }
+
+    /// Cmd+Delete (Delete All Left) and Cmd+Fn+Delete (Delete All Right), like VS Code: to the
+    /// paragraph's start or end, or the line break when already there. With a selection, Delete
+    /// All Left also takes the start of its first line.
+    private func delete(toLineEdge side: Side) {
+        guard let text = textStorage?.mutableString else { return }
+        let range = selectedRange()
+        let paragraph = text.paragraphRange(for: NSRange(location: range.location, length: 0))
+        switch side {
+        case .backward where range.length > 0:
+            delete(range: NSRange(location: paragraph.location, length: NSMaxRange(range) - paragraph.location))
+        case .backward:
+            let start = range.location > paragraph.location ? paragraph.location : (range.location > 0 ? paragraphEnd(of: range.location - 1, in: text) : 0)
+            delete(NSRange(location: start, length: range.location - start))
+        case .forward where range.length > 0:
+            deleteBackward(nil)
+        case .forward:
+            let end = paragraphEnd(of: range.location, in: text)
+            delete(NSRange(location: range.location, length: (range.location < end ? end : NSMaxRange(paragraph)) - range.location))
         }
     }
 
-    private func deleteByWord(left: Bool) {
-        guard let text = textStorage?.mutableString else { return }
-        let range = selectedRange()
-        guard range.length == 0 else { return left ? deleteBackward(nil) : deleteForward(nil) }
-        let target = left ? WordMove.left(from: range.location, in: text) : WordMove.right(from: range.location, in: text)
-        let deleted = NSRange(location: min(target, range.location), length: abs(target - range.location))
-        guard deleted.length > 0 else { return }
-        // Each word delete is its own undo step.
-        breakUndoCoalescing()
-        guard shouldChangeText(in: deleted, replacementString: "") else { return }
-        textStorage?.replaceCharacters(in: deleted, with: "")
-        didChangeText()
-        setSelectedRange(NSRange(location: deleted.location, length: 0))
+    /// Deletes `range` even with a selection.
+    private func delete(range: NSRange) {
+        setSelectedRange(NSRange(location: range.location, length: 0))
+        delete(range)
     }
 
     /// Multiplies the editor's spacing (`EditorSettings.scale`).
@@ -310,6 +457,7 @@ final class EditorTextView: NSTextView, EditorActions {
 
     override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
         super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
+        if !isMovingCursor { cursor = guessCursor(for: selectedRange()) }
         selectionView.setNeedsDisplay(visibleRect)
         updateCaret()
         if !stillSelecting { recordSelectionChange() }
@@ -419,17 +567,21 @@ final class EditorTextView: NSTextView, EditorActions {
     }
     private lazy var caretView = CaretView()
 
-    /// Shows the caret at an empty selection while the editor has the keyboard, the full
-    /// height of its line like VS Code, and restarts its blink.
+    /// Shows the caret at the selection's moving end while the editor has the keyboard, the full
+    /// height of its line, like VS Code (so a selection shows which way it grows), and restarts its blink.
     private func updateCaret() {
-        let selection = selectedRange()
-        guard selection.length == 0, isEditable, window?.isKeyWindow == true, window?.firstResponder === self,
-              let line = caretRect(at: selection.location) else {
+        guard isEditable, window?.isKeyWindow == true, window?.firstResponder === self,
+              let line = caretRect(at: cursor.head, upstream: cursor.upstream) else {
             caretView.isHidden = true
             return
         }
         let scale = window?.backingScaleFactor ?? 2
-        let x = ((line.minX - caretWidth / 2) * scale).rounded() / scale
+        // Spaces at the end of a wrapped line hang past the edge; the caret stays in view.
+        var left = line.minX
+        if let container = textContainer, container.widthTracksTextView {
+            left = min(left, textContainerOrigin.x + container.size.width - container.lineFragmentPadding)
+        }
+        let x = ((left - caretWidth / 2) * scale).rounded() / scale
         let frame = NSRect(x: x, y: line.minY, width: caretWidth, height: line.height)
         guard frame != caretView.frame || caretView.isHidden else { return }
         caretView.frame = frame

@@ -143,8 +143,13 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] Go to line works like VS Code, with no shortcut of its own: in Cmd+P, ":42" goes to line 42 of the current file, and "notes:42" opens the file matching "notes" at line 42. A line past the end goes to the last line.
 
 ### F35 - Editing keys (like VS Code)
-- [ ] Option+Left/Right stop at word starts/ends, and runs of punctuation (`](`, `(`) count as words, using VS Code's word separators. Option+Shift selects by the same stops; Option+Delete deletes by them, one undo step each.
-- [ ] Home / End move to the line start / end (Shift selects).
+- [ ] Cursor moves follow VS Code's source (its macOS bindings), not macOS's text system:
+  - Option+Left/Right stop at word starts/ends using VS Code's word separators; a run of punctuation (`](`) is a word, a lone one next to a word is skipped (`foo.bar`). At a line's edge they continue to the last word of the line above / the first word of the line below.
+  - Option+Delete deletes back to the word start, or only the spaces before the caret when there are two or more; Option+Fn+Delete deletes forward the same way. At a line's edge they join the lines. One undo step each.
+  - Cmd+Left / Home: on a wrapped line, its start first; then the first non-blank character, then the line start, back and forth. Cmd+Right / End: the end of the wrapped line first, then the end of the whole line.
+  - Cmd+Delete deletes to the line start (at the start, joins the line above); Cmd+Fn+Delete to the line end.
+  - Up/Down keep the caret's column across shorter lines, and go to the text's start/end on the first/last line. With a selection, Left/Right/Up/Down start from its start or end.
+  - Shift moves the selection's moving end (keyboard or mouse), and the caret is drawn there, so a selection shows which way it grows.
 - [ ] Indentation follows the file, like VS Code's detection (first 10,000 lines): tabs if most indented lines use tabs, else the file's most common indent step. Files without indentation use 2 spaces in Markdown and 4 elsewhere (`tabWidth` overrides both). Tab inserts one level; with several lines selected, Tab / Shift+Tab indent / outdent them (empty lines are skipped).
 - [ ] Line commands: Cmd+] / Cmd+[ indent / outdent, Cmd+Shift+K delete line, Option+Shift+Up/Down copy line up/down, Cmd+L select line (again: the next one too), Cmd+Enter / Cmd+Shift+Enter insert a line below / above with the same indentation. Each is one undo step.
 - [ ] Enter keeps the line's indentation. In Markdown, lists, tasks and quotes continue ("- ", "2. ", "- [ ] ", "> "), and Enter on an empty item removes its marker, ending the list.
