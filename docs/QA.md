@@ -35,10 +35,9 @@ Found by testing the app like a user, compared with VS Code. Checked items are f
 - Enter keeps the line's indentation. Cmd+Backspace deletes to the line start. Undo restores typing.
 - CRLF line endings are kept on save.
 - Binary and non-UTF-8 files are refused with a clear message (per F22).
-- Full screen and Zoom resize the editor (the empty margins come from the centered column above).
+- Full screen and Zoom resize the editor.
 
 ## Not planned (say if you want them)
 
 - Auto-closing brackets and quotes.
-- Continuing Markdown lists on Enter (VS Code needs an extension for it).
 - Opening non-UTF-8 files (e.g. Latin-1). They're refused today, per F22.
