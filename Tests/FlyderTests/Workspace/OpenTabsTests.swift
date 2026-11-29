@@ -1,4 +1,6 @@
 import XCTest
+import AppKit
+import FlyderEditor
 import FlyderCore
 @testable import Flyder
 
@@ -73,5 +75,28 @@ final class OpenTabsTests: XCTestCase {
         XCTAssertEqual(tabs.list.tabs.map(\.id), [kept.id, outside.id], "a sibling with a similar name stays")
         XCTAssertNil(tabs.list.tabs.first { $0.id == clean.id })
         XCTAssertTrue(tabs.isDeleted(try XCTUnwrap(tabs.list.tabs.first)))
+    }
+}
+
+extension OpenTabsTests {
+    func testEditingAPreviewKeepsItEvenWhenItOpenedWithUnsavedText() throws {
+        let fixture = try Fixture(self)
+        let clean = try fixture.write("on disk", to: "clean.md")
+        let kept = try fixture.write("on disk", to: "kept.md")
+        fixture.unsavedFiles.byPath[kept] = try fixture.backup("unsaved text")
+        let tabs = fixture.restore(TabList())
+
+        for path in [clean, kept] {
+            let id = try tabs.open(path: path, preview: true).id
+            guard case .document(let document, _) = tabs.show(id) else { return XCTFail("not shown") }
+            type(" more", in: document)
+            XCTAssertEqual(tabs.list.tabs.first { $0.id == id }?.isPreview, false, path)
+        }
+    }
+
+    /// What the editor does when the user types.
+    private func type(_ text: String, in document: Document) {
+        document.engine.text += text
+        (document.engine as? TextViewEngine)?.textDidChange(Notification(name: NSText.didChangeNotification))
     }
 }

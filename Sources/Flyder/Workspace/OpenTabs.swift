@@ -152,7 +152,7 @@ final class OpenTabs {
                 states[id]?.restored = nil
                 return .unsupported(view)
             }
-            list.close(id)
+            close(id)  // also forgets unsaved text whose backup is gone
             return nil
         }
         if let path = tab.path {
@@ -203,13 +203,16 @@ final class OpenTabs {
     }
 
     private func observe(_ document: Document, id: UUID) {
-        document.onChange = { [weak self, weak document] in
+        document.onChange = { [weak self] in self?.onChange?() }
+        document.onEdit = { [weak self, weak document] in
             guard let self, let document else { return }
-            // Editing a preview tab keeps it, like VS Code.
-            if document.isDirty, list.tabs.first(where: { $0.id == id })?.isPreview == true { list.promote(id) }
-            onChange?()
+            // Editing a preview tab keeps it, like VS Code, even one that opened with unsaved text.
+            if document.isDirty, list.tabs.first(where: { $0.id == id })?.isPreview == true {
+                list.promote(id)
+                onChange?()
+            }
+            onEdit?()
         }
-        document.onEdit = { [weak self] in self?.onEdit?() }
         document.engine.onSelectionChange = { [weak self] in self?.onSelectionChange?(id) }
     }
 

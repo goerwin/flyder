@@ -573,7 +573,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         guard let tab = tabs.list.tabs.first(where: { $0.id == id }) else { return }
         guard tabs.hasUnsaved(tab) else { return remove(id) }
         activate(id)
-        Task {
+        Task.immediate {
             if await saving.confirmClosing([id]) { remove(id) }
         }
     }
@@ -587,12 +587,12 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
 
     @objc func saveDocument(_ sender: Any?) {
         guard let id = tabs.list.activeID else { return }
-        Task { await saving.save(id) }
+        Task.immediate { await saving.save(id) }
     }
 
     @objc func saveDocumentAs(_ sender: Any?) {
         guard let id = tabs.list.activeID else { return }
-        Task { await saving.saveAs(id) }
+        Task.immediate { await saving.saveAs(id) }
     }
 
     // MARK: Closing
@@ -605,7 +605,8 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         }
         let unsaved = tabs.list.tabs.filter(tabs.hasUnsaved).map(\.id)
         guard !unsaved.isEmpty else { return true }
-        Task {
+        // Immediate: the question shows before the next key is handled, as with a plain call.
+        Task.immediate {
             guard await saving.confirmClosing(unsaved) else { return }
             // Saved or discarded: the files' unsaved text is no longer kept.
             tabs.forgetUnsavedFiles()

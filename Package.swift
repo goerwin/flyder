@@ -17,7 +17,7 @@ let package = Package(
         .executableTarget(name: "Flyder", dependencies: ["FlyderCore", .product(name: "FlyderEditor", package: "FlyderEditor")]),
         .executableTarget(name: "FlyderCLI", dependencies: ["FlyderCore"]),
         .testTarget(name: "FlyderCoreTests", dependencies: ["FlyderCore"]),
-        .testTarget(name: "FlyderTests", dependencies: ["Flyder"]),
+        .testTarget(name: "FlyderTests", dependencies: ["Flyder", .product(name: "FlyderEditor", package: "FlyderEditor")]),
         .executableTarget(name: "FlyderBench", path: "Benchmarks/FlyderBench"),
         .executableTarget(name: "BenchBaseline", path: "Benchmarks/BenchBaseline"),
         .executableTarget(name: "SearchBench", dependencies: ["FlyderCore"], path: "Benchmarks/SearchBench"),
