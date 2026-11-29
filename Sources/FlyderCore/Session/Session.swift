@@ -88,10 +88,12 @@ public struct WindowSession: Codable, Equatable, Sendable {
     public var tabStates: [UUID: TabSession]
     /// Nil in sessions saved before the sidebar existed.
     public var sidebar: SidebarSession?
+    /// Files shown in the window, most recent first, for Cmd+P. Nil in older sessions.
+    public var recentPaths: [String]?
 
     public init(
         id: UUID = UUID(), folder: String? = nil, frame: [Double]? = nil, tabs: TabList = TabList(),
-        tabStates: [UUID: TabSession] = [:], sidebar: SidebarSession? = nil
+        tabStates: [UUID: TabSession] = [:], sidebar: SidebarSession? = nil, recentPaths: [String]? = nil
     ) {
         self.id = id
         self.folder = folder
@@ -99,6 +101,7 @@ public struct WindowSession: Codable, Equatable, Sendable {
         self.tabs = tabs
         self.tabStates = tabStates
         self.sidebar = sidebar
+        self.recentPaths = recentPaths
     }
 
     public var hasUnsavedUntitledText: Bool {

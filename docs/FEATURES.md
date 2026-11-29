@@ -210,7 +210,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] In folder windows, it fuzzy-searches the folder's files, including ones created or deleted outside Flyder since the window opened.
 - [ ] In loose-file windows, it searches only that window's open tabs.
 - [ ] Enter opens the selection as a regular tab (not a preview).
-- [ ] Like VS Code, files opened recently in the window come first (the one before the current file at the top), also while typing if they match.
+- [ ] Like VS Code, files opened recently in the window come first (the one before the current file at the top), also while typing if they match. The list is saved with the window, so it survives quitting.
 - [ ] Results show the file name, then its folder, on one line (cut with "..."). Hovering shows the full path.
 
 ### F28 - Cmd+Shift+F folder search

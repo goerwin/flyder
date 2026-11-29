@@ -95,6 +95,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         folder = session.folder
         tabs = session.tabs
         pendingStates = session.tabStates
+        recentPaths = session.recentPaths ?? []
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 820, height: 640),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -384,6 +385,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             tabs.setPath(moved, for: tab.id)
             documents[tab.id]?.fileDidMove(to: URL(fileURLWithPath: moved))
         }
+        recentPaths = recentPaths.map { PathMove.moved($0, from: source, to: destination) ?? $0 }
         refresh()
     }
 
@@ -569,7 +571,8 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             frame: [frame.origin.x, frame.origin.y, frame.width, frame.height],
             tabs: tabs,
             tabStates: states.filter { id, _ in tabs.tabs.contains { $0.id == id } },
-            sidebar: folder == nil ? nil : sidebarState
+            sidebar: folder == nil ? nil : sidebarState,
+            recentPaths: recentPaths
         )
     }
 

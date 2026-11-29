@@ -29,7 +29,8 @@ final class FileSessionStoreTests: XCTestCase {
                     saved.id: TabSession(selection: 12, scrollY: 340),
                     untitled.id: TabSession(unsaved: UnsavedText(backup: backup, lineEnding: .crlf))
                 ],
-                sidebar: SidebarSession(isVisible: false, width: 300, expanded: ["docs", "docs/notes"])
+                sidebar: SidebarSession(isVisible: false, width: 300, expanded: ["docs", "docs/notes"]),
+                recentPaths: ["/notes/a.md", "/notes/b.md"]
             )],
             recents: recents,
             unsavedFiles: ["/notes/b.md": UnsavedText(backup: fileBackup)]
