@@ -11,6 +11,9 @@ def style(word):
     for line in sh(f"{E}/text_styles").splitlines():
         start, length, color, font, _ = line.split("\t")
         if int(start) <= offset < int(start) + int(length): return color, font.rsplit("-", 1)[-1]
+def sizes():
+    """The font sizes used in the editor's text."""
+    front(); return {line.split("\t")[4] for line in sh(f"{E}/text_styles").splitlines()}
 # The font manager's bold for the system monospaced font is Semibold.
 BOLD = ("Bold", "Semibold")
 
@@ -34,6 +37,7 @@ check("F19 removing it restores them", lambda: text().startswith("# Title") and 
 
 key_code(125); key_code(123, "command down"); keys("## ")  # start of "plain"
 check("F19 typing # makes the line a heading", lambda: style("plain")[1] in BOLD, lambda: style("plain"))
+check("F19 styling never changes the text's size, so editing never shifts the layout", lambda: len(sizes()) == 1, sizes)
 
 sh(CLI, f"{E}/notes.txt")
 check("F19 other files are plain text", lambda: style("Title") == style("plain") and style("Title")[1] == "Regular", lambda: (style("Title"), style("plain")))

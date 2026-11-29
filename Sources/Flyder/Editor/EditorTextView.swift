@@ -149,22 +149,8 @@ final class EditorTextView: NSTextView {
     var lineNumberFont = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular) {
         didSet { updateGutter() }
     }
-    /// A line's height for `font`: 1.4 times its natural height, like VS Code's spacing.
-    static func lineHeight(for font: NSFont) -> CGFloat {
-        (naturalHeight(for: font) * 1.4).rounded()
-    }
-
-    /// How far a line's text is drawn above where TextKit places it, to sit in the middle.
-    static func lift(for font: NSFont, lineHeight: CGFloat) -> CGFloat {
-        ((lineHeight - naturalHeight(for: font)) / 2).rounded()
-    }
-
-    private static let measurer = NSLayoutManager()
-    private static func naturalHeight(for font: NSFont) -> CGFloat { measurer.defaultLineHeight(for: font) }
-
     /// How far each line's text is drawn above where TextKit places it: TextKit puts a line's
-    /// extra height above the text, and this moves the text to the middle of its line. Lines
-    /// with their own font and height (Markdown headings) get their own.
+    /// extra height above the text, and this moves the text to the middle of its line.
     var textLift: CGFloat = 0 {
         didSet {
             guard textLift != oldValue, let layout = textLayoutManager else { return }
@@ -193,9 +179,7 @@ final class EditorTextView: NSTextView {
     }
 
     @objc private func storageDidProcessEditing(_ notification: Notification) {
-        guard let storage = notification.object as? NSTextStorage else { return }
-        // Styling alone (Markdown headings) can change line heights, so the numbers move.
-        guard storage.editedMask.contains(.editedCharacters) else { return redrawLineNumbers() }
+        guard let storage = notification.object as? NSTextStorage, storage.editedMask.contains(.editedCharacters) else { return }
         let lineCount = lineIndex.lineCount
         // `mutableString`, not `string`: bridging `string` copies the whole text.
         lineIndex.update(editedRange: storage.editedRange, changeInLength: storage.changeInLength, in: storage.mutableString)
@@ -283,11 +267,11 @@ final class EditorTextView: NSTextView {
         let currentLine = lineIndex.line(at: selectedRange().location)
         let ascender = lineNumberFont.ascender
 
-        func draw(_ line: Int, baseline: CGFloat, lift: CGFloat) {
+        func draw(_ line: Int, baseline: CGFloat) {
             let color: NSColor = line == currentLine ? .secondaryLabelColor : .tertiaryLabelColor
             let number = NSAttributedString(string: String(line), attributes: [.font: lineNumberFont, .foregroundColor: color])
             let x = origin.x - Self.gutterGap - number.size().width
-            number.draw(at: NSPoint(x: x, y: origin.y + baseline - lift - ascender))
+            number.draw(at: NSPoint(x: x, y: origin.y + baseline - textLift - ascender))
         }
 
         // Starts at the line at the top of `rect`; only laid-out (visible) lines are drawn.
@@ -297,14 +281,13 @@ final class EditorTextView: NSTextView {
             if frame.minY + origin.y > rect.maxY { return false }
             guard frame.maxY + origin.y >= rect.minY, let first = fragment.textLineFragments.first else { return true }
             let line = lineIndex.line(at: content.offset(from: documentStart, to: fragment.rangeInElement.location))
-            let lift = (fragment as? LiftedTextLayoutFragment)?.lift ?? textLift
-            draw(line, baseline: frame.minY + first.typographicBounds.minY + first.glyphOrigin.y, lift: lift)
+            draw(line, baseline: frame.minY + first.typographicBounds.minY + first.glyphOrigin.y)
             // After a final newline, the empty last line is an extra line in the last fragment.
             // Its own reported position is a line too low, so it's placed right under the line above.
             let lines = fragment.textLineFragments
             if lines.count > 1, let last = lines.last, last.characterRange.length == 0, line + 1 == lineIndex.lineCount {
                 let above = lines[lines.count - 2]
-                draw(line + 1, baseline: frame.minY + above.typographicBounds.maxY + above.glyphOrigin.y, lift: textLift)
+                draw(line + 1, baseline: frame.minY + above.typographicBounds.maxY + above.glyphOrigin.y)
             }
             return true
         }
@@ -451,9 +434,6 @@ extension EditorTextView: @MainActor NSTextLayoutManagerDelegate {
         fragment.lift = textLift
         guard let text = (textElement as? NSTextParagraph)?.attributedString, text.length > 0 else { return fragment }
         let attributes = text.attributes(at: 0, effectiveRange: nil)
-        if let font = attributes[.font] as? NSFont, let style = attributes[.paragraphStyle] as? NSParagraphStyle, style.minimumLineHeight > 0 {
-            fragment.lift = Self.lift(for: font, lineHeight: style.minimumLineHeight)
-        }
         fragment.block = (attributes[.flyderBlock] as? String).flatMap(Markdown.Block.init(rawValue:))
         if let block = fragment.block { fragment.blockColor = block == .quote ? Colors.quoteBar : Colors.codeBlockBackground }
         return fragment

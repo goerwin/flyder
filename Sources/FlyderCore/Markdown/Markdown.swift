@@ -4,14 +4,12 @@ import Foundation
 /// touch. The only state carried between lines is the open code fence, if any.
 /// Ranges are UTF-16, like AppKit text.
 public enum Markdown {
-    public enum Style: Hashable, Sendable {
+    public enum Style: Equatable, Sendable {
         /// Markup characters: "#", "**", "`", ">", fences, link brackets and URLs.
         case syntax
-        /// A heading line; `level` is the number of "#" (1-6).
-        case heading(level: Int)
         /// Inline code (code blocks are a `Block`, their text isn't styled).
         case code
-        case strong, emphasis, link, listMarker, quote
+        case heading, strong, emphasis, link, listMarker, quote
     }
 
     /// What a whole line is part of, drawn behind its text.
@@ -70,9 +68,8 @@ public enum Markdown {
         var spans: [Span] = []
         var block: Block?
         if let heading = match(Pattern.heading) {
-            let marker = heading.range(at: 1)
-            spans.append(Span(content, .heading(level: marker.length)))
-            spans.append(Span(marker, .syntax))
+            spans.append(Span(content, .heading))
+            spans.append(Span(heading.range(at: 1), .syntax))
         } else if let quote = match(Pattern.quote) {
             spans.append(Span(content, .quote))
             spans.append(Span(quote.range(at: 1), .syntax))

@@ -11,8 +11,7 @@ final class MarkdownTests: XCTestCase {
     }
 
     func testHeadings() {
-        XCTAssertEqual(styles("## Title\n"), ["## Title:heading(level: 2)", "##:syntax"])
-        XCTAssertEqual(styles("# Title\n"), ["# Title:heading(level: 1)", "#:syntax"])
+        XCTAssertEqual(styles("## Title\n"), ["## Title:heading", "##:syntax"])
         XCTAssertEqual(styles("#hashtag\n"), [], "needs a space after #")
     }
 

@@ -32,27 +32,17 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
         let font = base[.font] as? NSFont ?? .monospacedSystemFont(ofSize: 15, weight: .regular)
         let bold = NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask)
         let italic = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask)
-        let paragraph = base[.paragraphStyle] as? NSParagraphStyle ?? .default
-        var styles: [Markdown.Style: [NSAttributedString.Key: Any]] = [
+        styles = [
             .syntax: [.foregroundColor: Colors.markup],
             .strong: [.font: bold, .foregroundColor: Colors.strongText],
             .emphasis: [.font: italic],
             .code: [.foregroundColor: Colors.code, .backgroundColor: Colors.inlineCodeBackground],
             .link: [.foregroundColor: Colors.link, .underlineStyle: NSUnderlineStyle.single.rawValue],
             .listMarker: [.foregroundColor: Colors.accent, .font: bold],
-            .quote: [.foregroundColor: Colors.secondaryText, .font: italic]
+            .quote: [.foregroundColor: Colors.secondaryText, .font: italic],
+            // Same size as the text: styling never moves text around (see FEATURES F19).
+            .heading: [.font: bold, .foregroundColor: Colors.heading]
         ]
-        // Bigger top headings show a note's outline at a glance; each gets a line height to fit.
-        for level in 1...6 {
-            let scale: CGFloat = level == 1 ? 1.45 : level == 2 ? 1.2 : 1
-            let headingFont = NSFont(descriptor: bold.fontDescriptor, size: (font.pointSize * scale).rounded()) ?? bold
-            let headingParagraph = (paragraph.mutableCopy() as? NSMutableParagraphStyle) ?? NSMutableParagraphStyle()
-            let lineHeight = EditorTextView.lineHeight(for: headingFont)
-            headingParagraph.minimumLineHeight = lineHeight
-            headingParagraph.maximumLineHeight = lineHeight
-            styles[.heading(level: level)] = [.font: headingFont, .paragraphStyle: headingParagraph, .foregroundColor: Colors.heading]
-        }
-        self.styles = styles
         headingMarker = [.foregroundColor: Colors.accent]
         super.init()
         storage.delegate = self
@@ -137,7 +127,7 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
         storage.setAttributes(base, range: range)
         if let fence = line.fence { storage.addAttribute(.flyderFence, value: fence, range: range) }
         if let block = line.block { storage.addAttribute(.flyderBlock, value: block.rawValue, range: range) }
-        let isHeading = line.spans.contains { if case .heading = $0.style { true } else { false } }
+        let isHeading = line.spans.contains { $0.style == .heading }
         for span in line.spans {
             guard var attributes = styles[span.style] else { continue }
             if isHeading, span.style == .syntax { attributes = headingMarker }

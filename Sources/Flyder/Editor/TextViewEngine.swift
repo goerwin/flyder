@@ -118,11 +118,12 @@ final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         // the text, so the text view draws the text raised to the middle of its line, where
         // the caret and selection are. (`lineSpacing` would instead lay out empty lines
         // differently.)
-        let lineHeight = EditorTextView.lineHeight(for: font)
+        let naturalHeight = NSLayoutManager().defaultLineHeight(for: font)
+        let lineHeight = (naturalHeight * 1.4).rounded()
         let paragraph = NSMutableParagraphStyle()
         paragraph.minimumLineHeight = lineHeight
         paragraph.maximumLineHeight = lineHeight
-        textView.textLift = EditorTextView.lift(for: font, lineHeight: lineHeight)
+        textView.textLift = ((lineHeight - naturalHeight) / 2).rounded()
         paragraph.tabStops = []
         paragraph.defaultTabInterval = space * CGFloat(config.tabWidth ?? 4)
         baseAttributes = [.font: font, .paragraphStyle: paragraph, .foregroundColor: NSColor.labelColor]
