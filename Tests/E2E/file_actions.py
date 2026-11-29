@@ -63,6 +63,8 @@ def finder():
     return os.path.realpath(path.rstrip("/")) if path else ""
 check("Reveal in Finder selects the file in Finder", lambda: finder() == os.path.realpath(f"{F}/docs/a.md"), finder)
 osa('tell application "System Events" to tell process "Finder" to keystroke "w" using command down')
+# Keys sent while Finder is still in front would go to it.
+front(); wait_until(lambda: osa('tell application "System Events" to get name of first process whose frontmost is true') == "Flyder")
 
 # With the sidebar focused, they act on its selected row instead of the tab, like VS Code.
 keys("e", "command down, shift down"); key_code(123)  # Left: from a.md to its folder
