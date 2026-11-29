@@ -1,14 +1,11 @@
 """End-to-end check of dropping files and folders on a window, with a real mouse drag.
 Usage: python3 <script> <Flyder.app> <work dir with the compiled Support/drag>."""
 import os, subprocess, sys, time
-APP = os.path.abspath(sys.argv[1]); E = sys.argv[2]; CLI = f"{APP}/Contents/MacOS/flyder-cli"; SESSION = f"{E}/session5.json"
-def sh(*a): return subprocess.run(a, capture_output=True, text=True)
-def ui(s): return sh("osascript", "-e", f'tell application "System Events" to tell process "Flyder" to {s}').stdout.strip()
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
+from e2e import *
+SESSION = f"{E}/session5.json"
 def titles(): return sorted(t for t in ui("get name of every window whose subrole is \"AXStandardWindow\"").split(", ") if t)
 def tabs(): return ui("get description of every radio button of tab group 1 of front window").split(", ")
-ok = True
-def check(name, cond, detail=""):
-    global ok; ok &= bool(cond); print(("PASS " if cond else "FAIL ") + name + (f"  [{detail}]" if detail else ""))
 
 D = f"{E}/drop"
 for path, text in {"proj/a.md": "# a", "loose.md": "# loose", "other/o.md": "# o"}.items():
@@ -20,15 +17,14 @@ sh(CLI, f"{D}/proj", f"{D}/proj/a.md"); time.sleep(0.8)
 
 ui("set frontmost to true"); time.sleep(0.3)
 x, y = map(int, ui("get position of front window").split(", "))
-front = sh("osascript", "-e", 'tell application "System Events" to get name of first process whose frontmost is true').stdout.strip()
-if front != "Flyder":  # Never drop on another app.
-    print(f"SKIP drag: {front} is in front"); sys.exit(1)
-result = sh(f"{E}/drag", str(x + 500), str(y + 300), f"{D}/loose.md", f"{D}/other"); time.sleep(1.0)
-check("drop is accepted by the window", result.returncode == 0, result.returncode)
-check("F8 each dropped folder opens in its own window", len(titles()) == 2 and "other" in titles() and any(t.endswith(" - proj") for t in titles()), titles())
+frontmost = osa('tell application "System Events" to get name of first process whose frontmost is true')
+if frontmost != "Flyder":  # Never drop on another app.
+    print(f"SKIP drag: {frontmost} is in front"); sys.exit(1)
+result = subprocess.run([f"{E}/drag", str(x + 500), str(y + 300), f"{D}/loose.md", f"{D}/other"]); time.sleep(1.0)
+check("drop is accepted by the window", lambda: result.returncode == 0, lambda: result.returncode)
+check("F8 each dropped folder opens in its own window", lambda: len(titles()) == 2 and "other" in titles() and any(t.endswith(" - proj") for t in titles()), lambda: titles())
 sh(CLI, f"{D}/proj"); time.sleep(0.6)
-check("dropped files open as tabs in the window they were dropped on", tabs() == ["a.md", "loose.md"], tabs())
+check("dropped files open as tabs in the window they were dropped on", lambda: tabs() == ["a.md", "loose.md"], lambda: tabs())
 
 sh(CLI, "--quit"); time.sleep(0.8)
-print("ALL PASS" if ok else "SOME FAILED")
-sys.exit(0 if ok else 1)
+finish()

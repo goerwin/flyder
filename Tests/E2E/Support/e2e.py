@@ -1,0 +1,68 @@
+"""Shared helpers for the e2e suites: driving Flyder with real keystrokes, reading its UI
+through Accessibility, and checks that wait for the UI instead of sleeping a fixed time.
+A suite runs as: python3 -I <suite> <Flyder.app> <work dir with the compiled Support tools>."""
+import json, os, subprocess, sys, time
+
+APP = os.path.abspath(sys.argv[1]); E = sys.argv[2]; CLI = f"{APP}/Contents/MacOS/flyder-cli"
+OUTLINE = "outline 1 of scroll area 1 of front window"
+
+# One AppleScript runner for the whole suite (Support/driver.swift): starting osascript
+# for every keystroke or query costs ~100ms each.
+_driver = subprocess.Popen([f"{E}/driver"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+
+def osa(script):
+    """Runs AppleScript; returns its result as osascript prints it, or "" after an error."""
+    _driver.stdin.write(json.dumps(script) + "\n"); _driver.stdin.flush()
+    return json.loads(_driver.stdout.readline()).strip()
+
+def sh(*a): return subprocess.run(a, capture_output=True, text=True).stdout.strip()
+def ui(s, app="Flyder"): return osa(f'tell application "System Events" to tell process "{app}" to {s}')
+def front(): ui("set frontmost to true")
+
+# Long enough for AppKit to handle a keystroke before the next one. Checks wait for results.
+SETTLE = 0.15
+def keys(k, mods=""):
+    k = k.replace("\\", "\\\\").replace('"', '\\"')  # AppleScript string escaping
+    front(); osa(f'tell application "System Events" to keystroke "{k}"' + (f" using {{{mods}}}" if mods else "")); time.sleep(SETTLE)
+def key_code(c, mods=""):
+    front(); osa(f'tell application "System Events" to key code {c}' + (f" using {{{mods}}}" if mods else "")); time.sleep(SETTLE)
+
+def title(): return ui("get name of front window")
+def tabs(): return ui("get description of every radio button of tab group 1 of front window").split(", ")
+def rows(): return ui(f"get value of static text 1 of UI element 1 of every row of {OUTLINE}").split(", ")
+
+def wait_until(condition, timeout=3.0):
+    """Polls `condition` until it's truthy or `timeout` passes; returns its last value."""
+    deadline = time.time() + timeout
+    while True:
+        value = condition()
+        if value or time.time() > deadline: return value
+        time.sleep(0.05)
+
+def launch(session, *paths, config=None):
+    """Starts Flyder from scratch with its own session (and config next to it), then opens `paths`."""
+    sh("killall", "Flyder"); wait_until(lambda: not sh("pgrep", "-x", "Flyder"), 5)
+    if os.path.exists(session): os.remove(session)
+    if config is not None: open(os.path.join(os.path.dirname(session), "config.json"), "w").write(config)
+    sh("open", "-a", APP, "--env", f"FLYDER_SESSION_PATH={session}")
+    wait_until(lambda: ui("count windows") not in ("", "0") or sh("pgrep", "-x", "Flyder"), 10)
+    time.sleep(0.5)  # the launch window settles
+    if paths:
+        sh(CLI, *paths)
+        wait_until(lambda: ui("count windows") not in ("", "0"), 5)
+        time.sleep(0.3)
+
+ok = True
+def check(name, condition, detail="", timeout=3.0):
+    """Passes when `condition` is (or, if it's a function, becomes within `timeout`) truthy.
+    `detail` (a value or a function) is printed to show what was seen."""
+    global ok
+    result = wait_until(condition, timeout) if callable(condition) else condition
+    shown = detail() if callable(detail) else detail
+    ok &= bool(result)
+    print(("PASS " if result else "FAIL ") + name + (f"  [{shown}]" if shown != "" else ""))
+
+def finish():
+    sh(CLI, "--quit"); time.sleep(0.5)
+    print("ALL PASS" if ok else "SOME FAILED")
+    sys.exit(0 if ok else 1)

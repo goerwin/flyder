@@ -15,6 +15,7 @@ swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/click.swift" -o "$FLYDER_E2E_DIR/c
 swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/drag.swift" -o "$FLYDER_E2E_DIR/drag"
 swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/text_styles.swift" -o "$FLYDER_E2E_DIR/text_styles"
 swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/mouse.swift" -o "$FLYDER_E2E_DIR/mouse"
+swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/driver.swift" -o "$FLYDER_E2E_DIR/driver"
 /usr/bin/killall Flyder >/dev/null 2>&1 || true
 status=0
 # Runs a suite with the watchdog beside it. Returns 0 if it passed, 1 if it failed, and 2 if it
@@ -34,7 +35,8 @@ run_suite() {
 }
 for test in "$FLYDER_ROOT_DIR"/Tests/E2E/*.py; do
     printf '\n== %s\n' "$(basename "$test")"
-    run_suite "$test" && continue
+    started=$SECONDS
+    run_suite "$test" && { printf -- '-- %ss\n' "$((SECONDS - started))"; continue; }
     if [ $? -eq 2 ]; then
         printf -- '-- an alert got in the way: running the suite again\n'
         /usr/bin/killall Flyder >/dev/null 2>&1 || true
