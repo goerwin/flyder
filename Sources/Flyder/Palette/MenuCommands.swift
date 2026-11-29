@@ -1,4 +1,5 @@
 import AppKit
+import FlyderCore
 
 /// A command for the palette (F31). The main menu is the single list of commands,
 /// so the palette always matches the menus and their shortcuts.
@@ -9,6 +10,22 @@ struct MenuCommand {
     /// Like "⇧⌘S", or empty.
     let shortcut: String
     let item: NSMenuItem
+
+    /// Listed in the palette (not a key-only command like Copy).
+    var isInPalette: Bool { item.identifier == MenuCommands.identifier }
+
+    /// The current shortcut as the config file writes it, or nil.
+    var configShortcut: Shortcut? {
+        guard let scalar = item.keyEquivalent.unicodeScalars.first else { return nil }
+        let mask = item.keyEquivalentModifierMask
+        var modifiers: Set<Shortcut.Modifier> = []
+        if mask.contains(.command) { modifiers.insert(.command) }
+        if mask.contains(.control) { modifiers.insert(.control) }
+        if mask.contains(.option) { modifiers.insert(.option) }
+        // An uppercase key equivalent means Shift is part of the shortcut.
+        if mask.contains(.shift) || CharacterSet.uppercaseLetters.contains(scalar) { modifiers.insert(.shift) }
+        return Shortcut(key: item.keyEquivalent.lowercased(), modifiers: modifiers)
+    }
 
     func run() {
         guard let action = item.action else { return }

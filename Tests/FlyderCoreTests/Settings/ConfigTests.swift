@@ -64,6 +64,14 @@ final class ConfigTests: XCTestCase {
         XCTAssertNotNil(error(##"{"accentColor": {"dark": "#123456"}}"##))
     }
 
+    func testShortcutTextReadsBack() throws {
+        for text in ["cmd+shift+p", "alt+up", "ctrl+tab", "f2", "cmd+alt+shift+left", "cmd+]", "cmd+enter", "alt+z"] {
+            XCTAssertEqual(try Shortcut(text).text, text)
+        }
+        XCTAssertEqual(try Shortcut("shift+cmd+P").text, "cmd+shift+p")
+        XCTAssertNotNil(error(#"{"shortcuts": {"File: Save": "f21"}}"#))
+    }
+
     func testShortcuts() throws {
         let config = try parse(#"{"shortcuts": {"Edit: Move Line Up": "ctrl+shift+K", "File: New Tab": "", "View: Zoom In": "cmd++"}}"#)
         XCTAssertEqual(config.shortcuts["Edit: Move Line Up"], Shortcut(key: "k", modifiers: [.control, .shift]))

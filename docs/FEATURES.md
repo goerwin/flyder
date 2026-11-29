@@ -238,7 +238,7 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 - [ ] Saving it applies changes immediately, without a restart.
 - [ ] It contains only overrides, and missing keys use defaults.
 - [ ] Invalid JSON, wrong types, unknown settings, fonts or command names show a plain error and keep the last valid config.
-- [ ] Settings: `fontFamily`, `fontSize`, `wrap` (default on), `tabWidth`, `lineNumbers`, `statusBar` (default on), `includeIgnoredFiles` (Cmd+P and folder search), `launchAtLogin` (default off), `shortcuts` (by command palette name, e.g. `"Edit: Move Line Up": "ctrl+shift+u"`; `""` removes one).
+- [ ] Settings: `fontFamily`, `fontSize`, `wrap` (default on), `tabWidth`, `lineNumbers`, `statusBar` (default on), `includeIgnoredFiles` (Cmd+P and folder search), `launchAtLogin` (default off), `shortcuts` (by command name, e.g. `"Edit: Move Line Up": "ctrl+shift+u"`; `""` removes one; names and keys in [COMMANDS.md](COMMANDS.md)).
 - [ ] Appearance settings, applied live: `layout` (`"cards"` default, `"flush"` like Cursor, `"editorCard"`, `"glow"`), `accentColor` (`"#7c83ff"`, or `{ "light": ..., "dark": ... }`), `tint` (0-1, the accent over the window), `accentDetails` (accent selection, active tab and icons), `windowOpacity` (0 frosted glass, default; 1 solid).
 
 ### F33 - Appearance
@@ -261,43 +261,14 @@ End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including d
 
 ## Default shortcuts
 
-| Action | Shortcut |
-|---|---|
-| New window | Cmd+N |
-| New file in a folder | Cmd+Option+N |
-| Open | Cmd+O |
-| Save | Cmd+S |
-| Close tab | Cmd+W |
-| Close window | Cmd+Shift+W |
-| Quit (hide and keep running) | Cmd+Q |
-| Quit Completely | Cmd+Option+Q |
-| Next / previous tab | Ctrl+Tab / Ctrl+Shift+Tab |
-| Jump to tab | Cmd+1...9 |
-| Move tab left / right | Cmd+Option+Shift+Left / Right |
-| Reopen closed tab | Cmd+Shift+T |
-| File picker | Cmd+P |
-| Command palette | Cmd+Shift+P |
-| Toggle sidebar | Cmd+B |
-| Focus sidebar / editor | Cmd+Shift+E / Cmd+E |
-| Zoom in / out / reset | Cmd+= / Cmd+- / Cmd+0 |
-| Toggle word wrap | Option+Z |
-| Find | Cmd+F |
-| Replace | Cmd+Option+F |
-| Folder search | Cmd+Shift+F |
-| Move line up / down | Option+K / Option+J |
-| Copy line up / down | Option+Shift+Up / Down |
-| Delete line | Cmd+Shift+K |
-| Select line | Cmd+L |
-| Insert line below / above | Cmd+Enter / Cmd+Shift+Enter |
-| Indent / outdent | Cmd+] / Cmd+[ (Tab / Shift+Tab with lines selected) |
-| Settings | Cmd+, |
+Every command and its shortcut: [COMMANDS.md](COMMANDS.md), generated from the app's menus (`make docs`).
 
 ## Project
 
 ### F34 - Build & structure
 - [ ] SPM package targeting macOS 26 and Swift 6.
 - [ ] Targets: `FlyderCore` (logic, unit tested), `Flyder` (app), `flyder` (CLI), plus tests and benchmarks.
-- [ ] The Makefile provides `build`, `run`, `install`, `test` and `bench`.
+- [ ] The Makefile provides `build`, `run`, `install`, `test`, `bench` and `docs`.
 - [ ] `rg` is bundled in the app.
 
 ## Backlog (ideas, not scheduled yet)

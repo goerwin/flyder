@@ -236,6 +236,32 @@ public struct Shortcut: Equatable, Sendable {
         self.modifiers = modifiers
     }
 
+    /// As written in the config file, like "cmd+shift+p" (`init(_:)` reads it back).
+    public var text: String {
+        let order: [(Modifier, String)] = [(.command, "cmd"), (.control, "ctrl"), (.option, "alt"), (.shift, "shift")]
+        let keyName = Self.keyNames[key] ?? Self.functionKeyName(key) ?? key
+        return (order.filter { modifiers.contains($0.0) }.map(\.1) + [keyName]).joined(separator: "+")
+    }
+
+    /// The names `text` uses for special keys (one per key).
+    static let keyNames: [String: String] = [
+        "\u{F700}": "up", "\u{F701}": "down", "\u{F702}": "left", "\u{F703}": "right", "\t": "tab", "\r": "enter",
+        "\u{1B}": "escape", "\u{8}": "delete", " ": "space"
+    ]
+    /// AppKit's F1 key (NSF1FunctionKey); F2... follow it.
+    private static let f1: UInt32 = 0xF704
+
+    /// "f1"..."f20".
+    private static func functionKey(_ name: String) -> String? {
+        guard name.hasPrefix("f"), let number = UInt32(name.dropFirst()), (1...20).contains(number) else { return nil }
+        return UnicodeScalar(f1 + number - 1).map { String(Character($0)) }
+    }
+
+    private static func functionKeyName(_ key: String) -> String? {
+        guard let scalar = key.unicodeScalars.first, key.unicodeScalars.count == 1, (f1..<f1 + 20).contains(scalar.value) else { return nil }
+        return "f\(scalar.value - f1 + 1)"
+    }
+
     public init(_ text: String) throws(ConfigError) {
         let parts = text.lowercased().split(separator: "+", omittingEmptySubsequences: false).map {
             $0.trimmingCharacters(in: .whitespaces)
@@ -251,6 +277,8 @@ public struct Shortcut: Equatable, Sendable {
         }
         if let named = Self.namedKeys[keyName] {
             key = named
+        } else if let function = Self.functionKey(keyName) {
+            key = function
         } else if keyName.count == 1 {
             key = keyName
         } else {

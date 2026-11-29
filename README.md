@@ -37,7 +37,7 @@ Cmd+, opens `~/.config/flyder/config.json`. Add only what you want to change; sa
 }
 ```
 
-Without `tabWidth`, files that aren't indented yet use 2 spaces in Markdown and 4 elsewhere. Shortcut names are the ones in the command palette (Cmd+Shift+P).
+Without `tabWidth`, files that aren't indented yet use 2 spaces in Markdown and 4 elsewhere. Every command, its shortcut and the key names are in [docs/COMMANDS.md](docs/COMMANDS.md).
 
 ## Development
 
@@ -46,6 +46,7 @@ make run    # rebuild and launch
 make test   # unit tests
 make e2e    # end-to-end tests (drives the real app)
 make bench  # launch and open speed
+make docs   # regenerate docs/COMMANDS.md from the app menus
 ```
 
 See [docs/FEATURES.md](docs/FEATURES.md) for the feature list and [docs/DECISIONS.md](docs/DECISIONS.md) for design choices.

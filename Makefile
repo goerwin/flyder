@@ -7,7 +7,7 @@ SPM_ARGS = --package-path "$(CURDIR)" \
 	--manifest-cache local \
 	--disable-sandbox
 
-.PHONY: help build run install test test-release e2e bench clean
+.PHONY: help build run install test test-release e2e bench docs clean
 
 help:
 	@printf '%s\n' \
@@ -17,7 +17,8 @@ help:
 		'make test     Run the Swift test suite' \
 		'make test-release  Run the tests optimized (checks speed budgets)' \
 		'make e2e      Drive the app with real keystrokes (needs Device Control permission)' \
-		'make bench    Build (release) and measure launch and open speed (F1)'
+		'make bench    Build (release) and measure launch and open speed (F1)' \
+		'make docs     Write docs/COMMANDS.md from the app menus'
 
 build:
 	Scripts/build-app.sh release
@@ -41,6 +42,10 @@ e2e:
 
 bench:
 	Scripts/bench.sh
+
+docs:
+	Scripts/build-app.sh debug
+	build/Flyder.app/Contents/MacOS/Flyder --print-commands > docs/COMMANDS.md
 
 clean:
 	rm -rf .build build dist

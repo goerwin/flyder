@@ -6,6 +6,10 @@ FLYDER_E2E_DIR="$(mktemp -d "${TMPDIR:-/tmp}/flyder-e2e.XXXXXX")"
 trap 'rm -rf "$FLYDER_E2E_DIR"; /usr/bin/killall Flyder >/dev/null 2>&1 || true' EXIT
 
 "$FLYDER_ROOT_DIR/Scripts/build-app.sh" debug
+# docs/COMMANDS.md comes from the menus; fail early if it wasn't regenerated.
+if ! "$FLYDER_ROOT_DIR/build/Flyder.app/Contents/MacOS/Flyder" --print-commands | diff -q - "$FLYDER_ROOT_DIR/docs/COMMANDS.md" >/dev/null; then
+    echo "docs/COMMANDS.md is out of date: run make docs"; exit 1
+fi
 # Real mouse clicks and drags, and reading text styles, for the tests (see Tests/E2E/Support).
 swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/click.swift" -o "$FLYDER_E2E_DIR/click"
 swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/drag.swift" -o "$FLYDER_E2E_DIR/drag"
