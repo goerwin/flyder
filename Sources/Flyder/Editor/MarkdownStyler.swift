@@ -41,7 +41,11 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
             .listMarker: [.foregroundColor: Colors.accent, .font: bold],
             .quote: [.foregroundColor: Colors.secondaryText, .font: italic],
             // Same size as the text: styling never moves text around (see FEATURES F19).
-            .heading: [.font: bold, .foregroundColor: Colors.heading]
+            .heading: [.font: bold, .foregroundColor: Colors.heading],
+            .codeKeyword: [.foregroundColor: Colors.codeKeyword],
+            .codeString: [.foregroundColor: Colors.codeString],
+            .codeNumber: [.foregroundColor: Colors.codeNumber],
+            .codeComment: [.foregroundColor: Colors.codeComment]
         ]
         headingMarker = [.foregroundColor: Colors.accent]
         super.init()
@@ -61,7 +65,7 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
         task?.cancel()
         unstyledFrom = location
         let text = storage.string
-        let fence = location > 0 ? storage.attribute(.flyderFence, at: location - 1, effectiveRange: nil) as? String : nil
+        let fence = location > 0 ? storage.attribute(.flyderFence, at: location - 1, effectiveRange: nil) as? Markdown.Fence : nil
         task = Task { [weak self] in
             let lines = await Task.detached(priority: .userInitiated) { Markdown.document(text, from: location, fence: fence) }.value
             var start = 0
@@ -109,11 +113,11 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
     private func restyle(_ edited: NSRange) {
         let string = storage.string as NSString
         var location = string.lineRange(for: NSRange(location: min(edited.location, string.length), length: 0)).location
-        var fence = location > 0 ? storage.attribute(.flyderFence, at: location - 1, effectiveRange: nil) as? String : nil
+        var fence = location > 0 ? storage.attribute(.flyderFence, at: location - 1, effectiveRange: nil) as? Markdown.Fence : nil
         let editEnd = NSMaxRange(edited)
         while location < string.length {
             let range = string.lineRange(for: NSRange(location: location, length: 0))
-            let oldFence = storage.attribute(.flyderFence, at: NSMaxRange(range) - 1, effectiveRange: nil) as? String
+            let oldFence = storage.attribute(.flyderFence, at: NSMaxRange(range) - 1, effectiveRange: nil) as? Markdown.Fence
             let line = Markdown.line(string.substring(with: range), fence: fence)
             apply(line, at: range)
             fence = line.fence

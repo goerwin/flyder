@@ -17,7 +17,7 @@ def sizes():
 # The font manager's bold for the system monospaced font is Semibold.
 BOLD = ("Bold", "Semibold")
 
-open(f"{E}/notes.md", "w").write("# Title\nplain\n*slanted* and `code`\n")
+open(f"{E}/notes.md", "w").write("# Title\nplain\n*slanted* and `code`\n```ts\nconst zz = 'str' // remark\n```\n")
 open(f"{E}/notes.txt", "w").write("# Title\nplain\n")
 quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
@@ -27,6 +27,9 @@ plain, code = style("plain"), style("code")
 check("F19 .md files highlight headings, emphasis and code",
       lambda: style("Title")[1] in BOLD and style("slanted")[1] == "RegularItalic" and code[0] != plain[0] and plain[1] == "Regular",
       lambda: (style("Title"), style("slanted"), code, plain))
+
+colors = [style(w)[0] for w in ["const", "'str'", "// remark", "zz"]]
+check("F19 code blocks tagged with a language color keywords, strings and comments", lambda: len(set(colors)) == 4 and colors[3] == plain[0], lambda: colors)
 
 key_code(126, "command down"); keys("```"); key_code(36)  # a fence at the top
 time.sleep(0.3)

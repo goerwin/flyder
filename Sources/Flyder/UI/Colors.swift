@@ -164,6 +164,21 @@ enum Colors {
             : NSColor(srgbRed: 0.6, green: 0.22, blue: 0.05, alpha: 1)
     }
 
+    /// Code in Markdown code blocks (F19), like One Dark / One Light. All 4.5:1 on the code band.
+    static let codeKeyword = shades("FlyderCodeKeyword", dark: 0xC678DD, light: 0xA626A4)
+    static let codeString = shades("FlyderCodeString", dark: 0x98C379, light: 0x3B7A1E)
+    static let codeNumber = shades("FlyderCodeNumber", dark: 0xD19A66, light: 0x985800)
+    static let codeComment = shades("FlyderCodeComment", dark: 0x8A8A92, light: 0x6E6E73)
+
+    private static func shades(_ name: String, dark: UInt32, light: UInt32) -> NSColor {
+        func color(_ hex: UInt32) -> NSColor {
+            NSColor(srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+        }
+        return NSColor(name: name) { appearance in
+            color(appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light)
+        }
+    }
+
     /// Markdown link text (F19).
     static let link = NSColor(name: "FlyderLink") { appearance in
         appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua

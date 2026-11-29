@@ -3,7 +3,7 @@ import FlyderCore
 
 final class MarkdownTests: XCTestCase {
     /// The styled pieces of a line, as (text, style), in order of position.
-    private func styles(_ text: String, fence: String? = nil) -> [String] {
+    private func styles(_ text: String, fence: Markdown.Fence? = nil) -> [String] {
         let line = Markdown.line(text, fence: fence)
         return line.spans
             .sorted { ($0.range.location, -$0.range.length) < ($1.range.location, -$1.range.length) }
@@ -41,14 +41,14 @@ final class MarkdownTests: XCTestCase {
 
     func testCodeFencesCarryOverLines() {
         let open = Markdown.line("```swift\n", fence: nil)
-        XCTAssertEqual(open.fence, "```")
+        XCTAssertEqual(open.fence, Markdown.Fence("```", language: .generic))
         XCTAssertEqual(open.block, .codeStart)
-        XCTAssertEqual(styles("# not a heading\n", fence: "```"), [], "code inside a block isn't styled")
-        XCTAssertEqual(Markdown.line("# not a heading\n", fence: "```").block, .code)
-        XCTAssertEqual(Markdown.line("```\n", fence: "```").block, .codeEnd)
-        XCTAssertEqual(Markdown.line("~~~\n", fence: "```").fence, "```", "a different fence doesn't close it")
-        XCTAssertEqual(Markdown.line("````\n", fence: "```").fence, nil, "a longer one does")
-        XCTAssertEqual(Markdown.line("``\n", fence: "```").fence, "```", "a shorter one doesn't")
+        XCTAssertEqual(styles("# not a heading\n", fence: Markdown.Fence("```")), [], "code inside a block isn't styled")
+        XCTAssertEqual(Markdown.line("# not a heading\n", fence: Markdown.Fence("```")).block, .code)
+        XCTAssertEqual(Markdown.line("```\n", fence: Markdown.Fence("```")).block, .codeEnd)
+        XCTAssertEqual(Markdown.line("~~~\n", fence: Markdown.Fence("```")).fence, Markdown.Fence("```"), "a different fence doesn't close it")
+        XCTAssertEqual(Markdown.line("````\n", fence: Markdown.Fence("```")).fence, nil, "a longer one does")
+        XCTAssertEqual(Markdown.line("``\n", fence: Markdown.Fence("```")).fence, Markdown.Fence("```"), "a shorter one doesn't")
     }
 
     func testDocumentStylesEveryLineWithTheFenceState() {
@@ -60,11 +60,23 @@ final class MarkdownTests: XCTestCase {
     }
 
     func testDocumentCanStartMidwayInsideAFence() {
-        let lines = Markdown.document("# A\n*x*\n```\n*y*", from: 4, fence: "```")
+        let lines = Markdown.document("# A\n*x*\n```\n*y*", from: 4, fence: Markdown.Fence("```"))
         XCTAssertEqual(lines.map(\.range.location), [4, 8, 12])
         XCTAssertEqual(lines[0].line.block, .code)
         XCTAssertNil(lines[1].line.fence, "the fence closes")
         XCTAssertEqual(lines[2].line.spans.first?.style, .emphasis)
+    }
+
+    func testTaggedCodeBlocksAreColoredAndUntaggedOnesAreNot() {
+        let lines = Markdown.document("```ts\nconst a = 1 /* x\ny */ \"s\"\n```\n```\nconst b\n```\n")
+        let text = "```ts\nconst a = 1 /* x\ny */ \"s\"\n```\n```\nconst b\n```\n" as NSString
+        func styled(_ index: Int) -> [String] {
+            lines[index].line.spans.map { "\(text.substring(with: NSRange(location: lines[index].range.location + $0.range.location, length: $0.range.length))):\($0.style)" }
+        }
+        XCTAssertEqual(lines[0].line.fence?.language, .javascript)
+        XCTAssertEqual(styled(1), ["const:codeKeyword", "1:codeNumber", "/* x:codeComment"])
+        XCTAssertEqual(styled(2), ["y */:codeComment", "\"s\":codeString"], "a block comment carries over lines")
+        XCTAssertEqual(styled(5), [], "a fence without a language isn't colored")
     }
 
     func testRangesAreUTF16() {

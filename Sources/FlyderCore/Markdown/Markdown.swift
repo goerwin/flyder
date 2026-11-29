@@ -2,14 +2,32 @@ import Foundation
 
 /// Markdown highlighting (F19), one line at a time so edits only restyle the lines they
 /// touch. The only state carried between lines is the open code fence, if any.
+/// Code blocks tagged with a language are colored by `CodeSyntax`.
 /// Ranges are UTF-16, like AppKit text.
 public enum Markdown {
     public enum Style: Equatable, Sendable {
         /// Markup characters: "#", "**", "`", ">", fences, link brackets and URLs.
         case syntax
-        /// Inline code (code blocks are a `Block`, their text isn't styled).
+        /// Inline code (code blocks are a `Block`, their text is colored by `CodeSyntax`).
         case code
         case heading, strong, emphasis, link, listMarker, quote
+        case codeKeyword, codeString, codeNumber, codeComment
+    }
+
+    /// An open code fence.
+    public struct Fence: Hashable, Sendable {
+        /// "```" or "~~~~": a fence of the same kind and at least as long closes it.
+        public var marker: String
+        /// From the fence's info string ("```ts"). nil: the code isn't colored.
+        public var language: CodeSyntax.Language?
+        /// The previous line ended inside a block comment.
+        public var inComment: Bool
+
+        public init(_ marker: String, language: CodeSyntax.Language? = nil, inComment: Bool = false) {
+            self.marker = marker
+            self.language = language
+            self.inComment = inComment
+        }
     }
 
     /// What a whole line is part of, drawn behind its text.
@@ -32,11 +50,11 @@ public enum Markdown {
     public struct Line: Equatable, Sendable {
         /// Ranges are relative to the line.
         public var spans: [Span]
-        /// The code fence still open after this line ("```" or "~~~~"), or nil.
-        public var fence: String?
+        /// The code fence still open after this line, or nil.
+        public var fence: Fence?
         public var block: Block?
 
-        public init(spans: [Span], fence: String?, block: Block? = nil) {
+        public init(spans: [Span], fence: Fence?, block: Block? = nil) {
             self.spans = spans
             self.fence = fence
             self.block = block
@@ -44,22 +62,29 @@ public enum Markdown {
     }
 
     /// Styles one line (with or without its newline) that starts inside `fence`, if any.
-    public static func line(_ text: String, fence: String?) -> Line {
+    public static func line(_ text: String, fence: Fence?) -> Line {
         let line = text as NSString
         let content = NSRange(location: 0, length: text.hasSuffix("\n") ? line.length - 1 : line.length)
         func match(_ regex: NSRegularExpression) -> NSTextCheckingResult? {
             regex.firstMatch(in: text, range: content)
         }
 
-        if let fence {
+        if var fence {
             if let close = match(Pattern.fenceClose), let marker = Range(close.range(at: 1), in: text),
-               text[marker].first == fence.first, text[marker].count >= fence.count {
+               text[marker].first == fence.marker.first, text[marker].count >= fence.marker.count {
                 return Line(spans: [Span(content, .syntax)], fence: nil, block: .codeEnd)
             }
-            return Line(spans: [], fence: fence, block: .code)
+            guard let language = fence.language else { return Line(spans: [], fence: fence, block: .code) }
+            let code = line.substring(with: content)
+            let spans = CodeSyntax.line(code, language: language, inComment: &fence.inComment).map { span in
+                Span(span.range, codeStyles[span.token]!)
+            }
+            return Line(spans: spans, fence: fence, block: .code)
         }
         if let open = match(Pattern.fenceOpen), let marker = Range(open.range(at: 1), in: text) {
-            return Line(spans: [Span(content, .syntax)], fence: String(text[marker]), block: .codeStart)
+            let tag = Range(open.range(at: 2), in: text).map { String(text[$0]) } ?? ""
+            let fence = Fence(String(text[marker]), language: CodeSyntax.Language(tag: tag))
+            return Line(spans: [Span(content, .syntax)], fence: fence, block: .codeStart)
         }
         if match(Pattern.thematicBreak) != nil {
             return Line(spans: [Span(content, .syntax)], fence: nil)
@@ -80,6 +105,10 @@ public enum Markdown {
         spans += inline(text, in: content)
         return Line(spans: spans, fence: nil, block: block)
     }
+
+    private static let codeStyles: [CodeSyntax.Token: Style] = [
+        .keyword: .codeKeyword, .string: .codeString, .number: .codeNumber, .comment: .codeComment
+    ]
 
     /// Code spans, bold, italics and links inside a line. Nothing inside code is styled.
     private static func inline(_ text: String, in content: NSRange) -> [Span] {
@@ -112,7 +141,7 @@ public enum Markdown {
 
     /// Styles a text from the line at `start` (whose fence state is `fence`) to the end.
     /// Returns each line's range and styles, in order.
-    public static func document(_ text: String, from start: Int = 0, fence: String? = nil) -> [(range: NSRange, line: Line)] {
+    public static func document(_ text: String, from start: Int = 0, fence: Fence? = nil) -> [(range: NSRange, line: Line)] {
         let string = text as NSString
         var result: [(NSRange, Line)] = []
         var fence = fence
@@ -128,7 +157,8 @@ public enum Markdown {
     }
 
     private enum Pattern {
-        static let fenceOpen = regex(#"^ {0,3}(`{3,}(?=[^`]*$)|~{3,})"#)
+        /// Group 2: the language tag of the info string, if any.
+        static let fenceOpen = regex(#"^ {0,3}(`{3,}(?=[^`]*$)|~{3,})[ \t]*([\w+#.-]*)"#)
         static let fenceClose = regex(#"^ {0,3}(`{3,}|~{3,})[ \t]*$"#)
         static let thematicBreak = regex(#"^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$"#)
         static let heading = regex(#"^ {0,3}(#{1,6})(?=[ \t]|$)"#)
