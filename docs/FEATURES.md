@@ -15,6 +15,7 @@ Targets are relative to an empty AppKit app measured on the same Mac (`BenchBase
 - [ ] `make bench` measures all of these and fails when a target is missed.
 
 End-to-end checks (`make e2e`, real keystrokes) cover F2-F5, F7-F10 (including drag and drop), F12, F14-F17, F25-F29, F31 and F33.
+The editor's own behavior (cursor moves, selection, deleting) is tested without the app: see [EDITOR_TESTS.md](EDITOR_TESTS.md).
 `make test-release` checks speed budgets in optimized builds (debug builds are much slower).
 
 ### F2 - Quit saves everything (hot exit)

@@ -17,6 +17,11 @@ Found by testing the app like a user, compared with VS Code. Checked items are f
 - [x] **No in-file Replace.** Cmd+Option+F now opens the find bar with replace.
 - Checked and working: rich text pastes as plain text; Cmd+G / Esc in the find bar; files of 3.5 MB and 13.5 MB open and type without lag.
 
+## Round 3 (editor tests)
+
+- [x] **A gray selection covered the text while Flyder wasn't the active app.** macOS drew its own selection then, as wide blocks the editor's width, and only on some lines. Found by the offscreen editor tests.
+- [x] **Up on the first line forgot the column.** VS Code goes to the line start but comes back to the column on the next Down (and Down on the last line likewise).
+
 ## VS Code behaviors that differ
 
 - [x] **Text layout:** wrapped text stays in a centered ~80-character column, so maximizing or full screen leaves wide empty margins, and line numbers float next to the column. Decided: text fills the editor width, and line numbers sit at the editor's left edge.
