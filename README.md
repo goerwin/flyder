@@ -27,7 +27,7 @@ Cmd+, opens `~/.config/flyder/config.json`. Add only what you want to change; sa
 {
   "fontSize": 16,
   "lineNumbers": true,
-  "shortcuts": { "Edit: Move Line Up": "ctrl+shift+u", "File: New Tab": "" }
+  "shortcuts": { "Edit: Move Line Up": ["ctrl+shift+u", "alt+up"], "File: New Tab": "" }
 }
 ```
 
@@ -51,7 +51,7 @@ Cmd+, opens `~/.config/flyder/config.json`. Add only what you want to change; sa
 | `accentDetails` | `false` | `true`, `false` | Uses the accent instead of gray for selected rows, the active tab and sidebar icons. |
 | `windowOpacity` | `0` | 0-1 | The window's background: 0 is macOS's frosted glass, 1 is solid. |
 | `editorOpacity` | `1` | 0-1 | The editor's background: 1 is solid; lower shows the window's glass through it, with less text contrast. |
-| `shortcuts` | none | `{ "Command": "keys" }` | Changes a command's shortcut; `""` removes it. Command names and keys are in [docs/COMMANDS.md](docs/COMMANDS.md). |
+| `shortcuts` | none | `{ "Command": "keys" }` or `{ "Command": ["keys", "keys"] }` | Changes a command's shortcut; a list gives it several (menus show the first), and `""` or `[]` removes it. Command names and keys are in [docs/COMMANDS.md](docs/COMMANDS.md). |
 <!-- settings:end -->
 
 ## Development

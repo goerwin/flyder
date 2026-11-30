@@ -19,12 +19,29 @@ final class ShortcutOverrides {
         uniquingKeysWith: { first, _ in first }
     )
 
-    func apply(_ shortcuts: [String: Shortcut?]) {
+    /// Hidden copies of menu items that answer a command's extra shortcuts.
+    private var extras: [NSMenuItem] = []
+
+    func apply(_ shortcuts: [String: [Shortcut]]) {
+        for extra in extras { extra.menu?.removeItem(extra) }
+        extras = []
         for (title, original) in defaults {
-            let shortcut = shortcuts[title].map { $0.map { ($0.key, Self.flags($0.modifiers)) } ?? ("", []) }
-                ?? (original.key, original.modifiers)
-            original.item.keyEquivalent = shortcut.0
-            original.item.keyEquivalentModifierMask = shortcut.1
+            let keys = shortcuts[title].map { $0.map { ($0.key, Self.flags($0.modifiers)) } } ?? [(original.key, original.modifiers)]
+            original.item.keyEquivalent = keys.first?.0 ?? ""
+            original.item.keyEquivalentModifierMask = keys.first?.1 ?? []
+            guard let menu = original.item.menu else { continue }
+            for (offset, (key, modifiers)) in keys.dropFirst().enumerated() {
+                // A copy keeps the action, target and tag. Hidden items still answer their shortcut
+                // (the palette skips them); without the command identifier, nothing lists them as commands.
+                guard let extra = original.item.copy() as? NSMenuItem else { continue }
+                extra.identifier = nil
+                extra.keyEquivalent = key
+                extra.keyEquivalentModifierMask = modifiers
+                extra.isHidden = true
+                extra.allowsKeyEquivalentWhenHidden = true
+                menu.insertItem(extra, at: menu.index(of: original.item) + 1 + offset)
+                extras.append(extra)
+            }
         }
     }
 

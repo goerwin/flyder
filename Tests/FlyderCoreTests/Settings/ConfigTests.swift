@@ -76,12 +76,20 @@ final class ConfigTests: XCTestCase {
 
     func testShortcuts() throws {
         let config = try parse(#"{"shortcuts": {"Edit: Move Line Up": "ctrl+shift+K", "File: New Tab": "", "View: Zoom In": "cmd++"}}"#)
-        XCTAssertEqual(config.shortcuts["Edit: Move Line Up"], Shortcut(key: "k", modifiers: [.control, .shift]))
-        XCTAssertEqual(config.shortcuts["File: New Tab"], .some(nil), "empty removes the shortcut")
-        XCTAssertEqual(config.shortcuts["View: Zoom In"], Shortcut(key: "+", modifiers: [.command]))
+        XCTAssertEqual(config.shortcuts["Edit: Move Line Up"], [Shortcut(key: "k", modifiers: [.control, .shift])])
+        XCTAssertEqual(config.shortcuts["File: New Tab"], [], "empty removes the shortcut")
+        XCTAssertEqual(config.shortcuts["View: Zoom In"], [Shortcut(key: "+", modifiers: [.command])])
         XCTAssertEqual(try Shortcut("alt+up"), Shortcut(key: "\u{F700}", modifiers: [.option]))
         XCTAssertEqual(error(#"{"shortcuts": {"X: Y": "hyper+k"}}"#), #""hyper+k" isn't a shortcut. Write it like "cmd+shift+p", "alt+k" or "ctrl+up"."#)
         XCTAssertNotNil(error(#"{"shortcuts": {"X: Y": "cmd+"}}"#))
+    }
+
+    func testACommandCanHaveSeveralShortcuts() throws {
+        let config = try parse(#"{"shortcuts": {"File: Save": ["cmd+s", "ctrl+s"], "File: New Tab": []}}"#)
+        XCTAssertEqual(config.shortcuts["File: Save"], [Shortcut(key: "s", modifiers: [.command]), Shortcut(key: "s", modifiers: [.control])])
+        XCTAssertEqual(config.shortcuts["File: New Tab"], [], "an empty list removes the shortcut")
+        XCTAssertEqual(error(#"{"shortcuts": {"File: Save": ["cmd+s", 1]}}"#), #""shortcuts.File: Save" must be text in quotes."#)
+        XCTAssertEqual(error(#"{"shortcuts": {"File: Save": ["cmd+s", "hyper+s"]}}"#), #""hyper+s" isn't a shortcut. Write it like "cmd+shift+p", "alt+k" or "ctrl+up"."#)
     }
 
     func testTheCaretCanHaveItsOwnColorAndWidth() throws {

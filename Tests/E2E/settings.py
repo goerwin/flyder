@@ -26,7 +26,7 @@ check("F32 the default font size is 15", lambda: font_size() == "15", lambda: fo
 keys(",", "command down")
 check("F32 Cmd+, creates the config file and opens it", lambda: os.path.exists(CONFIG) and title().endswith("/config.json - settings-proj"), lambda: title())
 check("F32 it starts with no overrides", lambda: text().strip() == "{\n}", lambda: repr(text()))
-keys("a", "command down"); keys('{"fontSize": 20, "shortcuts": {"Edit: Move Line Up": "ctrl+shift+u"}}'); keys("s", "command down"); time.sleep(1.0)
+keys("a", "command down"); keys('{"fontSize": 20, "shortcuts": {"Edit: Move Line Up": ["ctrl+shift+u", "ctrl+shift+y"]}}'); keys("s", "command down"); time.sleep(1.0)
 keys("1", "command down")
 check("F32 saving it applies the font size right away", lambda: font_size() == "20", lambda: font_size())
 
@@ -35,6 +35,15 @@ keys("p", "command down"); keys(":2"); key_code(36)
 keys("u", "control down, shift down")
 check("F32 a shortcut can be changed (Ctrl+Shift+U moves the line up)", lambda: text() == "two\none", lambda: repr(text()))
 keys("z", "command down")
+keys("y", "control down, shift down")
+check("F32 a command can have a second shortcut (Ctrl+Shift+Y moves the line up too)", lambda: text() == "two\none", lambda: repr(text()))
+keys("z", "command down")
+keys("p", "command down, shift down"); keys("move line up")
+def move_up_rows():
+    row = "row 1 of table 1 of last scroll area of front window"
+    return palette().split(", ").count("Edit: Move Line Up"), ui(f"get value of static text 2 of UI element 1 of {row}")
+check("F32 the palette lists the command once, with its first shortcut", lambda: move_up_rows() == (1, "⌃⇧U"), move_up_rows)
+key_code(53)
 
 configure('{"fontSize": 22,')
 check("F32 invalid JSON is explained", lambda: "couldn't use config.json" in sheet() and "isn't valid JSON" in sheet(), lambda: sheet())
@@ -47,6 +56,8 @@ ui('click button "OK" of sheet 1 of front window'); time.sleep(0.3)
 
 configure('{"includeIgnoredFiles": true}')
 check("F32 removing a setting goes back to its default", lambda: font_size() == "15", lambda: font_size())
+keys("p", "command down"); keys(":2"); key_code(36); keys("y", "control down, shift down"); time.sleep(0.3)
+check("F32 ...including a command's extra shortcuts", lambda: text() == "one\ntwo", lambda: repr(text()))
 keys("p", "command down"); keys("ignored")
 check("F32 includeIgnoredFiles makes Cmd+P find gitignored files", lambda: "ignored.md" in palette(), lambda: palette())
 key_code(53)

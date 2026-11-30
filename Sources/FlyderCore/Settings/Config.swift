@@ -11,8 +11,9 @@ public struct Config: Equatable, Sendable {
     /// Scales the whole window: text, rows, bars and spacing (1 = 100%), like Cursor's zoom.
     public var windowZoom = 1.0
     public var launchAtLogin = false
-    /// Palette command title ("Edit: Move Line Up") to its shortcut; nil removes it.
-    public var shortcuts: [String: Shortcut?] = [:]
+    /// Palette command title ("Edit: Move Line Up") to its shortcuts; the first is the one menus
+    /// show, and an empty list removes them.
+    public var shortcuts: [String: [Shortcut]] = [:]
     public var appearance = AppearanceConfig()
 
     public init() {}

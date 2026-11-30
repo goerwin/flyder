@@ -40,15 +40,19 @@ extension Config {
         .number("editorOpacity", \.appearance.editorOpacity, in: 0...1,
                 "The editor's background: 1 is solid; lower shows the window's glass through it, with less text contrast."),
         Setting(
-            key: "shortcuts", defaultValue: "none", values: #"`{ "Command": "keys" }`"#,
-            summary: #"Changes a command's shortcut; `""` removes it. Command names and keys are in [docs/COMMANDS.md](docs/COMMANDS.md)."#
+            key: "shortcuts", defaultValue: "none", values: #"`{ "Command": "keys" }` or `{ "Command": ["keys", "keys"] }`"#,
+            summary: #"Changes a command's shortcut; a list gives it several (menus show the first), and `""` or `[]` removes it. Command names and keys are in [docs/COMMANDS.md](docs/COMMANDS.md)."#
         ) { value, config throws(ConfigError) in
             guard let shortcuts = value as? [String: Any] else {
                 throw ConfigError(message: "\"shortcuts\" must be an object, like { \"Edit: Move Line Up\": \"alt+k\" }.")
             }
             for (command, keys) in shortcuts {
-                let text = try string(keys, "shortcuts.\(command)")
-                config.shortcuts[command] = text.isEmpty ? .some(nil) : try Shortcut(text)
+                var list: [Shortcut] = []
+                for key in keys as? [Any] ?? [keys] {
+                    let text = try string(key, "shortcuts.\(command)")
+                    if !text.isEmpty { list.append(try Shortcut(text)) }
+                }
+                config.shortcuts[command] = list
             }
         }
     ]
