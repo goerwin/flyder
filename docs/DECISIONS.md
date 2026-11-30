@@ -113,7 +113,7 @@ Every decision worth remembering, including the ones we rejected or postponed, w
 | 2026-11-28 | Markdown lists, tasks and quotes continue on Enter; Enter on an empty item ends the list | The most useful Markdown helper. Reads only the current line. Numbers after the new item aren't renumbered. | done |
 | 2026-11-28 | Font zoom (Cmd+= / Cmd+- / Cmd+0) and word wrap toggle (Option+Z), for all windows, kept in the session | VS Code shortcuts. Kept in the session, not written to the config file, so the config stays the user's. | done |
 | 2026-11-28 | Auto-closing brackets and quotes | In prose, auto-closed quotes and apostrophes get in the way more than they help. | rejected |
-| 2026-11-28 | Multiple cursors (Cmd+D, Option+click) | `NSTextView` can't type at several cursors; it would need a custom layer (or another engine). | later |
+| 2026-11-28 | Multiple cursors (Cmd+D, Option+click) | `NSTextView` can't type at several cursors; it would need a custom layer (or another engine). User's call (2026-11-30): not wanted, don't revisit. | rejected |
 | 2026-11-28 | Non-UTF-8 files (e.g. Latin-1) | Refused with a clear message; rare for notes. | rejected |
 | 2026-11-28 | Trim trailing whitespace / add final newline on save | Off by default in VS Code too. | rejected |
 | 2026-11-28 | File listing with `fd` instead of `rg --files` | ~2.5x faster on 20,000 files; same ignore rules. | done |
