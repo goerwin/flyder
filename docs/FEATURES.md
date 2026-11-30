@@ -207,14 +207,14 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 
 ### F26 - File operations
 - [ ] The sidebar's right-click menu offers New File, New Folder, Reveal in Finder, Copy Path, Copy Relative Path, Rename, Move, Duplicate and Move to Trash. Cmd+Delete trashes the selected item, like Finder.
-- [ ] Moving to the Trash (from the sidebar, Cmd+Delete or File > Delete File) asks first.
+- [ ] Moving to the Trash (from the sidebar, Cmd+Delete or File > Delete File) asks first. Like Finder, Cmd+D presses Delete; Return does nothing and Escape cancels.
 - [ ] The File menu (and the command palette) has Reveal in Finder (Opt+Cmd+R), Copy Path (Opt+Cmd+C) and Copy Relative Path (Opt+Shift+Cmd+C) for the active file, like VS Code. They're off for untitled tabs. While the sidebar has the keyboard, they (and Rename, Move to Trash) act on its selected file or folder instead.
 - [ ] Duplicate copies a file or folder next to itself, named like Finder ("notes copy.md", "notes copy 2.md"), and opens a copied file.
 - [ ] New File asks for a name, creates an empty file in the clicked folder (never overwriting) and opens it.
 - [ ] File > Rename File... (F2), File > Move File... and File > Delete File (moves it to the Trash) act on the active file (also in the palette). Trash has no shortcut in the editor, where Cmd+Delete deletes to the line start.
 - [ ] File > New File... (Cmd+Option+N, folder windows) first picks the folder from a list: the current file's folder, the folder used last time, the root ("/"), then every folder A-Z (typing filters them). Folders show as "/docs".
 - [ ] Dragging a file or folder in the sidebar moves it, like Cursor: onto a folder moves it inside, onto a file into that file's folder, below the rows to the root. The folder opens and the moved item is selected; open tabs and open folders follow it. A folder can't move into itself. Rows dragged out of the sidebar are files (Finder copies them; the editor opens them).
-- [ ] Move asks for the item's full path (with `~` for the home folder), with the name before the extension selected, so it can go anywhere, even outside the folder, from the keyboard. Missing folders are created, and an existing folder's path moves the item inside it, like `mv`. Replacing an existing item asks first and puts it in the Trash. Open tabs follow the moved file.
+- [ ] Move asks for the item's full path (with `~` for the home folder), with the name before the extension selected, so it can go anywhere, even outside the folder, from the keyboard. Missing folders are created, and an existing folder's path moves the item inside it, like `mv`. Replacing an existing item asks first (Cmd+R presses Replace) and puts it in the Trash. Open tabs follow the moved file.
 - [ ] Rename edits the name in its row when the sidebar shows it (otherwise in a sheet), with the name before the extension selected and without moving the text. Return or clicking away renames, Escape cancels, and the keyboard goes back where it was. Open tabs follow a renamed file, or files inside a renamed folder.
 - [ ] Move to Trash asks no confirmation (it can be put back). Tabs of trashed files close, unless they have unsaved changes: those stay, struck through, and saving recreates the file.
 

@@ -98,7 +98,7 @@ struct FileActions {
     func trash(_ path: String, window: NSWindow, trashed: @escaping (String) -> Void) {
         let name = (path as NSString).lastPathComponent
         let inside = isFolder(path) ? "It and everything in it go to the Trash" : "It goes to the Trash"
-        confirm("Delete \"\(name)\"?", message: "\(inside), where you can restore it.", button: "Move to Trash", window: window) {
+        confirm("Delete \"\(name)\"?", message: "\(inside), where you can restore it.", button: "Delete", window: window) {
             try fileSystem.trash(path)
             trashed(path)
         }
@@ -158,11 +158,16 @@ struct FileActions {
     }
 
     /// A sheet for a destructive action: `button` runs `action` (its errors are shown), Cancel or Escape doesn't.
+    /// macOS never makes a destructive button the default, so, like Finder's Delete (Cmd+D), Cmd and
+    /// the button's first letter press it.
     private func confirm(_ title: String, message: String, button: String, window: NSWindow, action: @escaping () throws -> Void) {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = message
-        alert.addButton(withTitle: button).hasDestructiveAction = true
+        let destructive = alert.addButton(withTitle: button)
+        destructive.hasDestructiveAction = true
+        destructive.keyEquivalent = String(button.prefix(1)).lowercased()
+        destructive.keyEquivalentModifierMask = .command
         alert.addButton(withTitle: "Cancel")
         alert.beginSheetModal(for: window) { response in
             guard response == .alertFirstButtonReturn else { return }
