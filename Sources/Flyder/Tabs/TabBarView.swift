@@ -235,6 +235,9 @@ private final class TabItemView: NSView {
     var onDragEnd: ((CGFloat) -> Void)?
 
     private let label = NSTextField(labelWithString: "")
+    /// The parent folder of tabs that share a name. Cut first when the tab is squeezed, so the
+    /// name stays readable, like VS Code.
+    private let hintLabel = NSTextField(labelWithString: "")
     private let closeButton = NSButton()
     private let dirtyDot = NSView()
     private var isHovered = false { didSet { updateState() } }
@@ -271,6 +274,8 @@ private final class TabItemView: NSView {
 
         // One line, shortened in the middle (see `show`), never wrapped when the tab is squeezed.
         label.maximumNumberOfLines = 1
+        hintLabel.maximumNumberOfLines = 1
+        hintLabel.lineBreakMode = .byTruncatingTail
 
         closeButton.image = Self.closeImage
         closeButton.isBordered = false
@@ -281,14 +286,16 @@ private final class TabItemView: NSView {
         dirtyDot.wantsLayer = true
         dirtyDot.layer?.cornerRadius = 3.5
 
-        for view in [label, closeButton, dirtyDot] {
+        for view in [label, hintLabel, closeButton, dirtyDot] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
         NSLayoutConstraint.activate([
             label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: TabBarView.textInset),
             label.centerYAnchor.constraint(equalTo: centerYAnchor),
-            closeButton.leadingAnchor.constraint(greaterThanOrEqualTo: label.trailingAnchor, constant: Zoom.size(4)),
+            hintLabel.leadingAnchor.constraint(equalTo: label.trailingAnchor),
+            hintLabel.firstBaselineAnchor.constraint(equalTo: label.firstBaselineAnchor),
+            closeButton.leadingAnchor.constraint(greaterThanOrEqualTo: hintLabel.trailingAnchor, constant: Zoom.size(4)),
             // The ✕ ends as far from the right edge as the title's first letter starts from the left.
             closeButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: Zoom.size(-7)),
             closeButton.centerYAnchor.constraint(equalTo: centerYAnchor),
@@ -299,7 +306,10 @@ private final class TabItemView: NSView {
             dirtyDot.widthAnchor.constraint(equalToConstant: Zoom.size(7)),
             dirtyDot.heightAnchor.constraint(equalToConstant: Zoom.size(7))
         ])
-        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        label.setContentCompressionResistancePriority(.defaultLow + 1, for: .horizontal)
+        hintLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        // Neither grows: spare room stays before the close button.
+        for view in [label, hintLabel] { view.setContentHuggingPriority(.defaultHigh, for: .horizontal) }
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
         setAccessibilityElement(true)
         setAccessibilityRole(.radioButton)
@@ -316,14 +326,14 @@ private final class TabItemView: NSView {
         if item.isDeleted {
             text.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: NSRange(location: 0, length: text.length))
         }
-        if let hint = item.hint {
-            text.append(NSAttributedString(string: "  " + hint, attributes: [.font: font, .foregroundColor: NSColor.tertiaryLabelColor]))
-        }
         // An attributed string's own paragraph style wins over the label's line break mode.
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineBreakMode = .byTruncatingMiddle
         text.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: text.length))
         label.attributedStringValue = text
+        hintLabel.attributedStringValue = NSAttributedString(
+            string: item.hint.map { "  " + $0 } ?? "", attributes: [.font: font, .foregroundColor: Colors.tertiaryText]
+        )
         toolTip = item.toolTip
         let title = item.isDeleted ? item.title + " (deleted)" : item.title
         setAccessibilityLabel(item.hint.map { "\(title) - \($0)" } ?? title)

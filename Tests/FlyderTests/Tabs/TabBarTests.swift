@@ -86,4 +86,19 @@ final class TabBarTests: XCTestCase {
         host.release(at: NSPoint(x: start.x + 10, y: start.y), in: bar)
         XCTAssertEqual(names, ["one.md", "two.md", "three.md"])
     }
+
+    func testASqueezedTabCutsTheFolderHintBeforeTheName() {
+        bar.update((0..<8).map { index in
+            TabBarView.Item(
+                id: UUID(), title: "notes.md", hint: "a-long-folder-\(index)", toolTip: nil,
+                isPreview: false, isDeleted: false, isDirty: false, isActive: index == 0
+            )
+        })
+        host.window.layoutIfNeeded()
+        let names = bar.allDescendants(of: NSTextField.self).filter { $0.stringValue == "notes.md" }
+        XCTAssertEqual(names.count, 8)
+        for name in names {
+            XCTAssertGreaterThanOrEqual(name.frame.width, ceil(name.intrinsicContentSize.width), "the name shows whole")
+        }
+    }
 }

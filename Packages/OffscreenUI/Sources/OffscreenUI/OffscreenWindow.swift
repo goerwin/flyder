@@ -256,4 +256,9 @@ extension NSView {
         if let view = self as? T { return view }
         return subviews.lazy.compactMap { $0.firstDescendant(of: type) }.first
     }
+
+    /// Every view of `type` in this view's tree (itself included), depth first.
+    public func allDescendants<T: NSView>(of type: T.Type) -> [T] {
+        ((self as? T).map { [$0] } ?? []) + subviews.flatMap { $0.allDescendants(of: type) }
+    }
 }

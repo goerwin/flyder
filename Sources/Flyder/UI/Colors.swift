@@ -39,6 +39,17 @@ enum Colors {
         }
     }
 
+    /// Hints next to muted text (a tab's folder, when tabs share a name): a step fainter than
+    /// `secondaryText`, still 4.5:1.
+    static let tertiaryText = NSColor(name: "FlyderTertiaryText") { appearance in
+        switch appearance.bestMatch(from: [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua]) {
+        case .darkAqua: NSColor.white.withAlphaComponent(0.5)
+        case .accessibilityHighContrastAqua: NSColor.black.withAlphaComponent(0.75)
+        case .accessibilityHighContrastDarkAqua: NSColor.white.withAlphaComponent(0.75)
+        default: NSColor.black.withAlphaComponent(0.56)
+        }
+    }
+
     /// Gitignored files in the sidebar: their name and icon, much fainter than
     /// `secondaryText` so they read as hidden. Below 4.5:1 on purpose, like VS Code.
     static let ignored = NSColor(name: "FlyderIgnored") { appearance in
