@@ -90,8 +90,8 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         window.contentView = workspaceView
         if let frame = session.frame, frame.count == 4 {
             window.setFrame(NSRect(x: frame[0], y: frame[1], width: frame[2], height: frame[3]), display: false)
-        } else {
-            window.center()
+        } else if let screen = NSScreen.main?.visibleFrame {
+            window.setFrame(Self.defaultFrame(on: screen), display: false)
         }
         super.init(window: window)
         window.delegate = self
@@ -123,6 +123,15 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         setUpFileTree()
         if folderTracker?.isGone == true { fileTree?.setFolderGone(true) }
         if tabs.list.active != nil { showActive() } else { refresh() }
+    }
+
+    /// A new window covers most of the screen, centered, so there's room for the sidebar and the text.
+    static func defaultFrame(on screen: NSRect) -> NSRect {
+        let size = NSSize(width: (screen.width * 0.8).rounded(), height: (screen.height * 0.85).rounded())
+        return NSRect(
+            x: (screen.midX - size.width / 2).rounded(), y: (screen.midY - size.height / 2).rounded(),
+            width: size.width, height: size.height
+        )
     }
 
     @available(*, unavailable)

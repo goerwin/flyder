@@ -53,6 +53,7 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 ### F7 - Workspace per window
 - [ ] Each window shows either one folder or a set of loose files.
 - [ ] Cmd+N opens a new empty window.
+- [ ] A new window covers 80% of the screen's width and 85% of its height, centered. Later new windows cascade from the active one.
 - [ ] The window title shows the folder name or the active file name.
 
 ### F8 - Window routing for opened files

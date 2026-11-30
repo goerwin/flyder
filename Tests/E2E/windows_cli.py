@@ -18,6 +18,21 @@ quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
 
 open_app(f"{E}/alpha.md"); wait_launched()
+def window_frame():
+    (x, y), (w, h) = (tuple(int(n) for n in ui(f"get {p} of front window").split(", ")) for p in ("position", "size"))
+    return x, y, w, h
+def visible_screen():
+    """The main screen's usable area (no menu bar or Dock), top-left origin like System Events."""
+    f = osa("""use framework "AppKit"
+set s to current application's NSScreen's screens()'s firstObject()
+set {{fx, fy}, {fw, fh}} to s's frame() as list
+set {{x, y}, {w, h}} to s's visibleFrame() as list
+return {x, fh - y - h, w, h}""")
+    return tuple(round(float(n)) for n in f.split(", "))
+def centered_and_sized():
+    (x, y, w, h), (sx, sy, sw, sh_) = window_frame(), visible_screen()
+    return abs(w - sw * 0.8) <= 2 and abs(h - sh_ * 0.85) <= 2 and abs((x - sx) - (sx + sw - x - w)) <= 2 and abs((y - sy) - (sy + sh_ - y - h)) <= 2
+check("F7 a new window covers 80% x 85% of the screen, centered", centered_and_sized, lambda: (window_frame(), visible_screen()))
 keys("n", "command down")
 check("F7 Cmd+N opens a second window", lambda: len(titles()) == 2, lambda: titles())
 keys("w", "command down, shift down")
