@@ -45,4 +45,23 @@ final class SaveFlowTests: XCTestCase {
         XCTAssertEqual(fixture.read("draft.md"), "draft")
         XCTAssertEqual(tabs.list.tabs.first?.path, fixture.path("draft.md"))
     }
+
+    func testSavingThroughASymlinkSavesTheFileItPointsTo() async throws {
+        let fixture = try Fixture(self)
+        let source = try fixture.write("old", to: "source.md")
+        let link = fixture.path("link.md")
+        try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: "source.md")
+        fixture.unsavedFiles.byPath[link] = try fixture.backup("new")
+        var list = TabList()
+        let id = list.open(path: link).id
+        let tabs = fixture.restore(list)
+        _ = tabs.document(loading: list.tabs[0]) // shown
+        let saving = SaveFlow(tabs: tabs, dialogs: FakeDialogs(), fileSystem: fixture.fileSystem) { nil }
+
+        let saved = await saving.save(id)
+
+        XCTAssertTrue(saved)
+        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link), "source.md", "still a link")
+        XCTAssertEqual(try String(contentsOfFile: source, encoding: .utf8), "new")
+    }
 }

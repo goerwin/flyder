@@ -99,7 +99,9 @@ final class Document {
     func save(to url: URL? = nil) throws {
         guard let target = url ?? self.url else { return }
         file.text = engine.text
-        try file.encoded().write(to: target, options: .atomic)
+        // Through a symlink, the file it points to is saved; an atomic write to the link
+        // would replace it with a copy.
+        try file.encoded().write(to: target.resolvingSymlinksInPath(), options: .atomic)
         // Like VS Code, a save is an undo stop: undo can step back to exactly the saved text.
         engine.breakUndoCoalescing()
         self.url = target
