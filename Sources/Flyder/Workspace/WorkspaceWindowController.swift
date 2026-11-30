@@ -5,6 +5,8 @@ import FlyderCore
 protocol WorkspaceWindowDelegate: AnyObject {
     /// Something worth saving in the session changed.
     func workspaceDidChange(_ workspace: WorkspaceWindowController)
+    /// `watchedPaths` changed.
+    func workspaceDidChangeWatchedPaths(_ workspace: WorkspaceWindowController)
     /// Closing the last visible window hides Flyder instead (F4).
     func workspaceShouldHideInsteadOfClosing(_ workspace: WorkspaceWindowController) -> Bool
     func workspaceRequestsHide(_ workspace: WorkspaceWindowController)
@@ -198,12 +200,16 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     // MARK: Changes on disk (F23)
 
     /// Folders to watch: the window's folder, and the folders of files open outside it.
-    var watchedPaths: Set<String> {
+    private(set) var watchedPaths: Set<String> = []
+
+    private func updateWatchedPaths() {
         var paths = Set(folder.map { [$0] } ?? [])
         for path in tabs.list.tabs.compactMap(\.path) where folder.flatMap({ DisplayPath.relative(path, to: $0) }) == nil {
             paths.insert((path as NSString).deletingLastPathComponent)
         }
-        return paths
+        guard paths != watchedPaths else { return }
+        watchedPaths = paths
+        delegate?.workspaceDidChangeWatchedPaths(self)
     }
 
     /// Something changed inside the given folders (from the file watcher).
@@ -519,6 +525,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         fileTree?.reveal(list.active?.path)
         updateChangedBar()
         updateStatusBar()
+        updateWatchedPaths()
         delegate?.workspaceDidChange(self)
     }
 

@@ -65,6 +65,7 @@ private final class FakeApp: WorkspaceWindowDelegate {
     }
 
     func workspaceDidChange(_ workspace: WorkspaceWindowController) {}
+    func workspaceDidChangeWatchedPaths(_ workspace: WorkspaceWindowController) {}
     func workspaceShouldHideInsteadOfClosing(_ workspace: WorkspaceWindowController) -> Bool { false }
     func workspaceRequestsHide(_ workspace: WorkspaceWindowController) {}
     func workspaceDidClose(_ workspace: WorkspaceWindowController) {}

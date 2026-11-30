@@ -223,6 +223,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             window.setFrameTopLeftPoint(previous.cascadeTopLeft(from: NSPoint(x: previous.frame.minX, y: previous.frame.maxY)))
         }
         windows.append(workspace)
+        // Its first paths were found before it had a delegate.
+        updateWatching()
         NotificationCenter.default.addObserver(
             self, selector: #selector(windowDidBecomeKey(_:)),
             name: NSWindow.didBecomeKeyNotification, object: workspace.window
@@ -370,6 +372,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
     func workspaceDidChange(_ workspace: WorkspaceWindowController) {
         scheduleSave()
+    }
+
+    func workspaceDidChangeWatchedPaths(_ workspace: WorkspaceWindowController) {
         updateWatching()
     }
 
