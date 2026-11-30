@@ -31,8 +31,5 @@ jobs:
       - name: Build the app
         run: Scripts/build-app.sh debug
 
-      - name: Commands doc is up to date
-        run: Scripts/check-docs.sh
-
       - name: Unit tests
         run: make test

@@ -256,8 +256,7 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 - [ ] Saving it applies changes immediately, without a restart.
 - [ ] It contains only overrides, and missing keys use defaults.
 - [ ] Invalid JSON, wrong types, unknown settings, fonts or command names show a plain error and keep the last valid config.
-- [ ] Settings: `fontFamily`, `fontSize`, `wrap` (default on), `tabWidth`, `lineNumbers`, `caretColor` (default: the accent; `"#ffff00"` or `{ "light": ..., "dark": ... }`), `caretWidth` (1-8 points, default 2), `statusBar` (default on), `windowZoom` (scales the whole window, 0.5-3, default 1; the window buttons keep their size), `includeIgnoredFiles` (Cmd+P and folder search), `launchAtLogin` (default off), `shortcuts` (by command name, e.g. `"Edit: Move Line Up": "ctrl+shift+u"`; `""` removes one; names and keys in [COMMANDS.md](COMMANDS.md)).
-- [ ] Appearance settings, applied live: `layout` (`"cards"` default, `"flush"` like Cursor, `"editorCard"`, `"glow"`), `accentColor` (`"#7c83ff"`, or `{ "light": ..., "dark": ... }`), `tint` (0-1, the accent over the window), `accentDetails` (accent selection, active tab and icons), `windowOpacity` (0 frosted glass, default; 1 solid), `editorOpacity` (the editor's background: 1 solid, default; lower shows the window's glass through it, with less text contrast).
+- [ ] Every setting in the [README's settings table](../README.md#settings) works as described, with its default and values. `windowZoom` keeps the window buttons' size.
 
 ### F33 - Appearance
 - [ ] Light/dark follow the system appearance, with no themes.

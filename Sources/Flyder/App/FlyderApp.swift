@@ -1,4 +1,5 @@
 import AppKit
+import FlyderCore
 
 @main
 @MainActor
@@ -11,6 +12,11 @@ enum FlyderApp {
         if CommandLine.arguments.contains("--print-commands") {
             let menu = MainMenu.make(delegate: delegate)
             print(CommandsDoc.markdown(MenuCommands.all(in: menu)), terminator: "")
+            return
+        }
+        // `make docs`: prints the README's settings table.
+        if CommandLine.arguments.contains("--print-settings") {
+            print(Config.settingsMarkdown, terminator: "")
             return
         }
         app.delegate = delegate

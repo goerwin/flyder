@@ -106,11 +106,6 @@ public struct ConfigError: Error, Equatable, LocalizedError {
 }
 
 extension Config {
-    public static let fontSizes = 6.0...72.0
-    public static let tabWidths = 1...16
-    public static let caretWidths = 1.0...8.0
-    public static let windowZooms = 0.5...3.0
-
     /// Parses the file. Empty or whitespace-only means all defaults.
     public static func parse(_ data: Data) throws(ConfigError) -> Config {
         var config = Config()
@@ -122,111 +117,12 @@ extension Config {
             let detail = (error as NSError).userInfo[NSDebugDescriptionErrorKey] as? String
             throw ConfigError(message: "It isn't valid JSON" + (detail.map { ": \($0)" } ?? "."))
         }
-        guard let settings = json as? [String: Any] else { throw ConfigError(message: "It must be a JSON object: { ... }.") }
-
-        for (key, value) in settings {
-            switch key {
-            case "fontFamily":
-                config.editor.fontFamily = try string(value, key)
-            case "fontSize":
-                let size = try number(value, key)
-                guard fontSizes.contains(size) else { throw ConfigError(message: "\"fontSize\" must be between 6 and 72.") }
-                config.editor.fontSize = size
-            case "wrap":
-                config.editor.wrap = try bool(value, key)
-            case "lineNumbers":
-                config.editor.lineNumbers = try bool(value, key)
-            case "caretColor":
-                config.editor.caretColor = try themeColor(value, key)
-            case "caretWidth":
-                let width = try number(value, key)
-                guard caretWidths.contains(width) else { throw ConfigError(message: "\"caretWidth\" must be between 1 and 8.") }
-                config.editor.caretWidth = width
-            case "tabWidth":
-                let width = try number(value, key)
-                guard width == width.rounded(), tabWidths.contains(Int(width)) else {
-                    throw ConfigError(message: "\"tabWidth\" must be a whole number from 1 to 16.")
-                }
-                config.editor.tabWidth = Int(width)
-            case "includeIgnoredFiles":
-                config.includeIgnoredFiles = try bool(value, key)
-            case "statusBar":
-                config.statusBar = try bool(value, key)
-            case "windowZoom":
-                let zoom = try number(value, key)
-                guard windowZooms.contains(zoom) else { throw ConfigError(message: "\"windowZoom\" must be between 0.5 and 3 (1 is 100%).") }
-                config.windowZoom = zoom
-            case "launchAtLogin":
-                config.launchAtLogin = try bool(value, key)
-            case "layout":
-                let name = try string(value, key)
-                guard let layout = AppearanceConfig.Layout(rawValue: name) else {
-                    let names = AppearanceConfig.Layout.allCases.map { "\"\($0.rawValue)\"" }.joined(separator: ", ")
-                    throw ConfigError(message: "\"layout\" must be one of \(names).")
-                }
-                config.appearance.layout = layout
-            case "accentColor":
-                config.appearance.accent = try themeColor(value, key)
-            case "tint":
-                config.appearance.tint = try fraction(value, key)
-            case "accentDetails":
-                config.appearance.accentDetails = try bool(value, key)
-            case "windowOpacity":
-                config.appearance.windowOpacity = try fraction(value, key)
-            case "editorOpacity":
-                config.appearance.editorOpacity = try fraction(value, key)
-            case "shortcuts":
-                guard let shortcuts = value as? [String: Any] else {
-                    throw ConfigError(message: "\"shortcuts\" must be an object, like { \"Edit: Move Line Up\": \"alt+k\" }.")
-                }
-                for (command, keys) in shortcuts {
-                    let text = try string(keys, "shortcuts.\(command)")
-                    config.shortcuts[command] = text.isEmpty ? .some(nil) : try Shortcut(text)
-                }
-            default:
-                throw ConfigError(message: "Unknown setting \"\(key)\".")
-            }
+        guard let values = json as? [String: Any] else { throw ConfigError(message: "It must be a JSON object: { ... }.") }
+        for (key, value) in values {
+            guard let setting = settings.first(where: { $0.key == key }) else { throw ConfigError(message: "Unknown setting \"\(key)\".") }
+            try setting.read(value, &config)
         }
         return config
-    }
-
-    private static func string(_ value: Any, _ key: String) throws(ConfigError) -> String {
-        guard let string = value as? String else { throw ConfigError(message: "\"\(key)\" must be text in quotes.") }
-        return string
-    }
-
-    private static func number(_ value: Any, _ key: String) throws(ConfigError) -> Double {
-        // JSON booleans are NSNumbers too.
-        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else {
-            throw ConfigError(message: "\"\(key)\" must be a number.")
-        }
-        return number.doubleValue
-    }
-
-    private static func fraction(_ value: Any, _ key: String) throws(ConfigError) -> Double {
-        let number = try number(value, key)
-        guard (0...1).contains(number) else { throw ConfigError(message: "\"\(key)\" must be between 0 and 1.") }
-        return number
-    }
-
-    /// "#7c83ff" for both modes, or { "light": "#4f56d9", "dark": "#7c83ff" }.
-    private static func themeColor(_ value: Any, _ key: String) throws(ConfigError) -> ThemeColor {
-        let message = "\"\(key)\" must be a color like \"#7c83ff\", or { \"light\": \"#4f56d9\", \"dark\": \"#7c83ff\" }."
-        if let hex = value as? String {
-            guard let color = RGBColor(hex: hex) else { throw ConfigError(message: message) }
-            return ThemeColor(light: color, dark: color)
-        }
-        guard let modes = value as? [String: Any], Set(modes.keys) == ["light", "dark"],
-              let light = (modes["light"] as? String).flatMap(RGBColor.init(hex:)),
-              let dark = (modes["dark"] as? String).flatMap(RGBColor.init(hex:)) else { throw ConfigError(message: message) }
-        return ThemeColor(light: light, dark: dark)
-    }
-
-    private static func bool(_ value: Any, _ key: String) throws(ConfigError) -> Bool {
-        guard let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else {
-            throw ConfigError(message: "\"\(key)\" must be true or false.")
-        }
-        return number.boolValue
     }
 }
 

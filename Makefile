@@ -20,7 +20,7 @@ help:
 		'make test-release  Run the tests optimized (checks speed budgets)' \
 		'make e2e      Drive the app with real keystrokes (needs Device Control permission)' \
 		'make bench    Build (release) and measure launch and open speed (F1)' \
-		'make docs     Write docs/COMMANDS.md from the app menus'
+		'make docs     Write docs/COMMANDS.md and the README settings table'
 
 build:
 	Scripts/build-app.sh release
@@ -52,7 +52,7 @@ bench:
 
 docs:
 	Scripts/build-app.sh debug
-	build/Flyder.app/Contents/MacOS/Flyder --print-commands > docs/COMMANDS.md
+	Scripts/docs.sh
 
 clean:
 	rm -rf .build build dist
