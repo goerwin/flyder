@@ -1,5 +1,6 @@
 import XCTest
 import FlyderCore
+import OffscreenUI
 @testable import Flyder
 
 /// Closing unsaved tabs when saving doesn't go as planned (the e2e suite covers the plain
@@ -26,6 +27,33 @@ final class SaveFlowTests: XCTestCase {
         XCTAssertEqual(fixture.read("a.md"), "new")
         XCTAssertEqual(fixture.read("c.md"), "old", "not saved after the failure")
         XCTAssertTrue(tabs.hasUnsaved(list.tabs[1]), "the text is kept")
+    }
+
+    func testAFailedSaveKeepsTheTextUnsaved() async throws {
+        let fixture = try Fixture(self)
+        let path = try fixture.write("old", to: "locked/a.md")
+        fixture.unsavedFiles.byPath[path] = try fixture.backup("new")
+        var list = TabList()
+        let id = list.open(path: path).id
+        let tabs = fixture.restore(list)
+        let document = try XCTUnwrap(tabs.document(loading: list.tabs[0]))
+        let host = OffscreenWindow(document.engine.view, width: 400, height: 200)
+        document.engine.focus()
+        let dialogs = FakeDialogs()
+        let saving = SaveFlow(tabs: tabs, dialogs: dialogs, fileSystem: fixture.fileSystem) { nil }
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: fixture.path("locked"))
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fixture.path("locked")) }
+
+        let saved = await saving.save(id)
+        // Typing and deleting a letter leaves the text as it was before the save.
+        host.press("cmd+right")
+        host.type("x")
+        host.press("backspace")
+
+        XCTAssertFalse(saved)
+        XCTAssertEqual(dialogs.asked, ["error"])
+        XCTAssertEqual(fixture.read("locked/a.md"), "old")
+        XCTAssertTrue(tabs.hasUnsaved(list.tabs[0]), "still unsaved, so it's kept and asked about")
     }
 
     func testClosingAnUntitledTabAsksWhereToSaveIt() async throws {
