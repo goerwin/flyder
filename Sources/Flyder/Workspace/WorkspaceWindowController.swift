@@ -365,6 +365,15 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         fileActions.rename(path, window: window) { [weak self] in self?.didMove($0, to: $1) }
     }
 
+    /// Moves the file anywhere by editing its full path, so it can be done from the keyboard.
+    @objc func moveActiveFile(_ sender: Any?) {
+        if fileTree?.performOnSelection(FileTreeView.FileAction.move) == true { return }
+        guard let path = tabs.list.active?.path else { return }
+        if let fileTree { return fileTree.move(path) }
+        guard let window else { return }
+        fileActions.move(path, window: window) { [weak self] in self?.didMove($0, to: $1) }
+    }
+
     /// No shortcut: Cmd+Delete deletes to the line start in the editor (it trashes in the tree).
     @objc func trashActiveFile(_ sender: Any?) {
         if fileTree?.performOnSelection(FileTreeView.FileAction.trash) == true { return }
@@ -401,7 +410,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         case #selector(findInFolder(_:)), #selector(newFileInFolder(_:)), #selector(focusSidebar(_:)):
             return fileTree != nil
         case #selector(revealActiveFileInFinder(_:)), #selector(copyActivePath(_:)), #selector(copyActiveRelativePath(_:)),
-             #selector(renameActiveFile(_:)), #selector(trashActiveFile(_:)):
+             #selector(renameActiveFile(_:)), #selector(moveActiveFile(_:)), #selector(trashActiveFile(_:)):
             return fileTree?.focusedPath != nil || tabs.list.active?.path != nil
         case #selector(toggleFolderSidebar(_:)):
             menuItem.title = fileTree?.state.isVisible == true ? "Hide Sidebar" : "Show Sidebar"

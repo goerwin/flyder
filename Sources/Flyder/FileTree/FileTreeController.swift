@@ -160,6 +160,8 @@ final class FileTreeController {
             }
         case .rename(let path):
             rename(absolute(path))
+        case .move(let path):
+            move(absolute(path))
         case .trash(let path):
             trash(absolute(path))
         }
@@ -170,6 +172,12 @@ final class FileTreeController {
         if state.isVisible, let relative = index.relativePath(of: path), view.beginRename(relative) { return }
         guard let window else { return }
         actions.rename(path, window: window) { [weak self] in self?.moved($0, to: $1) }
+    }
+
+    /// Asks for a new full path, which can be outside the folder.
+    func move(_ path: String) {
+        guard let window else { return }
+        actions.move(path, window: window) { [weak self] in self?.moved($0, to: $1) }
     }
 
     func trash(_ path: String) {

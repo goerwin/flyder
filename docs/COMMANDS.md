@@ -40,6 +40,7 @@ Commands marked "not in palette" are only in the menus (and their shortcuts).
 | File: Copy Path | `cmd+alt+c` |  |
 | File: Copy Relative Path | `cmd+alt+shift+c` |  |
 | File: Rename File | `f2` |  |
+| File: Move File |  |  |
 | File: Delete File |  |  |
 
 ## Edit

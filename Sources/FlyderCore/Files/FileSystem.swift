@@ -114,6 +114,27 @@ public enum FileNaming {
 }
 
 public enum PathMove {
+    /// The path typed in "Move..." for the item at `path`: "~" is the home folder, and a
+    /// relative path starts at the item's folder. "..", "." and trailing slashes are resolved.
+    public static func destination(typed: String, from path: String, home: String = NSHomeDirectory()) throws(FileNaming.Invalid) -> String {
+        let typed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        if typed.isEmpty { throw .empty }
+        let absolute = if typed == "~" || typed.hasPrefix("~/") {
+            home + typed.dropFirst()
+        } else if typed.hasPrefix("/") {
+            typed
+        } else {
+            ((path as NSString).deletingLastPathComponent as NSString).appendingPathComponent(typed)
+        }
+        // Resolves "..", "." and "//" without touching the disk (symlinks stay as typed).
+        var parts: [Substring] = []
+        for part in absolute.split(separator: "/") where part != "." {
+            if part == ".." { _ = parts.popLast() } else { parts.append(part) }
+        }
+        if parts.isEmpty { throw .reserved }
+        return "/" + parts.joined(separator: "/")
+    }
+
     /// Where `path` ends up after `source` moved to `destination`: the new path if `path`
     /// is `source` or inside it (a renamed folder), otherwise nil.
     public static func moved(_ path: String, from source: String, to destination: String) -> String? {

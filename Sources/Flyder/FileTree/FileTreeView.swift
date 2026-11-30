@@ -14,6 +14,7 @@ final class FileTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate
         case copyPath(String)
         case copyRelativePath(String)
         case rename(String)
+        case move(String)
         case duplicate(String, isFolder: Bool)
         case trash(String)
     }
@@ -353,6 +354,7 @@ final class FileTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate
         guard let item else { return }
         menu.addItem(.separator())
         menu.addItem(menuItem("Rename...", .rename(path)))
+        menu.addItem(menuItem("Move...", .move(path)))
         menu.addItem(menuItem("Duplicate", .duplicate(path, isFolder: item.node.isFolder)))
         menu.addItem(menuItem("Move to Trash", .trash(path)))
     }

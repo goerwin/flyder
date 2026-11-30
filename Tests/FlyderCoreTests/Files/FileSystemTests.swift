@@ -65,6 +65,17 @@ final class FileSystemTests: XCTestCase {
         XCTAssertThrowsError(try FileNaming.validate("a/b.md")) { XCTAssertEqual($0 as? FileNaming.Invalid, .containsSlash) }
     }
 
+    func testMoveDestinationsAreFullPaths() throws {
+        func destination(_ typed: String) throws -> String { try PathMove.destination(typed: typed, from: "/u/proj/docs/a.md", home: "/u") }
+        XCTAssertEqual(try destination("/u/proj/notes/a.md"), "/u/proj/notes/a.md")
+        XCTAssertEqual(try destination("~/Desktop/a.md"), "/u/Desktop/a.md")
+        XCTAssertEqual(try destination("b.md"), "/u/proj/docs/b.md", "relative to the item's folder")
+        XCTAssertEqual(try destination("../a.md"), "/u/proj/a.md")
+        XCTAssertEqual(try destination(" /u//proj/./x/ "), "/u/proj/x", "trimmed, with \"//\", \".\" and the trailing slash resolved")
+        XCTAssertThrowsError(try destination("  "))
+        XCTAssertThrowsError(try destination("/"))
+    }
+
     func testMovedPathsFollowARenamedFileOrFolder() {
         XCTAssertEqual(PathMove.moved("/n/a.md", from: "/n/a.md", to: "/n/b.md"), "/n/b.md")
         XCTAssertEqual(PathMove.moved("/n/docs/x/a.md", from: "/n/docs", to: "/n/notes"), "/n/notes/x/a.md")

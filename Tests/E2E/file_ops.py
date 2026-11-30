@@ -14,6 +14,10 @@ def menu_on(row_name, item):
     front(); sh(f"{E}/click", str(x + 60), str(y + 12), "right"); time.sleep(0.5)
     ui(f'click menu item "{item}" of menu 1 of {OUTLINE}'); time.sleep(0.6)
 def answer(name): keys(name); key_code(36); time.sleep(0.6)  # type into the name sheet, press Return
+SHEET = "sheet 1 of front window"
+def sheet_text(): return ui(f"get value of every static text of {SHEET}") if ui(f"exists {SHEET}") == "true" else ""
+def press(button): ui(f'click button "{button}" of {SHEET}'); time.sleep(0.6)
+def file_menu(item): front(); ui(f'click menu item "{item}" of menu "File" of menu bar 1'); time.sleep(0.6)
 
 F = f"{E}/ops"
 for path, text in {"docs/a.md": "# a", "b.md": "# b"}.items():
@@ -39,20 +43,46 @@ check("F26 renaming a folder moves the tabs of files inside it", lambda: title()
 
 keys("draft")  # unsaved changes in new.md
 menu_on("new.md", "Move to Trash")
+check("F26 Move to Trash asks first", lambda: 'Delete "new.md"?' in sheet_text(), sheet_text)
+press("Cancel")
+check("F26 ...and Cancel keeps the file", lambda: os.path.exists(f"{F}/notes/new.md"), lambda: os.listdir(f"{F}/notes"))
+menu_on("new.md", "Move to Trash"); press("Move to Trash")
 check("F26 Move to Trash removes the file", lambda: not os.path.exists(f"{F}/notes/new.md"), lambda: os.listdir(f"{F}/notes"))
 check("F26 a trashed file with unsaved changes keeps its tab, marked deleted", lambda: "new.md (deleted)" in tabs(), lambda: tabs())
 keys("s", "command down")
 check("F26 saving a deleted file recreates it", lambda: os.path.exists(f"{F}/notes/new.md") and "new.md" in tabs(), lambda: tabs())
 
 wait_until(lambda: "new.md" in rows())  # its row comes back; wait, so rows don't shift under the click
-menu_on("renamed.md", "Move to Trash")
+menu_on("renamed.md", "Move to Trash"); press("Move to Trash")
 check("F26 a trashed file without unsaved changes closes its tab", lambda: tabs() == ["new.md"], lambda: tabs())
 
 open(f"{F}/c.md", "w").write("# c"); sh(CLI, f"{F}/c.md"); time.sleep(0.8)
 key_code(120)  # F2
 answer("c2")
 check("F2 renames the active file", lambda: os.path.exists(f"{F}/c2.md") and title() == "c2.md - ops", lambda: (os.listdir(F), title()))
-front(); ui('click menu item "Delete File" of menu "File" of menu bar 1')
-check("File > Delete File trashes the active file and closes its tab", lambda: not os.path.exists(f"{F}/c2.md") and "c2.md" not in tabs(), lambda: tabs())
+
+# Move File: edit the full path, so files go anywhere from the keyboard.
+def path_field(): return ui(f"get value of text field 1 of {SHEET}")
+def move_to(path): file_menu("Move File..."); keys("a", "command down"); keys(path); key_code(36); time.sleep(0.8)
+file_menu("Move File...")
+check("F26 Move File shows the file's full path", lambda: path_field().endswith("/ops/c2.md") and path_field().startswith(("/", "~")), path_field)
+press("Cancel")
+move_to(f"{E}/moved/deep/c3.md")
+check("F26 Move File moves outside the folder, creating missing folders", lambda: os.path.exists(f"{E}/moved/deep/c3.md") and not os.path.exists(f"{F}/c2.md"), lambda: os.listdir(E))
+check("F26 the tab follows a file moved outside the folder (full path in the title)", lambda: title().endswith("/moved/deep/c3.md - ops"), title)
+move_to(f"{F}/notes")
+check("F26 a folder's path moves the file inside it, like mv", lambda: os.path.exists(f"{F}/notes/c3.md") and title() == "notes/c3.md - ops", lambda: (os.listdir(f"{F}/notes"), title()))
+open(f"{F}/notes/taken.md", "w").write("old")
+move_to("taken.md")  # relative to the file's folder
+check("F26 moving onto an existing file asks before replacing it", lambda: 'Replace "taken.md"?' in sheet_text(), sheet_text)
+press("Cancel")
+check("F26 ...and Cancel leaves both files", lambda: open(f"{F}/notes/taken.md").read() == "old" and os.path.exists(f"{F}/notes/c3.md"), lambda: os.listdir(f"{F}/notes"))
+move_to("taken.md"); press("Replace")
+check("F26 ...and Replace puts the file in its place", lambda: open(f"{F}/notes/taken.md").read() == "# c" and not os.path.exists(f"{F}/notes/c3.md") and title() == "notes/taken.md - ops", lambda: (os.listdir(f"{F}/notes"), title()))
+
+file_menu("Delete File")
+check("File > Delete File asks first", lambda: 'Delete "taken.md"?' in sheet_text(), sheet_text)
+press("Move to Trash")
+check("File > Delete File trashes the active file and closes its tab", lambda: not os.path.exists(f"{F}/notes/taken.md") and "taken.md" not in tabs(), lambda: tabs())
 
 finish()

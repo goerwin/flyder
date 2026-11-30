@@ -94,40 +94,117 @@ struct FileActions {
         }
     }
 
-    /// Moves `path` to the Trash. No confirmation: it can be put back from the Trash.
-    func trash(_ path: String, window: NSWindow, trashed: (String) -> Void) {
-        do {
+    /// Asks first, then moves `path` to the Trash.
+    func trash(_ path: String, window: NSWindow, trashed: @escaping (String) -> Void) {
+        let name = (path as NSString).lastPathComponent
+        let inside = isFolder(path) ? "It and everything in it go to the Trash" : "It goes to the Trash"
+        confirm("Delete \"\(name)\"?", message: "\(inside), where you can restore it.", button: "Move to Trash", window: window) {
             try fileSystem.trash(path)
             trashed(path)
-        } catch {
-            window.presentError(error)
         }
     }
 
-    /// Shows a sheet with a text field. The file name part before the extension starts
-    /// selected, like Finder. `apply` runs with the validated name; its errors are shown.
-    private func askName(title: String, message: String, initial: String, window: NSWindow, apply: @escaping (String) throws -> Void) {
+    /// Asks for a new full path (anywhere, even outside the folder) and moves the file or folder
+    /// there, creating missing folders. An existing folder's path moves the item inside it, like
+    /// `mv`. Replacing an existing item asks first and puts it in the Trash.
+    func move(_ path: String, window: NSWindow, moved: @escaping (_ from: String, _ to: String) -> Void) {
+        let shown = DisplayPath.string(for: path, folder: nil)
+        let name = (path as NSString).lastPathComponent
+        let stem = isFolder(path) ? name : (name as NSString).deletingPathExtension
+        let selection = NSRange(location: (shown as NSString).length - (name as NSString).length, length: (stem as NSString).length)
+        ask(title: "Move", message: "Enter the full path to move \"\(name)\" to. Missing folders are created.",
+            initial: shown, button: "Move", label: "Path", width: 520, selection: selection, window: window) { typed in
+            var destination = try PathMove.destination(typed: typed, from: path)
+            if destination != path, isFolder(destination), !isSameItem(path, destination) {
+                destination = (destination as NSString).appendingPathComponent(name)
+            }
+            guard destination != path else { return }
+            let finish = {
+                try createMissingFolders(for: destination)
+                try fileSystem.move(path, to: destination)
+                moved(path, destination)
+            }
+            // The same item under another case ("a.md" -> "A.md") on a case-insensitive disk isn't a replace.
+            guard fileSystem.stamp(of: destination) != nil, !isSameItem(path, destination) else { return try finish() }
+            let existing = (destination as NSString).lastPathComponent
+            let folder = DisplayPath.string(for: (destination as NSString).deletingLastPathComponent, folder: nil)
+            confirm("Replace \"\(existing)\"?", message: "\"\(existing)\" already exists in \"\(folder)\". It goes to the Trash, where you can restore it.",
+                    button: "Replace", window: window) {
+                try fileSystem.trash(destination)
+                try finish()
+            }
+        }
+    }
+
+    private func isFolder(_ path: String) -> Bool {
+        let name = (path as NSString).lastPathComponent
+        return fileSystem.contents(of: (path as NSString).deletingLastPathComponent).first { $0.name == name }?.isFolder == true
+    }
+
+    private func isSameItem(_ path: String, _ other: String) -> Bool {
+        guard let a = fileSystem.stamp(of: path), let b = fileSystem.stamp(of: other) else { return false }
+        return a.device == b.device && a.fileNumber == b.fileNumber
+    }
+
+    /// Creates the folders above `path` that don't exist yet, top first.
+    private func createMissingFolders(for path: String) throws {
+        var missing: [String] = []
+        var folder = (path as NSString).deletingLastPathComponent
+        while fileSystem.stamp(of: folder) == nil, folder != "/" {
+            missing.append(folder)
+            folder = (folder as NSString).deletingLastPathComponent
+        }
+        for folder in missing.reversed() { try fileSystem.createFolder(at: folder) }
+    }
+
+    /// A sheet for a destructive action: `button` runs `action` (its errors are shown), Cancel or Escape doesn't.
+    private func confirm(_ title: String, message: String, button: String, window: NSWindow, action: @escaping () throws -> Void) {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = message
-        alert.addButton(withTitle: title == "Rename" ? "Rename" : "Create")
+        alert.addButton(withTitle: button).hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel")
+        alert.beginSheetModal(for: window) { response in
+            guard response == .alertFirstButtonReturn else { return }
+            do { try action() } catch { window.presentError(error) }
+        }
+    }
+
+    /// Shows a sheet asking for a name. The file name part before the extension starts
+    /// selected, like Finder. `apply` runs with the validated name; its errors are shown.
+    private func askName(title: String, message: String, initial: String, window: NSWindow, apply: @escaping (String) throws -> Void) {
         // Folders have no extension to leave out of the selection.
-        let selectsWholeName = title == "New Folder"
+        let stem = title == "New Folder" ? initial : (initial as NSString).deletingPathExtension
+        ask(title: title, message: message, initial: initial, button: title == "Rename" ? "Rename" : "Create", label: "Name",
+            width: 260, selection: NSRange(location: 0, length: (stem as NSString).length), window: window) { name in
+            try apply(try FileNaming.validate(name))
+        }
+    }
+
+    /// Shows a sheet with a text field holding `initial`, with `selection` selected. `apply`
+    /// runs with what was typed when `button` is pressed; its errors are shown.
+    private func ask(
+        title: String, message: String, initial: String, button: String, label: String, width: CGFloat,
+        selection: NSRange, window: NSWindow, apply: @escaping (String) throws -> Void
+    ) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        alert.addButton(withTitle: button)
         alert.addButton(withTitle: "Cancel")
         let field = NSTextField(string: initial)
-        field.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
-        field.setAccessibilityLabel("Name")
+        field.frame = NSRect(x: 0, y: 0, width: width, height: 24)
+        field.setAccessibilityLabel(label)
         alert.accessoryView = field
         alert.window.initialFirstResponder = field
         alert.beginSheetModal(for: window) { response in
             guard response == .alertFirstButtonReturn else { return }
             do {
-                try apply(try FileNaming.validate(field.stringValue))
+                try apply(field.stringValue)
             } catch {
                 window.presentError(error)
             }
         }
-        let stem = selectsWholeName ? (initial as NSString).length : ((initial as NSString).deletingPathExtension as NSString).length
-        field.currentEditor()?.selectedRange = NSRange(location: 0, length: stem)
+        field.currentEditor()?.selectedRange = selection
     }
 }

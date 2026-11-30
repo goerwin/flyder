@@ -44,6 +44,7 @@ enum MainMenu {
             item("Copy Relative Path", #selector(WorkspaceWindowController.copyActiveRelativePath(_:)), "c", [.command, .option, .shift]),
             .separator(),
             item("Rename File...", #selector(WorkspaceWindowController.renameActiveFile(_:)), String(UnicodeScalar(NSF2FunctionKey)!), []),
+            item("Move File...", #selector(WorkspaceWindowController.moveActiveFile(_:))),
             item("Delete File", #selector(WorkspaceWindowController.trashActiveFile(_:)))
         ])
         menu.addSubmenu("Edit", [
