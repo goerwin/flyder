@@ -83,11 +83,11 @@ final class FileTreeCell: NSTableCellView, NSTextFieldDelegate {
         // On the row and its text, so it shows anywhere on the row.
         self.toolTip = toolTip
         label.toolTip = toolTip
-        // Ignored files stay visible, muted, like VS Code (F29).
-        label.textColor = node.isIgnored ? Colors.secondaryText : .labelColor
+        // Ignored files stay visible, faded, like VS Code (F29).
+        label.textColor = node.isIgnored ? Colors.ignored : .labelColor
         // Accessibility help replaces the tooltip's, so it holds both.
         label.setAccessibilityHelp(node.isIgnored ? "\(toolTip) (ignored)" : toolTip)
         icon.image = NSImage(systemSymbolName: node.isFolder ? "folder" : "doc.text", accessibilityDescription: nil)
-        icon.contentTintColor = node.isFolder ? Colors.folderIcon : Colors.fileIcon
+        icon.contentTintColor = node.isIgnored ? Colors.ignored : node.isFolder ? Colors.folderIcon : Colors.fileIcon
     }
 }

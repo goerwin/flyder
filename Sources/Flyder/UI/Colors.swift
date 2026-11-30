@@ -39,6 +39,17 @@ enum Colors {
         }
     }
 
+    /// Gitignored files in the sidebar: their name and icon, much fainter than
+    /// `secondaryText` so they read as hidden. Below 4.5:1 on purpose, like VS Code.
+    static let ignored = NSColor(name: "FlyderIgnored") { appearance in
+        switch appearance.bestMatch(from: [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua]) {
+        case .darkAqua: NSColor.white.withAlphaComponent(0.36)
+        case .accessibilityHighContrastAqua: NSColor.black.withAlphaComponent(0.6)
+        case .accessibilityHighContrastDarkAqua: NSColor.white.withAlphaComponent(0.6)
+        default: NSColor.black.withAlphaComponent(0.36)
+        }
+    }
+
     /// Background of selected rows. Selection is shown by background only, never by font
     /// weight or borders, so nothing changes size.
     static let selection = NSColor(name: "FlyderSelection") { appearance in

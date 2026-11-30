@@ -67,9 +67,9 @@ final class FileTreeDriver {
         outline.selectedRow >= 0 ? label(ofRow: outline.selectedRow).stringValue : nil
     }
 
-    /// Rows drawn in the muted color (gitignored).
+    /// Rows drawn in the faded color (gitignored).
     var muted: [String] {
-        (0..<outline.numberOfRows).map { label(ofRow: $0) }.filter { $0.textColor == Colors.secondaryText }.map(\.stringValue)
+        (0..<outline.numberOfRows).map { label(ofRow: $0) }.filter { $0.textColor == Colors.ignored }.map(\.stringValue)
     }
 
     func toolTip(of name: String) -> String? { label(ofRow: row(name)).toolTip }
