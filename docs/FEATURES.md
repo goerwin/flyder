@@ -227,6 +227,7 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 - [ ] Opens a search panel on the right (folder windows only).
 - [ ] Has case-sensitive, whole-word and regex toggles.
 - [ ] Results are grouped by file, and clicking a result opens the file at that line.
+- [ ] Each result stays on one line, ending in "…" when it doesn't fit. Hovering shows the full path or line.
 - [ ] Open files with unsaved changes are searched as they are in the editor, not as saved on disk, like VS Code.
 - [ ] There is no replace.
 - [ ] Search runs as you type (after a short pause), cancels the previous search, and stops at 2,000 results ("2000+").

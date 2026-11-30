@@ -264,10 +264,7 @@ private final class RowCell: NSTableCellView {
         if !row.detail.isEmpty {
             text.append(NSAttributedString(string: "   " + row.detail, attributes: [.font: NSFont.systemFont(ofSize: Zoom.text(12)), .foregroundColor: Colors.secondaryText]))
         }
-        // An attributed string's own paragraph style wins over the label's line break mode.
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineBreakMode = .byTruncatingTail
-        text.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: text.length))
+        text.truncateTail()
         label.attributedStringValue = text
         // On the row and its text, so it shows anywhere on the row.
         toolTip = row.toolTip

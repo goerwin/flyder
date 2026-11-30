@@ -48,6 +48,26 @@ keys("f", "command down, shift down"); keys("a", "command down"); keys("zebrafis
 check("F28 folder search finds text that isn't saved yet", lambda: any(r.startswith("list.md") for r in rows()), lambda: rows())
 key_code(53); keys("z", "command down")
 
+# Long paths and lines stay on one line ending in "…", with the full text on hover.
+LONG = "a-really-long-folder-name-for-wrapping/another-quite-long-folder-name/yet-another-long-folder"
+LINE = "walrus " + "and a very long line of text that keeps going " * 8
+os.makedirs(f"{F}/{LONG}", exist_ok=True); open(f"{F}/{LONG}/a-long-file-name-that-should-not-wrap.md", "w").write(LINE + "\n")
+keys("f", "command down, shift down"); keys("a", "command down"); keys("walrus"); time.sleep(0.8)
+def row_text(i, attribute): return ui(f"get {attribute} of static text 1 of UI element 1 of row {i} of {RESULTS}")
+def text_lines(i):
+    """Separate lines of text drawn in result row i: runs of pixel rows that have text in them.
+    The background can be a translucent blur, so only pixels far from its middle brightness count."""
+    x, y = map(int, ui(f"get position of row {i} of {RESULTS}").split(", ")); w, h = map(int, ui(f"get size of row {i} of {RESULTS}").split(", "))
+    pixel = screen(x, y, w, h)
+    light = [[sum(pixel(px, py / 2)) / 3 for px in range(0, w, 2)] for py in range(0, 2 * h)]
+    middle = sorted(v for row in light for v in row)[len(light) * len(light[0]) // 2]
+    inked = [any(abs(v - middle) > 60 for v in row) for row in light]
+    return sum(1 for py, on in enumerate(inked) if on and (py == 0 or not inked[py - 1]))
+check("F28 a long path and a long line stay on one line", lambda: [text_lines(1), text_lines(2)] == [1, 1], lambda: [text_lines(1), text_lines(2)])
+def tips(): return [row_text(i, "help") for i in (1, 2)]
+check("F28 hovering a result shows its full path or line", lambda: tips() == [f"{LONG}/a-long-file-name-that-should-not-wrap.md", LINE.strip()], tips)
+key_code(53)
+
 keys("n", "command down")
 def enabled(): return ui('get enabled of menu item "Find in Folder..." of menu 1 of menu item "Find" of menu "Edit" of menu bar 1')
 check("F28 folder search is disabled in loose-file windows", lambda: enabled() == "false", enabled)

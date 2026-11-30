@@ -203,7 +203,8 @@ private final class ResultCell: NSTableCellView {
     init() {
         super.init(frame: .zero)
         identifier = Self.identifier
-        label.lineBreakMode = .byTruncatingTail
+        // One line: a long path or line ends in "…" (the full text is in the tooltip).
+        label.maximumNumberOfLines = 1
         label.translatesAutoresizingMaskIntoConstraints = false
         addSubview(label)
         NSLayoutConstraint.activate([
@@ -216,6 +217,12 @@ private final class ResultCell: NSTableCellView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    /// On the row and its text, so it shows anywhere on the row.
+    private func showToolTip(_ text: String) {
+        toolTip = text
+        label.toolTip = text
+    }
+
     func show(file path: String, count: Int) {
         let name = (path as NSString).lastPathComponent
         let folder = (path as NSString).deletingLastPathComponent
@@ -223,7 +230,9 @@ private final class ResultCell: NSTableCellView {
         let muted: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: Zoom.text(11)), .foregroundColor: Colors.secondaryText]
         if !folder.isEmpty { text.append(NSAttributedString(string: "  " + folder, attributes: muted)) }
         text.append(NSAttributedString(string: "  \(count)", attributes: muted))
+        text.truncateTail()
         label.attributedStringValue = text
+        showToolTip(path)
         setAccessibilityLabel("\(path), \(count) matches")
     }
 
@@ -236,7 +245,11 @@ private final class ResultCell: NSTableCellView {
                   let end = line.index(start, offsetBy: range.count, limitedBy: line.endIndex) else { continue }
             text.addAttribute(.backgroundColor, value: Colors.matchHighlight, range: NSRange(start..<end, in: line))
         }
+        text.truncateTail()
         label.attributedStringValue = text
+        let line = match.text.trimmingCharacters(in: .whitespaces)
+        // Minified files can have huge lines; a tooltip only needs the start.
+        showToolTip(line.count > 500 ? String(line.prefix(500)) + "…" : line)
         setAccessibilityLabel("Line \(match.line): \(match.text)")
     }
 }
