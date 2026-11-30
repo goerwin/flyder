@@ -12,7 +12,7 @@ protocol WorkspaceWindowDelegate: AnyObject {
     func workspace(_ workspace: WorkspaceWindowController, didOpen path: String)
     /// Files or folders were dropped on the window.
     func workspace(_ workspace: WorkspaceWindowController, didReceiveDrop paths: [String])
-    /// A file or folder was renamed or moved in Flyder; every window updates its tabs.
+    /// A file or folder was renamed or moved, in Flyder or outside it; every window updates its tabs.
     func workspace(_ workspace: WorkspaceWindowController, didMove source: String, to destination: String)
     /// A file or folder was moved to the Trash in Flyder.
     func workspace(_ workspace: WorkspaceWindowController, didTrash path: String)
@@ -172,7 +172,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         return saving
     }
 
-    // MARK: Files moved or trashed in Flyder (F26)
+    // MARK: Files moved or trashed (F23, F26)
 
     private func didMove(_ source: String, to destination: String) {
         delegate?.workspace(self, didMove: source, to: destination)
@@ -224,7 +224,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     /// deleted, and the window's folder renamed, moved or deleted.
     func checkDisk() {
         checkFolder()
-        tabs.checkFiles()
+        for move in tabs.checkFiles() { didMove(move.from, to: move.to) }
         refresh()
     }
 
@@ -239,7 +239,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             fileTree?.folderDidMove(to: checked.folder)
             folderSearch?.folder = checked.folder
             fileTree?.setFolderGone(false)
-            tabs.pathDidMove(from: source, to: checked.folder)
+            didMove(source, to: checked.folder)
         case .goneChanged:
             fileTree?.setFolderGone(checked.isGone)
         case nil:

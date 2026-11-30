@@ -311,7 +311,11 @@ final class OpenTabs {
     }
 
     /// Catches up with each tab's file: edited, renamed, moved or deleted outside Flyder.
-    func checkFiles() {
+    /// Returns the files found moved, which these tabs already follow; whatever else refers
+    /// to them (their unsaved text, other windows) is up to the caller.
+    @discardableResult
+    func checkFiles() -> [(from: String, to: String)] {
+        var moves: [(from: String, to: String)] = []
         for tab in list.tabs {
             guard let path = tab.path else { continue }
             guard let known = states[tab.id]?.stamp else {
@@ -323,9 +327,9 @@ final class OpenTabs {
             case .unchanged:
                 break
             case .moved(let destination):
-                list.setPath(destination, for: tab.id)
-                document(tab.id)?.fileDidMove(to: URL(fileURLWithPath: destination))
+                pathDidMove(from: path, to: destination)
                 states[tab.id]?.isDeleted = false
+                moves.append((path, destination))
             case .deleted:
                 states[tab.id]?.isDeleted = true
             case .modified(let stamp):
@@ -340,5 +344,6 @@ final class OpenTabs {
                 }
             }
         }
+        return moves
     }
 }
