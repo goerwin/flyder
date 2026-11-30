@@ -24,6 +24,20 @@ final class LineIndexTests: XCTestCase {
         XCTAssertEqual(LineIndex(text).column(at: ("😀é " as NSString).length), 5)
     }
 
+    /// Search matches and "file:12" give a line and character offsets.
+    func testARangeOnALineCountsCharacters() {
+        let text = "first\nEl niño come\nlast" as NSString
+        let index = LineIndex(text)
+        func found(_ line: Int, _ characters: Range<Int>) -> String? {
+            index.range(line: line, characters: characters, in: text).map { text.substring(with: $0) }
+        }
+        XCTAssertEqual(found(2, 8..<12), "come", "after the ñ")
+        XCTAssertEqual(found(1, 0..<5), "first")
+        XCTAssertEqual(found(1, 3..<99), "st", "clamped to the line")
+        XCTAssertEqual(found(9, 0..<4), "last", "past the end: the last line")
+        XCTAssertNil(found(0, 0..<1))
+    }
+
     func testCursorPositionText() {
         XCTAssertEqual(CursorPosition(line: 12, column: 5).description, "Ln 12, Col 5")
         XCTAssertEqual(CursorPosition(line: 1, column: 1, selected: 3).description, "Ln 1, Col 1 (3 selected)")

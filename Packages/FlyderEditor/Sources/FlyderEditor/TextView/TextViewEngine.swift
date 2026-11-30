@@ -89,8 +89,9 @@ public final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         (textView.string as NSString).substring(with: textView.selectedRange())
     }
 
-    public func reveal(_ range: NSRange) {
-        guard NSMaxRange(range) <= (textView.string as NSString).length else { return }
+    public func reveal(line: Int, characters: Range<Int>) {
+        guard let text = textView.textStorage?.mutableString,
+              let range = textView.lineIndex.range(line: line, characters: characters, in: text) else { return }
         textView.setSelectedRange(range)
         textView.scrollRangeToVisible(range)
         textView.showFindIndicator(for: range)

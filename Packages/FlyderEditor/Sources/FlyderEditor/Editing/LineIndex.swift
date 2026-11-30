@@ -38,6 +38,22 @@ struct LineIndex: Sendable {
         offset - starts[line(at: offset) - 1] + 1
     }
 
+    /// The range (UTF-16) of `characters` on 1-based `line` of `text`, the text this index
+    /// describes. `characters` counts characters, like search matches ("ñ" or an emoji is one),
+    /// and is clamped to the line. A line past the end is the last line; below 1, nil.
+    func range(line: Int, characters: Range<Int>, in text: NSString) -> NSRange? {
+        guard line >= 1 else { return nil }
+        let index = min(line, starts.count) - 1
+        let start = starts[index]
+        let end = index + 1 < starts.count ? starts[index + 1] - 1 : text.length
+        // Only this line is read.
+        let lineText = text.substring(with: NSRange(location: start, length: end - start))
+        let from = lineText.index(lineText.startIndex, offsetBy: characters.lowerBound, limitedBy: lineText.endIndex) ?? lineText.endIndex
+        let to = lineText.index(from, offsetBy: characters.count, limitedBy: lineText.endIndex) ?? lineText.endIndex
+        let range = NSRange(from..<to, in: lineText)
+        return NSRange(location: start + range.location, length: range.length)
+    }
+
     /// The index of the first start greater than `offset`.
     private func firstIndex(after offset: Int) -> Int {
         var low = 0, high = starts.count

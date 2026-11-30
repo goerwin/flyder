@@ -27,6 +27,7 @@ public protocol EditorEngine: AnyObject {
     /// Font, size, wrap, tab width and caret (F32).
     func apply(_ settings: EditorSettings)
     func focus()
-    /// Selects `range` (UTF-16), scrolls it into view and briefly highlights it.
-    func reveal(_ range: NSRange)
+    /// Selects `characters` on 1-based `line` (past the end: the last line), scrolls it into
+    /// view and briefly highlights it. `characters` counts characters, like search matches.
+    func reveal(line: Int, characters: Range<Int>)
 }

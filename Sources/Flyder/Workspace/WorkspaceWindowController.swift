@@ -483,10 +483,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
 
     /// Selects `characters` on `line` of the active file (past the end: the last line).
     private func reveal(line: Int, characters: Range<Int> = 0..<0) {
-        guard let engine = activeDocument?.engine else { return }
-        let text = engine.text
-        let line = min(line, TextPosition.lineCount(in: text))
-        if let range = TextPosition.range(line: line, characters: characters, in: text) { engine.reveal(range) }
+        activeDocument?.engine.reveal(line: line, characters: characters)
     }
 
     private func updateStatusBar() {

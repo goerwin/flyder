@@ -27,9 +27,4 @@ final class PaletteQueryTests: XCTestCase {
         XCTAssertEqual(PaletteQuery(":0"), .line(nil))
         XCTAssertEqual(PaletteQuery(":abc"), .line(nil))
     }
-
-    func testLineCount() {
-        XCTAssertEqual(TextPosition.lineCount(in: ""), 1)
-        XCTAssertEqual(TextPosition.lineCount(in: "a\nb\n"), 3)
-    }
 }
