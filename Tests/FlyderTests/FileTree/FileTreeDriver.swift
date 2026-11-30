@@ -27,13 +27,12 @@ final class FileTreeDriver {
                 try fixture.write("", to: file)
             }
         }
-        let actions = FileActions(fileSystem: fixture.fileSystem)
+        let actions = FileActions(fileSystem: fixture.fileSystem, dialogs: FakeDialogs())
         controller = FileTreeController(
             folder: fixture.folder, session: SidebarSession(expanded: expanded), lister: FakeLister(ignored: ignored),
             actions: actions, fileSystem: fixture.fileSystem
         )
         host = OffscreenWindow(controller.view, width: 260, height: height)
-        actions.window = host.window
         controller.open = { [unowned self] path, preview in
             opened.append((relative(path), preview))
             // Like the window: the opened file becomes the active one, and the keyboard goes

@@ -37,7 +37,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     private let searcher: ContentSearcher
     /// Created on first use, so it costs nothing at launch.
     private var folderSearch: FolderSearch?
-    private lazy var dialogs = SheetDialogs { [weak self] in self?.window }
+    private let dialogs = SheetDialogs()
     private lazy var saving = makeSaveFlow()
     /// The tab the "Changed on disk" bar is for.
     private var barTabID: UUID?
@@ -67,7 +67,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         self.fileSystem = fileSystem
         self.searcher = searcher
         palette = Palette(fileMatcher: fileMatcher)
-        let fileActions = FileActions(fileSystem: fileSystem)
+        let fileActions = FileActions(fileSystem: fileSystem, dialogs: dialogs)
         self.fileActions = fileActions
         tabs = OpenTabs(session: session, editor: config.editor, fileSystem: fileSystem, store: store, unsavedFiles: unsavedFiles)
         folderTracker = session.folder.map { FolderTracker(folder: $0, in: fileSystem) }
@@ -95,7 +95,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         }
         super.init(window: window)
         window.delegate = self
-        fileActions.window = window
+        dialogs.window = window
         fileActions.onMoved = { [weak self] in self?.didMove($0, to: $1) }
         fileActions.onTrashed = { [weak self] in self?.didTrash($0) }
         workspaceView.onDropPaths = { [weak self] paths in
@@ -452,6 +452,9 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     }
 
     func contains(path: String) -> Bool { tabs.tab(showing: path) != nil }
+
+    /// Shows `error` on this window, like its own errors.
+    func show(_ error: Error) { dialogs.show(error) }
 
     // MARK: Showing
 

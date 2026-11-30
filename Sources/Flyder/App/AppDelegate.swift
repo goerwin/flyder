@@ -128,7 +128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                     try workspace.open(path: path)
                     target = workspace
                 } catch {
-                    presentOpenError(error, path: path)
+                    workspace.show(error)
                 }
             }
         }
@@ -193,7 +193,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         do {
             try ConfigFile.create()
         } catch {
-            return presentOpenError(error, path: ConfigFile.path)
+            if let activeWindow { activeWindow.show(error) } else { NSApp.presentError(error) }
+            return
         }
         open([ConfigFile.path])
         updateWatching()
@@ -259,17 +260,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         // The last active window ends up in front.
         for workspace in windows where workspace.id != lastActiveID { workspace.window?.orderFront(nil) }
         if let active = windows.first(where: { $0.id == lastActiveID }) ?? windows.last { focus(active) }
-    }
-
-    private func presentOpenError(_ error: Error, path: String) {
-        let alert = NSAlert()
-        alert.messageText = "Can't open \"\((path as NSString).lastPathComponent)\""
-        switch error as? TextFileError {
-        case .binary: alert.informativeText = "It looks like a binary file. Flyder only opens text files."
-        case .notUTF8: alert.informativeText = "It isn't valid UTF-8 text."
-        case nil: alert.informativeText = error.localizedDescription
-        }
-        alert.runModal()
     }
 
     // MARK: Changes on disk (F23)
