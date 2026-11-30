@@ -92,6 +92,7 @@ Every decision worth remembering, including the ones we rejected or postponed, w
 
 | Date | Decision | Why / cost | Status |
 |---|---|---|---|
+| 2026-11-30 | Always-visible 10pt scrollbars (never overlay) | User's call: overlay thumbs fade when idle, so the editor's seemed to disappear. Forcing overlay had also never worked with a mouse connected, so lists were already always-visible there. Lists lose 10pt only while they scroll. | done |
 | 2026-11-28 | Highlighting off for Markdown files over 5 MB, with a status bar note instead of a pop-up | Measured on 17 MB: ~10 s of background CPU and +450 MB, vs none as plain text. The spec's old 20 MB limit was never built. | done |
 | 2026-11-28 | E2E runner watchdog: records alerts and apps taking focus; reruns a suite once if an alert got in the way | System alerts appear on their own during runs and made checks fail for the wrong reason. No change to the suites. | done |
 | 2026-11-28 | Cmd+P (empty) and Ctrl+Tab in most-recently-used order, like VS Code | User's call: both keep following the tab bar order. | rejected |
@@ -119,7 +120,7 @@ Every decision worth remembering, including the ones we rejected or postponed, w
 | 2026-11-28 | Tab style: quiet pills (sized to names, 6pt radius, line under the bar) over flat VS Code-style segments | User's pick from screenshots: cleaner and softer. | done |
 | 2026-11-28 | Center text in its line with a custom TextKit 2 layout fragment that draws the text raised | `lineHeightMultiple` puts the extra space above the text; `baselineOffset` cut the selection short; `lineSpacing` laid out empty lines differently. The fragment only moves drawing, so caret, selection and clicks keep TextKit's layout. | done |
 | 2026-11-28 | Editor card: tab bar and editor in a rounded, lighter card inside a translucent frame | User's pick from an HTML prototype (over Cursor-like, Notes-like and one tone). The card's edge replaces the lines around the editor. | done |
-| 2026-11-28 | Cursor-style scrollbars as overlays (~7pt, set by macOS) instead of an exact 10pt always-visible thumb | An always-visible scroller takes 10pt from lists only when they scroll, so row highlights became uneven (8pt vs 18pt). Overlay keeps insets even; macOS sizes its thumb. | done |
+| 2026-11-28 | Cursor-style scrollbars as overlays (~7pt, set by macOS) instead of an exact 10pt always-visible thumb | An always-visible scroller takes 10pt from lists only when they scroll, so row highlights became uneven (8pt vs 18pt). Overlay keeps insets even; macOS sizes its thumb. | rejected |
 | 2026-11-28 | App icon: an italic caret with speed lines, indigo accent (#7C83FF) | User's pick from 8 shapes x 8 accents. Source is `Resources/Icon/*.svg`; `Scripts/make-icon.sh` builds the .icns with macOS's own SVG renderer (no extra tools). | done |
 | 2026-11-28 | One accent color (indigo; a darker shade in light mode) for the caret, text selection and search highlights | Icon and app match; tints are the accent with alpha, so changing it is one value. System controls (focus rings) still follow the macOS accent. | done |
 | 2026-11-28 | Sidebar in its own faint card (option D) | User's pick from an HTML prototype (over hard cut, soft fade, lines). Rows fade at the list's top edge so they never touch the folder name. | done |

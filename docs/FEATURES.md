@@ -277,7 +277,7 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 - [ ] The folder name sits one row above the tree, on the tab titles' baseline. Scrolled rows fade out at a clean edge below it.
 - [ ] Flyder's accent is indigo (the caret in the app icon): the text caret, text selection and search highlights use it.
 - [ ] Like VS Code, the text selection covers only the selected characters (spaces included), not the rest of each line. It fills each line's full height (no gaps between lines), and a selected line break shows as one space, so empty lines show too.
-- [ ] Scrollbars are thin and square like Cursor's: no rail, a translucent thumb (brighter on hover) that fades when idle.
+- [ ] Scrollbars are thin and square like Cursor's: no rail, a translucent thumb (brighter on hover). They're always visible while there's something to scroll, whatever the macOS "Show scroll bars" setting is.
 - [ ] The title shows the active file's path relative to the folder, then the folder name ("docs/a.md - notes"). Files outside the folder, and files in loose windows, show their full path ("~/x.md").
 - [ ] The title bar drags the window, and double-clicking it follows the system setting (zoom or minimize).
 - [ ] Translucent background (dark: HUD glass, light: frosted popover material) that turns nearly solid when the window isn't focused.

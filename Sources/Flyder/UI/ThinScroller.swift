@@ -1,35 +1,19 @@
 import AppKit
 
-/// A thin scroller like Cursor's: a 10pt square thumb at 14% (20% on hover) over the
-/// content, with no rail. It's always an overlay scroller (it fades when idle), so lists keep
-/// the same insets on both sides whether they scroll or not.
+/// A thin scroller like Cursor's: a 10pt square thumb at 14% (20% on hover), with no rail.
+/// It's always visible while there's something to scroll: it never uses macOS's overlay style
+/// (which fades when idle), whatever the system's "Show scroll bars" setting is.
 @MainActor
 final class ThinScroller: NSScroller {
     static var width: CGFloat { Zoom.size(10) }
     private var isHovered = false { didSet { if isHovered != oldValue { needsDisplay = true } } }
 
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        // macOS resets scroll views to the system's style when that setting changes.
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(systemStyleDidChange),
-            name: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil
-        )
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-
     override class func scrollerWidth(for controlSize: NSControl.ControlSize, scrollerStyle: NSScroller.Style) -> CGFloat {
         width
     }
 
-    @objc private func systemStyleDidChange() {
-        // After the scroll view has applied the system's style.
-        DispatchQueue.main.async { [weak self] in self?.enclosingScrollView?.scrollerStyle = .overlay }
-    }
-
-    override class var isCompatibleWithOverlayScrollers: Bool { true }
+    /// Scroll views with this scroller always use the legacy (always visible) style.
+    override class var isCompatibleWithOverlayScrollers: Bool { false }
 
     /// The thumb spans the scroller's full width. (Overlay scrollers otherwise draw a
     /// narrower thumb, sized by macOS.)
@@ -67,6 +51,5 @@ extension NSScrollView {
     func useThinScrollers() {
         verticalScroller = ThinScroller()
         horizontalScroller = ThinScroller()
-        scrollerStyle = .overlay
     }
 }
