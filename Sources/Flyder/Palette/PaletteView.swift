@@ -39,6 +39,8 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
     private let separator = HairlineView()
     private let scrollView = NSScrollView()
     private let table = NSTableView()
+    /// Shown instead of the list when a query finds nothing.
+    private let emptyLabel = NSTextField(labelWithString: "No results")
     private var heightConstraint: NSLayoutConstraint!
     private var results: [Row] = []
     private var searchTask: Task<Void, Never>?
@@ -81,6 +83,9 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
         table.target = self
         table.action = #selector(openClickedRow)
         table.setAccessibilityLabel("Results")
+        emptyLabel.font = .systemFont(ofSize: Zoom.text(13))
+        emptyLabel.textColor = Colors.secondaryText
+        emptyLabel.isHidden = true
         scrollView.documentView = table
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true
@@ -89,7 +94,7 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
 
         panel.translatesAutoresizingMaskIntoConstraints = false
         addSubview(panel)
-        for view in [field, separator, scrollView] {
+        for view in [field, separator, scrollView, emptyLabel] {
             view.translatesAutoresizingMaskIntoConstraints = false
             panel.addSubview(view)
         }
@@ -112,6 +117,9 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
             scrollView.leadingAnchor.constraint(equalTo: panel.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: panel.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: panel.bottomAnchor, constant: Zoom.size(-7)),
+            // Where a row's title would be.
+            emptyLabel.leadingAnchor.constraint(equalTo: field.leadingAnchor),
+            emptyLabel.centerYAnchor.constraint(equalTo: scrollView.centerYAnchor),
             heightConstraint
         ])
     }
@@ -160,7 +168,10 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
         let selected = keepingSelection && self.results.indices.contains(table.selectedRow) ? self.results[table.selectedRow] : nil
         self.results = results
         table.reloadData()
-        heightConstraint.constant = CGFloat(min(results.count, Self.maxVisibleRows)) * Self.rowHeight
+        let isEmpty = results.isEmpty && !field.stringValue.isEmpty
+        emptyLabel.isHidden = !isEmpty
+        heightConstraint.constant = CGFloat(isEmpty ? 1 : min(results.count, Self.maxVisibleRows)) * Self.rowHeight
+        if isEmpty { NSAccessibility.post(element: emptyLabel, notification: .announcementRequested, userInfo: [.announcement: emptyLabel.stringValue]) }
         guard !results.isEmpty else { return }
         let row = selected.flatMap { selected in results.firstIndex { $0.title == selected.title && $0.detail == selected.detail } } ?? 0
         table.selectRowIndexes([row], byExtendingSelection: false)

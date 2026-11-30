@@ -35,11 +35,11 @@ final class Palette {
     ///   - openPaths: absolute paths of the open tabs, shown first after `recentPaths`.
     ///   - recentPaths: absolute paths opened recently, most recent first.
     ///   - open: called with the chosen file's absolute path, and a line to go to.
-    ///   - goToLine: goes to a line of the current file.
+    ///   - goToLine: goes to a line of the current file; nil when there's no text to go to (an image, no tab).
     ///   - didClose: called after the palette closes, to give focus back.
     func show(
         _ mode: Mode, over host: NSView, index: FolderIndex?, openPaths: [String], recentPaths: [String],
-        open: @escaping (String, Int?) -> Void, goToLine: @escaping (Int) -> Void, didClose: @escaping () -> Void
+        open: @escaping (String, Int?) -> Void, goToLine: ((Int) -> Void)?, didClose: @escaping () -> Void
     ) {
         let query = mode == .commands ? Self.commandPrefix : ""
         if isChoosing { view?.onClose?() }
@@ -58,6 +58,7 @@ final class Palette {
             case .commands(let text):
                 return .now(commandRows(text))
             case .line(let line):
+                guard let goToLine else { return .now([]) }
                 guard let line else { return .now([PaletteView.Row(title: "Type a line number to go to") {}]) }
                 return .now([PaletteView.Row(title: "Go to line \(line)") { goToLine(line) }])
             case .files(let text, let line):

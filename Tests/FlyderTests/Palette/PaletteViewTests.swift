@@ -37,4 +37,18 @@ final class PaletteViewTests: XCTestCase {
         host.type("x")
         XCTAssertEqual(selected, "a.md")
     }
+
+    private var saysNoResults: Bool {
+        palette.allDescendants(of: NSTextField.self).contains { $0.stringValue == "No results" && !$0.isHiddenOrHasHiddenAncestor }
+    }
+
+    func testAQueryThatFindsNothingSaysSo() {
+        XCTAssertFalse(saysNoResults)
+        found = []
+        host.type("zz")
+        XCTAssertTrue(saysNoResults)
+        found = ["a.md"]
+        host.type("a")
+        XCTAssertFalse(saysNoResults)
+    }
 }

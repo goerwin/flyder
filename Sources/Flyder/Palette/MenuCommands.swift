@@ -69,6 +69,15 @@ enum MenuCommands {
         }
     }
 
+    /// The menu item that runs `action`, anywhere in `menu`.
+    static func item(for action: Selector, in menu: NSMenu?) -> NSMenuItem? {
+        for item in menu?.items ?? [] {
+            if item.action == action { return item }
+            if let found = Self.item(for: action, in: item.submenu) { return found }
+        }
+        return nil
+    }
+
     static func shortcut(of item: NSMenuItem) -> String {
         guard let scalar = item.keyEquivalent.unicodeScalars.first else { return "" }
         var modifiers = item.keyEquivalentModifierMask

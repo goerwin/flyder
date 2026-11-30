@@ -126,7 +126,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         applyAppearance()
         setUpFileTree()
         if folderTracker?.isGone == true { fileTree?.setFolderGone(true) }
-        if tabs.list.active != nil { showActive() } else { refresh() }
+        showActive()
     }
 
     /// A new window covers most of the screen, centered, so there's room for the sidebar and the text.
@@ -395,7 +395,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             }
         }
         palette.choose(
-            rows, searchable: rows.filter { $0.detail.isEmpty }, placeholder: "New file in folder...", over: workspaceView,
+            rows, searchable: rows.filter { $0.detail.isEmpty }, placeholder: "Pick the folder for the new file (its name comes next)", over: workspaceView,
             didClose: { [weak self] in self?.focusEditor(nil) }
         )
     }
@@ -463,9 +463,24 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
 
     private var activeDocument: Document? { tabs.list.activeID.flatMap(tabs.document) }
 
+    private let emptyEditor = EmptyEditorView()
+
+    /// What a window without tabs suggests, with the shortcuts the menus have now (the config can change them).
+    private var emptyHints: [EmptyEditorView.Hint] {
+        var actions = [#selector(goToFile(_:))]
+        if fileTree != nil { actions.append(#selector(findInFolder(_:))) }
+        actions += [#selector(AppDelegate.newTab(_:)), #selector(AppDelegate.openDocument(_:)), #selector(showCommandPalette(_:))]
+        return actions.compactMap { MenuCommands.item(for: $0, in: NSApp.mainMenu) }.map { item in
+            var title = item.title
+            if title.hasSuffix("...") { title.removeLast(3) }
+            return EmptyEditorView.Hint(title: title, shortcut: MenuCommands.shortcut(of: item))
+        }
+    }
+
     private func showActive() {
         guard let tab = tabs.list.active else {
-            workspaceView.showEditor(nil)
+            emptyEditor.show(emptyHints)
+            workspaceView.showEditor(emptyEditor)
             return refresh()
         }
         switch tabs.show(tab.id) {
@@ -556,7 +571,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
                 do { try open(path: path) } catch { dialogs.show(error); return }
                 if let line { reveal(line: line) }
             },
-            goToLine: { [weak self] line in self?.reveal(line: line) },
+            goToLine: activeDocument == nil ? nil : { [weak self] line in self?.reveal(line: line) },
             didClose: { [weak self] in self?.activeDocument?.engine.focus() }
         )
     }
