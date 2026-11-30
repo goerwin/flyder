@@ -43,6 +43,20 @@ final class OpenTabsTests: XCTestCase {
         XCTAssertEqual(document.url?.path, kept, "saving recreates the file")
     }
 
+    func testUnsavedTextStillShowsWhenItsFileIsNoLongerText() throws {
+        let fixture = try Fixture(self)
+        let path = fixture.path("a.md")
+        try Data([0x00, 0x01, 0x02]).write(to: URL(fileURLWithPath: path))
+        fixture.unsavedFiles.byPath[path] = try fixture.backup("my notes")
+        let tabs = fixture.restore(TabList())
+
+        let tab = try tabs.open(path: path)
+
+        guard case .document(let document, _) = tabs.show(tab.id) else { return XCTFail("shown as not text") }
+        XCTAssertEqual(document.engine.text, "my notes")
+        XCTAssertTrue(document.isDirty)
+    }
+
     func testTabsNotReadYetFollowTheirFilesOnDisk() throws {
         let fixture = try Fixture(self)
         var list = TabList()

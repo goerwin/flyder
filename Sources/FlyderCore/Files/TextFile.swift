@@ -19,7 +19,7 @@ public struct TextFile: Sendable, Equatable, Codable {
     public var hasBOM: Bool
 
     /// Bytes inspected when looking for NUL bytes (the usual binary check).
-    public static let binaryProbeLength = 8_000
+    static let binaryProbeLength = 8_000
     static let bom: [UInt8] = [0xEF, 0xBB, 0xBF]
 
     public init(text: String = "", lineEnding: LineEnding = .lf, hasBOM: Bool = false) {

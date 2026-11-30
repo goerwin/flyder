@@ -120,23 +120,19 @@ final class OpenTabs {
             return list.open(path: existingPath, preview: preview)
         }
         // Stamped before reading, so a change made meanwhile is caught by the next check.
-        var state = State(stamp: fileSystem.stamp(of: path))
-        let kept = unsavedFiles.byPath[path]
-        do {
-            let document = try Document(contentsOf: URL(fileURLWithPath: path), unsaved: kept.flatMap(unsavedText), backup: kept?.backup, editor: editor)
-            state.content = .document(document)
-        } catch is TextFileError {
-            state.content = .unsupported(UnsupportedFileView(path: path))
-        }
+        let stamp = fileSystem.stamp(of: path)
+        let content = try load(path, kept: unsavedFiles.byPath[path])
         let tab = list.open(path: path, preview: preview)
-        set(state, for: tab.id)
+        states[tab.id] = State(stamp: stamp)
+        setContent(content, for: tab.id)
         return tab
     }
 
     @discardableResult
     func openUntitled() -> Tab {
         let tab = list.openUntitled()
-        set(State(content: .document(Document(url: nil, file: TextFile(), editor: editor))), for: tab.id)
+        states[tab.id] = State()
+        setContent(.document(Document(url: nil, file: TextFile(), editor: editor)), for: tab.id)
         return tab
     }
 
@@ -144,11 +140,8 @@ final class OpenTabs {
     /// unsaved: the tab is closed.
     func show(_ id: UUID) -> Shown? {
         guard let tab = list.tabs.first(where: { $0.id == id }) else { return nil }
-        if let view = unsupportedView(id) { return .unsupported(view) }
         guard let document = document(loading: tab) else {
-            if let path = tab.path, UnsupportedFileView.isUnsupported(path) {
-                let view = UnsupportedFileView(path: path)
-                states[id, default: State()].content = .unsupported(view)
+            if let view = unsupportedView(id) {
                 states[id]?.restored = nil
                 return .unsupported(view)
             }
@@ -166,40 +159,47 @@ final class OpenTabs {
     }
 
     /// The tab's document, read now if it was restored and not shown yet (to save it or ask
-    /// about closing it). Showing it is separate: what's on screen doesn't change.
+    /// about closing it). Showing it is separate: what's on screen doesn't change. Nil for a
+    /// file Flyder can't edit, or one that's gone with nothing unsaved.
     func document(loading tab: Tab) -> Document? {
         if let document = document(tab.id) { return document }
         if unsupportedView(tab.id) != nil { return nil }
         // Unsaved text is read from its backup only now.
         let kept = states[tab.id]?.restored?.unsaved ?? tab.path.flatMap { unsavedFiles.byPath[$0] }
-        let backup = kept?.backup
-        let unsaved = kept.flatMap(unsavedText)
-        let document: Document
+        let content: Content
         if let path = tab.path {
-            let url = URL(fileURLWithPath: path)
             states[tab.id, default: State()].stamp = fileSystem.stamp(of: path)
-            if let read = try? Document(contentsOf: url, unsaved: unsaved, backup: backup, editor: editor) {
-                document = read
-            } else if let unsaved {
-                document = Document(url: url, file: unsaved, unsaved: unsaved, backup: backup, editor: editor)
-            } else {
-                return nil
-            }
+            guard let loaded = try? load(path, kept: kept) else { return nil }
+            content = loaded
         } else {
-            document = Document(url: nil, file: TextFile(), unsaved: unsaved, backup: backup, editor: editor)
+            content = .document(Document(url: nil, file: TextFile(), unsaved: kept.flatMap(unsavedText), backup: kept?.backup, editor: editor))
         }
-        states[tab.id, default: State()].content = .document(document)
-        observe(document, id: tab.id)
-        return document
+        setContent(content, for: tab.id)
+        return document(tab.id)
+    }
+
+    /// What a tab shows for the file at `path`, read once, with its `kept` unsaved text: a
+    /// document, or a file Flyder can't edit as text. Kept unsaved text always shows, also when
+    /// the file is gone (saving recreates it) or no longer text. Throws when there's nothing to show.
+    private func load(_ path: String, kept: UnsavedText?) throws -> Content {
+        let url = URL(fileURLWithPath: path)
+        let unsaved = kept.flatMap(unsavedText)
+        do {
+            return .document(try Document(contentsOf: url, unsaved: unsaved, backup: kept?.backup, editor: editor))
+        } catch {
+            if let unsaved { return .document(Document(url: url, file: unsaved, unsaved: unsaved, backup: kept?.backup, editor: editor)) }
+            if error is TextFileError { return .unsupported(UnsupportedFileView(path: path)) }
+            throw error
+        }
     }
 
     private func unsavedText(_ unsaved: UnsavedText) -> TextFile? {
         store.readBackup(unsaved.backup).map(unsaved.file)
     }
 
-    private func set(_ state: State, for id: UUID) {
-        states[id] = state
-        if case .document(let document) = state.content { observe(document, id: id) }
+    private func setContent(_ content: Content, for id: UUID) {
+        states[id, default: State()].content = content
+        if case .document(let document) = content { observe(document, id: id) }
     }
 
     private func observe(_ document: Document, id: UUID) {

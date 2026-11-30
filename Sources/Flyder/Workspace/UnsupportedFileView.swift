@@ -1,5 +1,4 @@
 import AppKit
-import FlyderCore
 
 /// Shown in a tab for a file Flyder can't edit (an image, a PDF, any binary or non-UTF-8 file),
 /// instead of an error. The file is never read again, saved or reloaded.
@@ -47,22 +46,5 @@ final class UnsupportedFileView: NSView {
 
     @objc private func openInDefaultApp(_ sender: Any?) {
         NSWorkspace.shared.open(URL(fileURLWithPath: path))
-    }
-
-    /// Whether `path` is a file Flyder can't edit as text. A binary file is caught from its
-    /// start, without reading all of it. (Not memory-mapped: mapping a file in iCloud Drive
-    /// can block for a second.)
-    static func isUnsupported(_ path: String) -> Bool {
-        guard let handle = FileHandle(forReadingAtPath: path) else { return false }
-        defer { try? handle.close() }
-        guard let start = try? handle.read(upToCount: TextFile.binaryProbeLength) else { return false }
-        if start.contains(0) { return true }
-        guard let data = try? Data(contentsOf: URL(fileURLWithPath: path)) else { return false }
-        do {
-            _ = try TextFile(decoding: data)
-            return false
-        } catch {
-            return true
-        }
     }
 }
