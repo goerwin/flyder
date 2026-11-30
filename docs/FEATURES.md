@@ -190,6 +190,7 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 - [ ] Files that aren't text (images, PDFs, non-UTF-8) open in a tab saying "No preview available", with "Open in Default App". They are never saved or reloaded.
 - [ ] Page Up / Page Down move the caret by a page in the editor (Shift selects), and the selection by a page in the palette and the sidebar, like VS Code.
 - [ ] Cursor Undo (Cmd+U) and Cursor Redo (Cmd+Shift+U) step back and forward through earlier carets and selections (the last 50), without changing the text, like VS Code. Moves made by typing or editing aren't steps.
+- [ ] Option+; moves the caret to the selection's other end (pressing it again moves it back), so Shift+arrows grow or shrink the selection from that end.
 - [ ] When the keyboard moves the caret (arrows, Page Up/Down, Cmd+Up/Down, Home/End, word moves, line commands), the editor keeps 5 lines in view past it and scrolls smoothly (125ms), like Cursor with smooth scrolling. Long jumps animate only their start and end.
 - [ ] Cmd+Shift+E focuses the sidebar (showing it if hidden), like VS Code; Cmd+E focuses the editor.
 - [ ] Hovering a row shows its full path, like tabs (long names are cut with "...").

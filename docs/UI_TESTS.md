@@ -35,7 +35,7 @@ Cases ported from VS Code's own tests keep its expected values and name the test
 | | Mouse: click and drag, double-click words, drag after a double-click, triple-click | SelectionTests (VS Code) |
 | | Drawn only behind the text | SelectionTests |
 | | Nothing left drawn after it's cleared, in parts that scroll back into view | e2e: editing_keys (offscreen drawing always redraws everything, so it can't see this) |
-| | Cmd+L, Cursor Undo/Redo | EditingTests |
+| | Cmd+L, Cursor Undo/Redo, Swap Selection Ends | EditingTests |
 | Deleting | Words, word parts, line edges, joining lines, emoji | DeletionTests (VS Code) |
 | | Each delete is one undo step | EditingTests |
 | Editing | Indent/outdent, Tab, Enter continuing lists, line commands, moving lines | EditingTests; edge cases in LineEditsTests, LineMoveTests, NewlineTests |

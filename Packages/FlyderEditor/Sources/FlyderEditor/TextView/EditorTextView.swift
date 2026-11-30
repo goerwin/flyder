@@ -596,6 +596,11 @@ final class EditorTextView: NSTextView, EditorActions {
     @objc func cursorUndo(_ sender: Any?) { restoreSelection(selectionHistory.undo(from: selectedRange())) }
     @objc func cursorRedo(_ sender: Any?) { restoreSelection(selectionHistory.redo(from: selectedRange())) }
 
+    @objc func swapSelectionEnds(_ sender: Any?) {
+        guard cursor.anchor != cursor.head else { return }
+        scrollingSmoothly { setCursor(Cursor(anchor: cursor.head, head: cursor.anchor), stillSelecting: false) }
+    }
+
     private func restoreSelection(_ range: NSRange?) {
         guard let range else { return }
         // Edits since may have shortened the text.

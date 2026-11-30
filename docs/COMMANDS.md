@@ -60,6 +60,7 @@ Commands marked "not in palette" are only in the menus (and their shortcuts).
 | Edit: Select Line | `cmd+l` |  |
 | Edit: Cursor Undo | `cmd+u` |  |
 | Edit: Cursor Redo | `cmd+shift+u` |  |
+| Edit: Swap Selection Ends | `alt+;` |  |
 | Edit: Insert Line Below | `cmd+enter` |  |
 | Edit: Insert Line Above | `cmd+shift+enter` |  |
 | Edit: Indent Lines | `cmd+]` |  |

@@ -16,4 +16,6 @@ import AppKit
     /// Back to where the cursor was, like Cursor's Cmd+U.
     func cursorUndo(_ sender: Any?)
     func cursorRedo(_ sender: Any?)
+    /// Moves the caret to the selection's other end, so Shift+arrows extend it from there.
+    func swapSelectionEnds(_ sender: Any?)
 }

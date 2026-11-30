@@ -63,6 +63,7 @@ enum MainMenu {
             item("Select Line", #selector(NSResponder.selectLine(_:)), "l"),
             item("Cursor Undo", #selector(EditorActions.cursorUndo(_:)), "u"),
             item("Cursor Redo", #selector(EditorActions.cursorRedo(_:)), "u", [.command, .shift]),
+            item("Swap Selection Ends", #selector(EditorActions.swapSelectionEnds(_:)), ";", .option),
             item("Insert Line Below", #selector(EditorActions.insertLineBelow(_:)), "\r"),
             item("Insert Line Above", #selector(EditorActions.insertLineAbove(_:)), "\r", [.command, .shift]),
             item("Indent Lines", #selector(EditorActions.indentLines(_:)), "]"),

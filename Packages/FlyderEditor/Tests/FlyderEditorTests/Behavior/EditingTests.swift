@@ -138,4 +138,16 @@ final class EditingTests: XCTestCase {
         editor.choose(#selector(EditorActions.cursorUndo(_:)))
         XCTAssertEqual(editor.state, "one two|X", "typing isn't a step, and the text stays")
     }
+
+    func testSwapSelectionEndsLetsShiftExtendFromTheOtherEnd() {
+        let editor = EditorDriver("one ^two| three")
+        editor.choose(#selector(EditorActions.swapSelectionEnds(_:)))
+        XCTAssertEqual(editor.state, "one |two^ three")
+        editor.press("shift+left")
+        XCTAssertEqual(editor.state, "one| two^ three")
+        editor.choose(#selector(EditorActions.swapSelectionEnds(_:)))
+        XCTAssertEqual(editor.state, "one^ two| three", "toggles back")
+        editor.press("shift+right")
+        XCTAssertEqual(editor.state, "one^ two |three")
+    }
 }
