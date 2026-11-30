@@ -95,7 +95,7 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 - [ ] With many tabs, tabs shrink to a readable minimum width (120pt), then the bar scrolls (trackpad or mouse wheel).
 - [ ] Edges with more tabs beyond them fade out, and the active tab is always scrolled into view with part of its neighbors showing.
 - [ ] Unsaved tabs show an indicator. Undoing back to the saved text removes it, and a save is an undo stop, like VS Code.
-- [ ] Tabs of files with the same name show their parent folder ("notes.md  work"), like VS Code.
+- [ ] Tabs of files with the same name show their parent folder ("notes.md  work"), like VS Code. A squeezed tab cuts the folder first, so the name stays whole.
 - [ ] Long names are shortened in the middle ("my-lon…tes.md"), and hovering a tab shows the file's full path.
 - [ ] Tabs never change size or position when the selection changes or a preview becomes permanent. The active tab is shown by color and background only (no font weight, no borders).
 - [ ] Tabs are accessible: a tab group of selectable tab buttons with their titles.
@@ -119,6 +119,8 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 ### F17 - Closing tabs
 - [ ] Cmd+W closes the active tab and asks Save / Don't Save / Cancel if it has unsaved changes.
 - [ ] Closing the last tab leaves the window open and empty, like VS Code. Cmd+W in an empty window closes the window.
+- [ ] A window without tabs lists what to do next with its shortcuts (Go to File, Find in Folder, New Tab, Open, Command Palette), as the menus have them.
+- [ ] Opening a file replaces an empty Untitled tab that was never typed in, like VS Code.
 - [ ] Cmd+Shift+T reopens the most recently closed tab.
 
 ## Editor
@@ -208,7 +210,7 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 
 ### F26 - File operations
 - [ ] The sidebar's right-click menu offers New File, New Folder, Reveal in Finder, Copy Path, Copy Relative Path, Rename, Move, Duplicate and Move to Trash. Cmd+Delete trashes the selected item, like Finder.
-- [ ] Moving to the Trash (from the sidebar, Cmd+Delete or File > Delete File) asks first. Like Finder, Cmd+D presses Delete; Return does nothing and Escape cancels.
+- [ ] Moving to the Trash (from the sidebar, Cmd+Delete or File > Delete File) asks first. Like Finder, Cmd+D presses Move to Trash; Return does nothing and Escape cancels.
 - [ ] The File menu (and the command palette) has Reveal in Finder (Opt+Cmd+R), Copy Path (Opt+Cmd+C) and Copy Relative Path (Opt+Shift+Cmd+C) for the active file, like VS Code. They're off for untitled tabs. While the sidebar has the keyboard, they (and Rename, Move to Trash) act on its selected file or folder instead.
 - [ ] Duplicate copies a file or folder next to itself, named like Finder ("notes copy.md", "notes copy 2.md"), and opens a copied file.
 - [ ] New File asks for a name, creates an empty file in the clicked folder (never overwriting) and opens it.
@@ -225,9 +227,10 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 - [ ] Enter opens the selection as a regular tab (not a preview).
 - [ ] Like VS Code, files opened recently in the window come first (the one before the current file at the top), also while typing if they match. The list is saved with the window, so it survives quitting.
 - [ ] Results show the file name, then its folder, on one line (cut with "..."). Hovering shows the full path.
+- [ ] A query that finds nothing says "No results". ":12" is offered only when the current tab is text.
 
 ### F28 - Cmd+Shift+F folder search
-- [ ] Opens a search panel on the right (folder windows only).
+- [ ] Opens a search panel on the right (folder windows only), in a card like the sidebar's, with a close button. VoiceOver hears the result count.
 - [ ] Has case-sensitive, whole-word and regex toggles.
 - [ ] Results are grouped by file, and clicking a result opens the file at that line.
 - [ ] From the field, Down moves to the first result; Up/Down move through them, Return opens one, Up on the first goes back to the field, and Escape closes the panel, like VS Code.
@@ -268,7 +271,7 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 
 ### F33 - Appearance
 - [ ] Light/dark follow the system appearance, with no themes.
-- [ ] All text meets WCAG AA contrast (4.5:1) in both modes, including muted text, measured on screenshots.
+- [ ] All text meets WCAG AA contrast (4.5:1) in both modes, including muted text and line numbers, measured on screenshots. Gitignored files in the sidebar are fainter on purpose, like VS Code.
 - [ ] Search matches are shown with a highlight background, not colored text (blue on gray is hard to read).
 - [ ] Selection (tabs, sidebar, picker) is a background color only, never bolder text or borders.
 - [ ] "Increase contrast" makes muted text and selection stronger; "Reduce transparency" makes the background solid (AppKit).
