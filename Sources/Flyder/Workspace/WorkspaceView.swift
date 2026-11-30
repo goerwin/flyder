@@ -29,12 +29,15 @@ final class WorkspaceView: NSVisualEffectView {
     private let titleLine = HairlineView()
     private let statusLine = HairlineView()
     private let sidebarLine = HairlineView()
+    /// Left of the right panel, like `sidebarLine`.
+    private let rightLine = HairlineView()
     private let resizeHandle = SidebarResizeHandle()
     private var sidebarWidth: NSLayoutConstraint!
     static var rightPanelWidth: CGFloat { Zoom.size(340) }
-    /// Holds the folder search panel (F28), on the right below the title bar.
-    private let rightSlot = NSView()
+    /// Holds the folder search panel (F28), on the right below the title bar, in a card like the sidebar's.
+    private let rightSlot = CardView()
     private var rightWidth: NSLayoutConstraint!
+    private var rightTrailing: NSLayoutConstraint!
     /// Margins and cards of the current layout.
     private var geometry = Geometry(.cards)
     /// The card around the tab bar and the editor.
@@ -55,7 +58,7 @@ final class WorkspaceView: NSVisualEffectView {
         blendingMode = .behindWindow
         state = .followsWindowActiveState
         registerForDraggedTypes([.fileURL])
-        for view in [frameBackground, titleBar, sidebarSlot, card, rightSlot, titleLine, statusLine, sidebarLine, resizeHandle, statusBar] {
+        for view in [frameBackground, titleBar, sidebarSlot, card, rightSlot, titleLine, statusLine, sidebarLine, rightLine, resizeHandle, statusBar] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -82,6 +85,7 @@ final class WorkspaceView: NSVisualEffectView {
         }
         sidebarLeading = sidebarSlot.leadingAnchor.constraint(equalTo: leadingAnchor)
         cardTrailing = card.trailingAnchor.constraint(equalTo: rightSlot.leadingAnchor)
+        rightTrailing = rightSlot.trailingAnchor.constraint(equalTo: trailingAnchor)
         // In the gap between the sidebar and the editor.
         handleCenter = resizeHandle.centerXAnchor.constraint(equalTo: sidebarSlot.trailingAnchor)
         NSLayoutConstraint.activate([
@@ -99,6 +103,10 @@ final class WorkspaceView: NSVisualEffectView {
             sidebarLine.bottomAnchor.constraint(equalTo: statusBar.topAnchor),
             sidebarLine.trailingAnchor.constraint(equalTo: sidebarSlot.trailingAnchor),
             sidebarLine.widthAnchor.constraint(equalToConstant: 1),
+            rightLine.topAnchor.constraint(equalTo: titleBar.bottomAnchor),
+            rightLine.bottomAnchor.constraint(equalTo: statusBar.topAnchor),
+            rightLine.leadingAnchor.constraint(equalTo: rightSlot.leadingAnchor),
+            rightLine.widthAnchor.constraint(equalToConstant: 1),
             titleBar.topAnchor.constraint(equalTo: topAnchor),
             titleBar.leadingAnchor.constraint(equalTo: leadingAnchor),
             titleBar.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -121,7 +129,7 @@ final class WorkspaceView: NSVisualEffectView {
             mainColumn.bottomAnchor.constraint(equalTo: card.bottomAnchor),
             rightSlot.topAnchor.constraint(equalTo: titleBar.bottomAnchor),
             rightSlot.bottomAnchor.constraint(equalTo: statusBar.topAnchor),
-            rightSlot.trailingAnchor.constraint(equalTo: trailingAnchor),
+            rightTrailing,
             rightWidth,
             tabBar.topAnchor.constraint(equalTo: mainColumn.topAnchor),
             tabBar.leadingAnchor.constraint(equalTo: mainColumn.leadingAnchor),
@@ -166,9 +174,10 @@ final class WorkspaceView: NSVisualEffectView {
     func apply(_ appearance: AppearanceConfig) {
         geometry = Geometry(appearance.layout)
         sidebarLeading.constant = geometry.margin
-        cardTrailing.constant = -geometry.trailing
+        updateRightSpacing()
         handleCenter.constant = geometry.gap / 2
         sidebarSlot.style(background: geometry.sidebarRadius == nil ? nil : Colors.sidebarCard, radius: geometry.sidebarRadius)
+        rightSlot.style(background: geometry.sidebarRadius == nil ? nil : Colors.sidebarCard, radius: geometry.sidebarRadius)
         card.style(background: Colors.card, radius: geometry.editorRadius)
         titleLine.isHidden = !geometry.hairlines
         statusLine.isHidden = !geometry.hairlines
@@ -177,6 +186,14 @@ final class WorkspaceView: NSVisualEffectView {
         // A solid window doesn't need macOS to keep blurring what's behind it.
         state = appearance.windowOpacity >= 1 ? .inactive : .followsWindowActiveState
         if !sidebarSlot.isHidden { cardLeading.constant = geometry.gap }
+    }
+
+    /// The right panel sits as far from the window's edge and the editor as the sidebar does.
+    private func updateRightSpacing() {
+        let isShown = !rightSlot.isHidden
+        rightTrailing.constant = isShown ? -geometry.margin : 0
+        cardTrailing.constant = isShown ? -geometry.gap : -geometry.trailing
+        rightLine.isHidden = !geometry.hairlines || !isShown
     }
 
     private func updateSidebarLine() {
@@ -212,6 +229,7 @@ final class WorkspaceView: NSVisualEffectView {
         rightSlot.subviews.forEach { $0.removeFromSuperview() }
         rightSlot.isHidden = panel == nil
         rightWidth.constant = panel == nil ? 0 : Self.rightPanelWidth
+        updateRightSpacing()
         guard let panel else { return }
         panel.translatesAutoresizingMaskIntoConstraints = false
         rightSlot.addSubview(panel)

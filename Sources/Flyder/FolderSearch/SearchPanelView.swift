@@ -14,6 +14,9 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
     private let wordButton = SearchPanelView.toggle("ab", label: "Match Whole Word")
     private let regexButton = SearchPanelView.toggle(".*", label: "Use Regular Expression")
     private let summary = NSTextField(labelWithString: "")
+    private let closeButton = NSButton(
+        image: NSImage(systemSymbolName: "xmark", accessibilityDescription: "Close Search")!, target: nil, action: nil
+    )
     private let outline = ResultsOutlineView()
     private let scrollView = NSScrollView()
     private var files: [FileItem] = []
@@ -62,9 +65,16 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         scrollView.autohidesScrollers = true
         scrollView.automaticallyAdjustsContentInsets = false
 
+        closeButton.isBordered = false
+        closeButton.contentTintColor = Colors.secondaryText
+        closeButton.symbolConfiguration = .init(pointSize: Zoom.text(11), weight: .medium)
+        closeButton.toolTip = "Close (Escape)"
+        closeButton.target = self
+        closeButton.action = #selector(close)
+
         let options = NSStackView(views: [caseButton, wordButton, regexButton, summary])
         options.spacing = 4
-        for view in [field, options, scrollView] {
+        for view in [field, options, closeButton, scrollView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -74,7 +84,11 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
             field.trailingAnchor.constraint(equalTo: trailingAnchor, constant: Zoom.size(-12)),
             options.topAnchor.constraint(equalTo: field.bottomAnchor, constant: Zoom.size(6)),
             options.leadingAnchor.constraint(equalTo: field.leadingAnchor),
-            options.trailingAnchor.constraint(lessThanOrEqualTo: field.trailingAnchor),
+            options.trailingAnchor.constraint(lessThanOrEqualTo: closeButton.leadingAnchor, constant: Zoom.size(-4)),
+            closeButton.trailingAnchor.constraint(equalTo: field.trailingAnchor),
+            closeButton.centerYAnchor.constraint(equalTo: options.centerYAnchor),
+            closeButton.widthAnchor.constraint(equalToConstant: Zoom.size(20)),
+            closeButton.heightAnchor.constraint(equalToConstant: Zoom.size(20)),
             scrollView.topAnchor.constraint(equalTo: options.bottomAnchor, constant: Zoom.size(6)),
             scrollView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Zoom.size(1)),
             scrollView.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -113,6 +127,10 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         summary.stringValue = field.stringValue.isEmpty ? ""
             : count == 0 ? "No results"
             : "\(count)\(results.isLimited ? "+" : "") result\(count == 1 ? "" : "s") in \(results.files.count) file\(results.files.count == 1 ? "" : "s")"
+        // VoiceOver hears the count change while typing in the field.
+        if !summary.stringValue.isEmpty {
+            NSAccessibility.post(element: summary, notification: .announcementRequested, userInfo: [.announcement: summary.stringValue])
+        }
     }
 
     func showError(_ message: String) {
@@ -129,6 +147,8 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
             regex: regexButton.state == .on
         ))
     }
+
+    @objc private func close() { onClose?() }
 
     @objc private func clicked() { activate(outline.item(atRow: outline.clickedRow)) }
 
