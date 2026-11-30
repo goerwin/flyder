@@ -141,7 +141,7 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 - [ ] The selection is preserved, and the move is a single undo step.
 
 ### F21 - Find & go to line
-- [ ] Cmd+F opens the native find bar. Cmd+G / Cmd+Shift+G go to the next/previous match. "Use Selection for Find" is in the menu without a shortcut (Cmd+E focuses the editor). Cmd+Option+F opens it with replace (Replace / All), like VS Code.
+- [ ] Cmd+F opens the native find bar. Cmd+G / Cmd+Shift+G go to the next/previous match. "Use Selection for Find" is in the menu without a shortcut (Cmd+E focuses the editor). Cmd+Option+F opens it with replace (Replace / All), like VS Code. The bar pushes the text down, never covering it.
 - [ ] Go to line works like VS Code, with no shortcut of its own: in Cmd+P, ":42" goes to line 42 of the current file, and "notes:42" opens the file matching "notes" at line 42. A line past the end goes to the last line.
 
 ### F35 - Editing keys (like VS Code)
@@ -217,7 +217,7 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 - [ ] Dragging a file or folder in the sidebar moves it, like Cursor: onto a folder moves it inside, onto a file into that file's folder, below the rows to the root. The folder opens and the moved item is selected; open tabs and open folders follow it. A folder can't move into itself. Rows dragged out of the sidebar are files (Finder copies them; the editor opens them).
 - [ ] Move asks for the item's full path (with `~` for the home folder), with the name before the extension selected, so it can go anywhere, even outside the folder, from the keyboard. Missing folders are created, and an existing folder's path moves the item inside it, like `mv`. Replacing an existing item asks first (Cmd+R presses Replace) and puts it in the Trash. Open tabs follow the moved file.
 - [ ] Rename edits the name in its row when the sidebar shows it (otherwise in a sheet), with the name before the extension selected and without moving the text. Return or clicking away renames, Escape cancels, and the keyboard goes back where it was. Open tabs follow a renamed file, or files inside a renamed folder.
-- [ ] Move to Trash asks no confirmation (it can be put back). Tabs of trashed files close, unless they have unsaved changes: those stay, struck through, and saving recreates the file.
+- [ ] Tabs of trashed files close, unless they have unsaved changes: those stay, struck through, and saving recreates the file.
 
 ### F27 - Cmd+P file picker
 - [ ] In folder windows, it fuzzy-searches the folder's files, including ones created or deleted outside Flyder since the window opened.
@@ -230,6 +230,7 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 - [ ] Opens a search panel on the right (folder windows only).
 - [ ] Has case-sensitive, whole-word and regex toggles.
 - [ ] Results are grouped by file, and clicking a result opens the file at that line.
+- [ ] From the field, Down moves to the first result; Up/Down move through them, Return opens one, Up on the first goes back to the field, and Escape closes the panel, like VS Code.
 - [ ] Each result stays on one line, ending in "…" when it doesn't fit. Hovering shows the full path or line.
 - [ ] Open files with unsaved changes are searched as they are in the editor, not as saved on disk, like VS Code.
 - [ ] There is no replace.
@@ -240,7 +241,7 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 ### F29 - Ignored and hidden files
 - [ ] The sidebar shows gitignored files and folders muted, like VS Code. An ignored folder is only read when expanded, so `node_modules` costs nothing.
 - [ ] Cmd+P and Cmd+Shift+F skip gitignored files. One setting includes them (F32).
-- [ ] Dotfiles that aren't ignored (`.gitignore`, `.env.example`) show and are searchable. `.git` and `.DS_Store` never show.
+- [ ] Dotfiles that aren't ignored (`.gitignore`, `.env.example`) show and are searchable. `.git` and `.DS_Store` never show. Empty folders aren't muted: only ignored ones are.
 
 ### F30 - Swappable search backends
 - [ ] File listing uses `fd` (bundled), with `rg --files` as an alternative.

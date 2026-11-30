@@ -92,6 +92,8 @@ Every decision worth remembering, including the ones we rejected or postponed, w
 
 | Date | Decision | Why / cost | Status |
 |---|---|---|---|
+| 2026-11-30 | The editor's scroll view moves the text down from under the find bar itself (`EditorScrollView`) | The first time the bar opened in a tab, AppKit gave the text a top inset but didn't scroll it, so the bar covered the first lines. Offscreen windows don't show it, so an e2e check covers it. | done |
+| 2026-11-30 | The file lister lists folders too (`fd --type directory`) | Folders were known only from the files in them, so empty ones looked gitignored and New File couldn't pick them. `rg --files` can't list folders: with it, empty folders still look ignored. | done |
 | 2026-11-30 | Always-visible 10pt scrollbars (never overlay) | User's call: overlay thumbs fade when idle, so the editor's seemed to disappear. Forcing overlay had also never worked with a mouse connected, so lists were already always-visible there. Lists lose 10pt only while they scroll. | done |
 | 2026-11-28 | Highlighting off for Markdown files over 5 MB, with a status bar note instead of a pop-up | Measured on 17 MB: ~10 s of background CPU and +450 MB, vs none as plain text. The spec's old 20 MB limit was never built. | done |
 | 2026-11-28 | E2E runner watchdog: records alerts and apps taking focus; reruns a suite once if an alert got in the way | System alerts appear on their own during runs and made checks fail for the wrong reason. No change to the suites. | done |
