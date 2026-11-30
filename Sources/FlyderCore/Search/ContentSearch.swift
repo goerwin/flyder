@@ -141,85 +141,24 @@ public struct RipgrepContentSearcher: ContentSearcher {
     /// Runs rg and collects its matches. With `input`, rg searches it (standard input), and its
     /// matches get `path`.
     private func run(_ arguments: [String], in folder: String, input: Data?, path inputPath: String?, limit: Int) async throws -> SearchResults {
-        let process = Process()
-        process.executableURL = executable
-        process.arguments = arguments
-        process.currentDirectoryURL = URL(fileURLWithPath: folder)
-        let output = Pipe()
-        let errors = Pipe()
-        let inputPipe = input.map { _ in Pipe() }
-        if let inputPipe { process.standardInput = inputPipe } else { process.standardInput = FileHandle.nullDevice }
-        process.standardOutput = output
-        process.standardError = errors
-        let box = ProcessBox(process)
-        return try await withTaskCancellationHandler {
-            try await Task.detached {
-                try box.start()
-                let errorData = PipeDrain(errors)
-                if let input, let writer = inputPipe?.fileHandleForWriting {
-                    // Written on another thread, so a big input can't block reading the output.
-                    Thread.detachNewThread {
-                        try? writer.write(contentsOf: input)
-                        try? writer.close()
-                    }
+        let (results, exit) = try await ProcessRunner.run(executable, arguments: arguments, in: folder, input: input) { lines in
+            var results = SearchResults()
+            for line in lines {
+                guard let (path, match) = RipgrepJSON.match(from: line) else { continue }
+                results.append(match, path: inputPath ?? path)
+                if results.matchCount >= limit {
+                    results.isLimited = true
+                    break
                 }
-                var results = SearchResults()
-                var buffer = Data()
-                let reader = output.fileHandleForReading
-                reading: while true {
-                    let chunk = reader.availableData
-                    if chunk.isEmpty { break }
-                    buffer.append(chunk)
-                    while let newline = buffer.firstIndex(of: 0x0A) {
-                        let line = buffer[buffer.startIndex..<newline]
-                        buffer = Data(buffer[(newline + 1)...])
-                        guard let (path, match) = RipgrepJSON.match(from: line) else { continue }
-                        results.append(match, path: inputPath ?? path)
-                        if results.matchCount >= limit {
-                            results.isLimited = true
-                            box.stop()
-                            break reading
-                        }
-                    }
-                }
-                let errorText = String(decoding: errorData.wait(), as: UTF8.self)
-                box.process.waitUntilExit()
-                try Task.checkCancellation()
-                // Status 2 with no matches means a real error, like an invalid regex.
-                // (rg also returns 2 when some files can't be read, alongside real matches.)
-                if box.process.terminationReason == .exit, box.process.terminationStatus == 2, results.files.isEmpty {
-                    throw SearchFailure(ripgrepError: errorText)
-                }
-                return results
-            }.value
-        } onCancel: {
-            box.stop()
+            }
+            return results
         }
-    }
-}
-
-/// `Process` isn't Sendable; it's only touched to run, read, and stop it. Starting and
-/// stopping are locked: stopping a process that hasn't started raises an exception (a
-/// crash), and a search cancelled before it starts must not start.
-private final class ProcessBox: @unchecked Sendable {
-    let process: Process
-    private let lock = NSLock()
-    private var isStopped = false
-
-    init(_ process: Process) { self.process = process }
-
-    func start() throws {
-        try lock.withLock {
-            guard !isStopped else { throw CancellationError() }
-            try process.run()
+        // Status 2 with no matches means a real error, like an invalid regex.
+        // (rg also returns 2 when some files can't be read, alongside real matches.)
+        if !exit.wasStopped, exit.status == 2, results.files.isEmpty {
+            throw SearchFailure(ripgrepError: exit.errorOutput)
         }
-    }
-
-    func stop() {
-        lock.withLock {
-            isStopped = true
-            if process.isRunning { process.terminate() }
-        }
+        return results
     }
 }
 

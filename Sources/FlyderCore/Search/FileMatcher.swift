@@ -42,10 +42,9 @@ public struct FzfMatcher: FileMatcher {
         let query = query.trimmingCharacters(in: .whitespaces)
         guard !query.isEmpty else { return finder.search("", in: paths, pinned: pinned, limit: limit) }
         let input = Data(paths.joined(separator: "\n").utf8)
-        let output = try await ProcessRunner.run(
+        let found = try await ProcessRunner.lines(
             executable, arguments: ["--filter", query, "--scheme", "path"], in: NSTemporaryDirectory(), input: input
         )
-        let found = output.split(separator: "\n").map(String.init)
         let matched = Set(found)
         let pinnedSet = Set(pinned)
         let ordered = pinned.filter(matched.contains) + found.filter { !pinnedSet.contains($0) }
