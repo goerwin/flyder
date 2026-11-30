@@ -14,14 +14,7 @@ enum SwitchBenchmark {
         guard let path, let eventTime else { return }
         CATransaction.setCompletionBlock {
             let milliseconds = (ProcessInfo.processInfo.systemUptime - eventTime) * 1000
-            let line = Data(String(format: "%.2f\n", milliseconds).utf8)
-            if let handle = FileHandle(forWritingAtPath: path) {
-                handle.seekToEndOfFile()
-                handle.write(line)
-                try? handle.close()
-            } else {
-                FileManager.default.createFile(atPath: path, contents: line)
-            }
+            BenchmarkLog.append(String(format: "%.2f", milliseconds), to: path)
         }
     }
 }

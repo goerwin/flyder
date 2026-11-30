@@ -156,8 +156,7 @@ final class FileActions {
     }
 
     private func isFolder(_ path: String) -> Bool {
-        let name = (path as NSString).lastPathComponent
-        return fileSystem.contents(of: (path as NSString).deletingLastPathComponent).first { $0.name == name }?.isFolder == true
+        fileSystem.stamp(of: path)?.isFolder == true
     }
 
     private func isSameItem(_ path: String, _ other: String) -> Bool {

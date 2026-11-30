@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     /// Files and untitled windows opened during launch arrive before didFinishLaunching.
     private var isLaunched = false
     private let watcher: FileWatcher = FSEventsWatcher()
+    private let fileSystem = LocalFileSystem()
     private let settings = SettingsController()
 
     // MARK: Launch
@@ -117,7 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     ) -> WorkspaceWindowController? {
         var target: WorkspaceWindowController?
         for path in paths {
-            if isFolder(path) {
+            if fileSystem.stamp(of: path)?.isFolder == true {
                 target = window(forFolder: path)
             } else if let existing = windows.first(where: { $0.contains(path: path) }) {
                 try? existing.open(path: path)
@@ -142,11 +143,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             return window
         }
         return makeWindow(WindowSession(folder: folder))
-    }
-
-    private func isFolder(_ path: String) -> Bool {
-        var isDirectory: ObjCBool = false
-        return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue
     }
 
     // MARK: Actions
@@ -220,7 +216,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     private func makeWindow(_ session: WindowSession) -> WorkspaceWindowController {
         let workspace = WorkspaceWindowController(
             session: session, config: settings.windowConfig, fileLister: fileLister, fileMatcher: fileMatcher,
-            fileSystem: LocalFileSystem(), searcher: contentSearcher, store: store, unsavedFiles: unsavedFiles
+            fileSystem: fileSystem, searcher: contentSearcher, store: store, unsavedFiles: unsavedFiles
         )
         workspace.delegate = self
         if session.frame == nil, let previous = activeWindow?.window, let window = workspace.window {

@@ -301,7 +301,7 @@ final class OpenTabs {
     /// deleted, and saving recreates the file (F26).
     func pathWasTrashed(_ trashed: String) {
         for tab in list.tabs {
-            guard let path = tab.path, PathMove.moved(path, from: trashed, to: trashed) != nil else { continue }
+            guard let path = tab.path, PathMove.isAffected(path, by: trashed) else { continue }
             if hasUnsaved(tab) {
                 states[tab.id, default: State()].isDeleted = true
             } else {

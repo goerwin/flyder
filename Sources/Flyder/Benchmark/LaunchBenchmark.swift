@@ -8,14 +8,7 @@ enum LaunchBenchmark {
 
     static func markWindowReady() {
         guard let path else { return }
-        let line = Data("\(Date().timeIntervalSince1970) \(processStartTime())\n".utf8)
-        if let handle = FileHandle(forWritingAtPath: path) {
-            handle.seekToEndOfFile()
-            handle.write(line)
-            try? handle.close()
-        } else {
-            FileManager.default.createFile(atPath: path, contents: line)
-        }
+        BenchmarkLog.append("\(Date().timeIntervalSince1970) \(processStartTime())", to: path)
     }
 
     private static func processStartTime() -> Double {
@@ -25,5 +18,19 @@ enum LaunchBenchmark {
         guard sysctl(&mib, 4, &info, &size, nil, 0) == 0 else { return 0 }
         let start = info.kp_proc.p_un.__p_starttime
         return Double(start.tv_sec) + Double(start.tv_usec) / 1_000_000
+    }
+}
+
+/// The files `make bench` reads: one measurement per line.
+enum BenchmarkLog {
+    static func append(_ line: String, to path: String) {
+        let data = Data((line + "\n").utf8)
+        if let handle = FileHandle(forWritingAtPath: path) {
+            handle.seekToEndOfFile()
+            handle.write(data)
+            try? handle.close()
+        } else {
+            FileManager.default.createFile(atPath: path, contents: data)
+        }
     }
 }

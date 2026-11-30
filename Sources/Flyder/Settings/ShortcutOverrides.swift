@@ -31,7 +31,7 @@ final class ShortcutOverrides {
         let taken = Set(shortcuts.values.joined())
         for (title, original) in defaults {
             let unchanged = original.shortcut.map(taken.contains) == true ? [] : [(original.key, original.modifiers)]
-            let keys = shortcuts[title].map { $0.map { ($0.key, Self.flags($0.modifiers)) } } ?? unchanged
+            let keys = shortcuts[title].map { $0.map { ($0.key, NSEvent.ModifierFlags($0.modifiers)) } } ?? unchanged
             original.item.keyEquivalent = keys.first?.0 ?? ""
             original.item.keyEquivalentModifierMask = keys.first?.1 ?? []
             guard let menu = original.item.menu else { continue }
@@ -48,14 +48,5 @@ final class ShortcutOverrides {
                 extras.append(extra)
             }
         }
-    }
-
-    private static func flags(_ modifiers: Set<Shortcut.Modifier>) -> NSEvent.ModifierFlags {
-        var flags: NSEvent.ModifierFlags = []
-        if modifiers.contains(.command) { flags.insert(.command) }
-        if modifiers.contains(.control) { flags.insert(.control) }
-        if modifiers.contains(.option) { flags.insert(.option) }
-        if modifiers.contains(.shift) { flags.insert(.shift) }
-        return flags
     }
 }

@@ -254,13 +254,7 @@ private final class RowCell: NSTableCellView {
 
     func show(_ row: PaletteView.Row) {
         let text = NSMutableAttributedString(string: row.title, attributes: [.font: NSFont.systemFont(ofSize: Zoom.text(13)), .foregroundColor: NSColor.labelColor])
-        // Highlights count characters; NSRange counts UTF-16 units ("ñ", emoji), so convert.
-        let title = row.title
-        for range in row.highlights {
-            guard let start = title.index(title.startIndex, offsetBy: range.lowerBound, limitedBy: title.endIndex),
-                  let end = title.index(start, offsetBy: range.count, limitedBy: title.endIndex) else { continue }
-            text.addAttribute(.backgroundColor, value: Colors.matchHighlight, range: NSRange(start..<end, in: title))
-        }
+        text.highlight(row.highlights, with: Colors.matchHighlight)
         if !row.detail.isEmpty {
             text.append(NSAttributedString(string: "   " + row.detail, attributes: [.font: NSFont.systemFont(ofSize: Zoom.text(12)), .foregroundColor: Colors.secondaryText]))
         }

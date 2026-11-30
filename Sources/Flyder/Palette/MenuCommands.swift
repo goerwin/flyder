@@ -17,13 +17,9 @@ struct MenuCommand {
     /// The current shortcut as the config file writes it, or nil.
     var configShortcut: Shortcut? {
         guard let scalar = item.keyEquivalent.unicodeScalars.first else { return nil }
-        let mask = item.keyEquivalentModifierMask
-        var modifiers: Set<Shortcut.Modifier> = []
-        if mask.contains(.command) { modifiers.insert(.command) }
-        if mask.contains(.control) { modifiers.insert(.control) }
-        if mask.contains(.option) { modifiers.insert(.option) }
+        var modifiers = item.keyEquivalentModifierMask.shortcutModifiers
         // An uppercase key equivalent means Shift is part of the shortcut.
-        if mask.contains(.shift) || CharacterSet.uppercaseLetters.contains(scalar) { modifiers.insert(.shift) }
+        if CharacterSet.uppercaseLetters.contains(scalar) { modifiers.insert(.shift) }
         return Shortcut(key: item.keyEquivalent.lowercased(), modifiers: modifiers)
     }
 
@@ -96,4 +92,20 @@ enum MenuCommands {
         let symbols: [(NSEvent.ModifierFlags, String)] = [(.control, "⌃"), (.option, "⌥"), (.shift, "⇧"), (.command, "⌘")]
         return symbols.filter { modifiers.contains($0.0) }.map(\.1).joined() + key
     }
+}
+
+extension NSEvent.ModifierFlags {
+    /// A menu item's modifiers, from the config file's (F32).
+    init(_ modifiers: Set<Shortcut.Modifier>) {
+        self = Self.pairs.reduce(into: []) { flags, pair in if modifiers.contains(pair.1) { flags.insert(pair.0) } }
+    }
+
+    /// The modifiers as the config file writes them.
+    var shortcutModifiers: Set<Shortcut.Modifier> {
+        Set(Self.pairs.filter { contains($0.0) }.map(\.1))
+    }
+
+    private static let pairs: [(NSEvent.ModifierFlags, Shortcut.Modifier)] = [
+        (.command, .command), (.control, .control), (.option, .option), (.shift, .shift)
+    ]
 }

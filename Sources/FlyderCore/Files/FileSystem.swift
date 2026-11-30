@@ -2,7 +2,7 @@ import Foundation
 
 /// File operations from the sidebar (F26) and change tracking (F23), as a port so tests can use a fake.
 public protocol FileSystem: Sendable {
-    /// Nil if nothing is at `path`.
+    /// Nil if nothing is at `path`. Follows symlinks.
     func stamp(of path: String) -> FileStamp?
     /// Where the stamped file or folder is now, even after a rename or move. Nil if it's gone.
     func currentPath(of stamp: FileStamp) -> String?
@@ -27,7 +27,9 @@ public struct LocalFileSystem: FileSystem {
         var info = stat()
         guard stat(path, &info) == 0 else { return nil }
         let modified = Int64(info.st_mtimespec.tv_sec) * 1_000_000_000 + Int64(info.st_mtimespec.tv_nsec)
-        return FileStamp(device: info.st_dev, fileNumber: info.st_ino, modified: modified, size: info.st_size)
+        return FileStamp(
+            device: info.st_dev, fileNumber: info.st_ino, modified: modified, size: info.st_size, isFolder: info.st_mode & S_IFMT == S_IFDIR
+        )
     }
 
     public func contents(of folder: String) -> [DirectoryEntry] {
@@ -140,5 +142,10 @@ public enum PathMove {
     public static func moved(_ path: String, from source: String, to destination: String) -> String? {
         if path == source { return destination }
         return DisplayPath.relative(path, to: source).map { destination + "/" + $0 }
+    }
+
+    /// Whether `path` is `item` or inside it, so moving or trashing `item` takes it along.
+    public static func isAffected(_ path: String, by item: String) -> Bool {
+        path == item || DisplayPath.relative(path, to: item) != nil
     }
 }

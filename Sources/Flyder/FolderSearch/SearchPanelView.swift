@@ -239,12 +239,7 @@ private final class ResultCell: NSTableCellView {
     func show(_ match: LineMatch) {
         let preview = match.preview()
         let text = NSMutableAttributedString(string: preview.text, attributes: [.font: NSFont.systemFont(ofSize: Zoom.text(12)), .foregroundColor: NSColor.labelColor])
-        for range in preview.ranges {
-            let line = preview.text
-            guard let start = line.index(line.startIndex, offsetBy: range.lowerBound, limitedBy: line.endIndex),
-                  let end = line.index(start, offsetBy: range.count, limitedBy: line.endIndex) else { continue }
-            text.addAttribute(.backgroundColor, value: Colors.matchHighlight, range: NSRange(start..<end, in: line))
-        }
+        text.highlight(preview.ranges, with: Colors.matchHighlight)
         text.truncateTail()
         label.attributedStringValue = text
         let line = match.text.trimmingCharacters(in: .whitespaces)

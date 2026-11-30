@@ -8,12 +8,14 @@ public struct FileStamp: Equatable, Sendable {
     /// Modification time in nanoseconds.
     public var modified: Int64
     public var size: Int64
+    public var isFolder: Bool
 
-    public init(device: Int32, fileNumber: UInt64, modified: Int64, size: Int64) {
+    public init(device: Int32, fileNumber: UInt64, modified: Int64, size: Int64, isFolder: Bool = false) {
         self.device = device
         self.fileNumber = fileNumber
         self.modified = modified
         self.size = size
+        self.isFolder = isFolder
     }
 
     public func isSameFile(as other: FileStamp) -> Bool {
