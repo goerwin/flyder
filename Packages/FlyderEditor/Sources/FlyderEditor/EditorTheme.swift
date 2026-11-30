@@ -25,8 +25,14 @@ public struct EditorTheme {
     }
 
     /// Markdown markup ("**", "`", link URLs) and line numbers: dimmer than text so the words
-    /// stand out, and still 4.5:1 on the editor and on the code band.
-    static let markup = shades(dark: 0x8A8A92, light: 0x6E6E73)
+    /// stand out, and still 4.5:1 on the editor and on the code band. "Increase contrast"
+    /// makes them stronger, like the app's muted text.
+    static let markup = NSColor(name: nil) { appearance in
+        let match = appearance.bestMatch(from: [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua])
+        let isHighContrast = match == .accessibilityHighContrastAqua || match == .accessibilityHighContrastDarkAqua
+        let (dark, light): (UInt32, UInt32) = isHighContrast ? (0xB4B4BA, 0x4A4A4F) : (0x8A8A92, 0x6E6E73)
+        return shades(dark: dark, light: light).resolved(for: appearance)
+    }
     /// Bold Markdown text: full strength, a step above normal text.
     static let strongText = NSColor(name: nil) { $0.isDark ? .white : .black }
     /// Markdown code (F19): warm, and at least 4.5:1 on the window background.
