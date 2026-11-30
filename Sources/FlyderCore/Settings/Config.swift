@@ -128,7 +128,7 @@ extension Config {
 }
 
 /// A keyboard shortcut written like "cmd+shift+p" or "alt+up" (F32).
-public struct Shortcut: Equatable, Sendable {
+public struct Shortcut: Hashable, Sendable {
     public enum Modifier: String, CaseIterable, Sendable {
         case command, control, option, shift
     }

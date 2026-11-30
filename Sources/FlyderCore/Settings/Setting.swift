@@ -41,7 +41,7 @@ extension Config {
                 "The editor's background: 1 is solid; lower shows the window's glass through it, with less text contrast."),
         Setting(
             key: "shortcuts", defaultValue: "none", values: #"`{ "Command": "keys" }` or `{ "Command": ["keys", "keys"] }`"#,
-            summary: #"Changes a command's shortcut; a list gives it several (menus show the first), and `""` or `[]` removes it. Command names and keys are in [docs/COMMANDS.md](docs/COMMANDS.md)."#
+            summary: #"Changes a command's shortcut; a list gives it several (menus show the first), and `""` or `[]` removes it. A key set here is taken from any command that has it by default; two commands set here can't share one. Command names and keys are in [docs/COMMANDS.md](docs/COMMANDS.md)."#
         ) { value, config throws(ConfigError) in
             guard let shortcuts = value as? [String: Any] else {
                 throw ConfigError(message: "\"shortcuts\" must be an object, like { \"Edit: Move Line Up\": \"alt+k\" }.")
@@ -53,6 +53,17 @@ extension Config {
                     if !text.isEmpty { list.append(try Shortcut(text)) }
                 }
                 config.shortcuts[command] = list
+            }
+            // Keys taken from defaults are fine (the config wins), but two of the config's own
+            // commands on one key can't both run.
+            var owners: [Shortcut: String] = [:]
+            for command in config.shortcuts.keys.sorted() {
+                for shortcut in Set(config.shortcuts[command] ?? []) {
+                    if let other = owners[shortcut] {
+                        throw ConfigError(message: "\"\(shortcut.text)\" is set for both \"\(other)\" and \"\(command)\". Give each command its own keys.")
+                    }
+                    owners[shortcut] = command
+                }
             }
         }
     ]

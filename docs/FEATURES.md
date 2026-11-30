@@ -258,6 +258,7 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 - [ ] Saving it applies changes immediately, without a restart.
 - [ ] It contains only overrides, and missing keys use defaults.
 - [ ] A command can have several shortcuts (a list); menus and the palette show the first.
+- [ ] A key set in the config is taken from any command that has it by default. Two commands set in the config can't share a key: that's an error naming both.
 - [ ] Invalid JSON, wrong types, unknown settings, fonts or command names show a plain error and keep the last valid config.
 - [ ] Every setting in the [README's settings table](../README.md#settings) works as described, with its default and values. `windowZoom` keeps the window buttons' size.
 

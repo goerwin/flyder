@@ -92,6 +92,14 @@ final class ConfigTests: XCTestCase {
         XCTAssertEqual(error(#"{"shortcuts": {"File: Save": ["cmd+s", "hyper+s"]}}"#), #""hyper+s" isn't a shortcut. Write it like "cmd+shift+p", "alt+k" or "ctrl+up"."#)
     }
 
+    func testTwoCommandsInTheConfigCantShareAShortcut() throws {
+        XCTAssertEqual(
+            error(#"{"shortcuts": {"Tab: Next Tab": ["ctrl+tab", "cmd+l"], "Edit: Select Line": "cmd+l"}}"#),
+            #""cmd+l" is set for both "Edit: Select Line" and "Tab: Next Tab". Give each command its own keys."#
+        )
+        XCTAssertNoThrow(try parse(#"{"shortcuts": {"Tab: Next Tab": ["cmd+l", "cmd+l"], "Edit: Select Line": ""}}"#), "one command can repeat a key")
+    }
+
     func testTheCaretCanHaveItsOwnColorAndWidth() throws {
         XCTAssertNil(Config().editor.caretColor)
         XCTAssertEqual(Config().editor.caretWidth, 2)

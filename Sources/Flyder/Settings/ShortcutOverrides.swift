@@ -9,12 +9,14 @@ final class ShortcutOverrides {
         let item: NSMenuItem
         let key: String
         let modifiers: NSEvent.ModifierFlags
+        /// The same keys as the config writes them, to see if the config took them.
+        let shortcut: Shortcut?
     }
 
     /// Captured once, by the names commands had when the menu was built.
     private lazy var defaults: [String: Default] = Dictionary(
         MenuCommands.all(in: NSApp.mainMenu).map {
-            ($0.title, Default(item: $0.item, key: $0.item.keyEquivalent, modifiers: $0.item.keyEquivalentModifierMask))
+            ($0.title, Default(item: $0.item, key: $0.item.keyEquivalent, modifiers: $0.item.keyEquivalentModifierMask, shortcut: $0.configShortcut))
         },
         uniquingKeysWith: { first, _ in first }
     )
@@ -25,8 +27,11 @@ final class ShortcutOverrides {
     func apply(_ shortcuts: [String: [Shortcut]]) {
         for extra in extras { extra.menu?.removeItem(extra) }
         extras = []
+        // A key the config gives to a command is taken from any command that has it by default.
+        let taken = Set(shortcuts.values.joined())
         for (title, original) in defaults {
-            let keys = shortcuts[title].map { $0.map { ($0.key, Self.flags($0.modifiers)) } } ?? [(original.key, original.modifiers)]
+            let unchanged = original.shortcut.map(taken.contains) == true ? [] : [(original.key, original.modifiers)]
+            let keys = shortcuts[title].map { $0.map { ($0.key, Self.flags($0.modifiers)) } } ?? unchanged
             original.item.keyEquivalent = keys.first?.0 ?? ""
             original.item.keyEquivalentModifierMask = keys.first?.1 ?? []
             guard let menu = original.item.menu else { continue }
