@@ -14,7 +14,7 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
     private let wordButton = SearchPanelView.toggle("ab", label: "Match Whole Word")
     private let regexButton = SearchPanelView.toggle(".*", label: "Use Regular Expression")
     private let summary = NSTextField(labelWithString: "")
-    private let outline = NSOutlineView()
+    private let outline = ResultsOutlineView()
     private let scrollView = NSScrollView()
     private var files: [FileItem] = []
 
@@ -48,6 +48,12 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         outline.delegate = self
         outline.target = self
         outline.action = #selector(clicked)
+        outline.onReturn = { [unowned self] in activate(outline.item(atRow: outline.selectedRow)) }
+        outline.onEscape = { [unowned self] in onClose?() }
+        outline.onUpFromTop = { [unowned self] in
+            outline.deselectAll(nil)
+            window?.makeFirstResponder(field)
+        }
         outline.setAccessibilityLabel("Search results")
         scrollView.documentView = outline
         scrollView.drawsBackground = false
@@ -124,12 +130,23 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         ))
     }
 
-    @objc private func clicked() {
-        switch outline.item(atRow: outline.clickedRow) {
+    @objc private func clicked() { activate(outline.item(atRow: outline.clickedRow)) }
+
+    /// Opens a match, or opens or closes a file's matches.
+    private func activate(_ item: Any?) {
+        switch item {
         case let match as MatchItem: onOpenMatch?(match.path, match.match)
         case let file as FileItem: outline.isItemExpanded(file) ? outline.collapseItem(file) : outline.expandItem(file)
         default: break
         }
+    }
+
+    /// Down in the field: the keyboard goes to the results, on the first match, like VS Code.
+    private func focusResults() {
+        guard let row = (0..<outline.numberOfRows).first(where: { outline.item(atRow: $0) is MatchItem }) else { return }
+        outline.selectRowIndexes([row], byExtendingSelection: false)
+        outline.scrollRowToVisible(row)
+        window?.makeFirstResponder(outline)
     }
 
     // MARK: NSSearchFieldDelegate
@@ -143,6 +160,8 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         case #selector(NSResponder.insertNewline(_:)):
             // Enter opens the first match.
             if let match = files.first?.matches.first { onOpenMatch?(match.path, match.match) }
+        case #selector(NSResponder.moveDown(_:)):
+            focusResults()
         default:
             return false
         }
@@ -190,6 +209,24 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         init(path: String, match: LineMatch) {
             self.path = path
             self.match = match
+        }
+    }
+}
+
+/// The results list: Return opens the selected row, Escape closes the panel, and Up on the
+/// first row goes back to the field.
+@MainActor
+private final class ResultsOutlineView: NSOutlineView {
+    var onReturn: (() -> Void)?
+    var onEscape: (() -> Void)?
+    var onUpFromTop: (() -> Void)?
+
+    override func keyDown(with event: NSEvent) {
+        switch event.keyCode {
+        case 36, 76: onReturn?()  // Return, Enter
+        case 53: onEscape?()
+        case 126 where selectedRow <= 0: onUpFromTop?()
+        default: super.keyDown(with: event)
         }
     }
 }
