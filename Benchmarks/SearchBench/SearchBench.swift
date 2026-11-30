@@ -23,7 +23,7 @@ struct SearchBench {
         ]
         var paths: [String] = []
         for (name, lister) in listers {
-            let (time, listed) = try await median { try await lister.files(in: folder.path, includeIgnored: false) }
+            let (time, listed) = try await median { try await lister.list(folder.path, includeIgnored: false).files }
             paths = listed
             print("  list   \(name.padding(toLength: 12, withPad: " ", startingAt: 0)) \(format(time))  (\(paths.count) files)")
         }

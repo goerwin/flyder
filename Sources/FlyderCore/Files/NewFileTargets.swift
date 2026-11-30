@@ -19,17 +19,11 @@ public enum NewFileTargets {
     }
 
     /// - Parameters:
-    ///   - files: the folder's files (relative); their folders are the choices.
+    ///   - folders: the window's folders (relative), empty ones included; the root is added.
     ///   - activeFile: the active tab's file (relative), if it's inside the folder.
     ///   - lastUsed: the folder picked last time, offered only while it still exists.
-    public static func targets(files: [String], activeFile: String?, lastUsed: String?) -> [Target] {
-        var folders = Set<String>()
-        for file in files {
-            var folder = (file as NSString).deletingLastPathComponent
-            while !folder.isEmpty, folders.insert(folder).inserted {
-                folder = (folder as NSString).deletingLastPathComponent
-            }
-        }
+    public static func targets(folders: [String], activeFile: String?, lastUsed: String?) -> [Target] {
+        let folders = Set(folders)
         var targets: [Target] = []
         func addFirst(_ folder: String?, _ kind: Kind) {
             guard let folder, folder.isEmpty || folders.contains(folder),

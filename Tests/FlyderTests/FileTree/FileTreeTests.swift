@@ -21,6 +21,18 @@ final class FileTreeTests: XCTestCase {
         XCTAssertEqual(tree.muted, ["build", "out.md", ".env"], "an ignored folder's files are muted too")
     }
 
+    func testEmptyFoldersAreNotMuted() throws {
+        let tree = try tree(["drafts/", "README.md"])
+        XCTAssertEqual(tree.rows, ["drafts", "README.md"])
+        XCTAssertEqual(tree.muted, [])
+    }
+
+    func testVoiceOverReadsWhetherARowIsAFolderOrAFile() throws {
+        let tree = try tree()
+        XCTAssertEqual(tree.spoken("docs"), ["Folder", "docs"])
+        XCTAssertEqual(tree.spoken("README.md"), ["File", "README.md"])
+    }
+
     func testHoveringARowShowsItsFullPath() throws {
         let tree = try tree()
         let folder = (tree.fixture.folder as NSString).lastPathComponent

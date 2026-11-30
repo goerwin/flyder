@@ -1,6 +1,6 @@
 import FlyderCore
 
-/// The files of one window's folder, shared by the sidebar and Cmd+P so the
+/// The files and folders of one window's folder, shared by the sidebar and Cmd+P so the
 /// folder is listed once.
 @MainActor
 final class FolderIndex {
@@ -10,6 +10,8 @@ final class FolderIndex {
     /// Paths relative to `folder`, sorted, from the last listing. Never gitignored ones:
     /// the sidebar shows those itself, muted (F29).
     private(set) var files: [String] = []
+    /// Folders relative to `folder`, from the last listing, empty ones included. Never gitignored ones.
+    private(set) var folders: [String] = []
     /// What Cmd+P searches: `files`, plus gitignored files when the config asks (F32).
     var includeIgnored = false
     private var allFiles: [String] = []
@@ -22,14 +24,15 @@ final class FolderIndex {
 
     /// Lists the folder again. Keeps the previous list if listing fails.
     @discardableResult
-    func refresh() async -> [String] {
-        if let listed = try? await lister.files(in: folder, includeIgnored: false) {
-            files = listed.sorted()
+    func refresh() async -> FolderListing {
+        if let listed = try? await lister.list(folder, includeIgnored: false) {
+            files = listed.files.sorted()
+            folders = listed.folders.sorted()
         }
-        if includeIgnored, let listed = try? await lister.files(in: folder, includeIgnored: true) {
-            allFiles = listed.sorted()
+        if includeIgnored, let listed = try? await lister.list(folder, includeIgnored: true) {
+            allFiles = listed.files.sorted()
         }
-        return files
+        return FolderListing(files: files, folders: folders)
     }
 
     /// The path relative to the folder, or nil if it's outside it.

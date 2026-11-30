@@ -1,13 +1,26 @@
 import Foundation
 
-/// Lists the files of a folder (port). Paths are relative to the folder.
-public protocol FileLister: Sendable {
-    /// Lists dotfiles too, but never `.git` or `.DS_Store` (F29).
-    /// - Parameter includeIgnored: also list gitignored files.
-    func files(in folder: String, includeIgnored: Bool) async throws -> [String]
+/// What a folder holds: its files and its folders, as paths relative to it.
+public struct FolderListing: Equatable, Sendable {
+    public var files: [String]
+    /// Every listed folder, empty ones included, so they aren't mistaken for gitignored ones.
+    public var folders: [String]
+
+    public init(files: [String], folders: [String]) {
+        self.files = files
+        self.folders = folders
+    }
 }
 
-/// Lists files with `rg --files`, which applies git's ignore rules exactly (F30).
+/// Lists the files and folders of a folder (port).
+public protocol FileLister: Sendable {
+    /// Lists dotfiles too, but never `.git` or `.DS_Store` (F29).
+    /// - Parameter includeIgnored: also list gitignored files and folders.
+    func list(_ folder: String, includeIgnored: Bool) async throws -> FolderListing
+}
+
+/// Lists files with `rg --files`, which applies git's ignore rules exactly (F30). It can't
+/// list folders, so it only knows the ones holding files: empty folders look ignored.
 public struct RipgrepFileLister: FileLister {
     public let executable: URL
 
@@ -15,11 +28,12 @@ public struct RipgrepFileLister: FileLister {
         self.executable = executable
     }
 
-    public func files(in folder: String, includeIgnored: Bool) async throws -> [String] {
+    public func list(_ folder: String, includeIgnored: Bool) async throws -> FolderListing {
         var arguments = ["--files", "--hidden", "--no-require-git"] + FileTree.alwaysHidden.flatMap { ["--glob", "!\($0)"] }
         if includeIgnored { arguments.append("--no-ignore") }
         let lines = try await ProcessRunner.lines(executable, arguments: arguments, in: folder)
-        return lines.map { $0.hasPrefix("./") ? String($0.dropFirst(2)) : $0 }
+        let files = lines.map { $0.hasPrefix("./") ? String($0.dropFirst(2)) : $0 }
+        return FolderListing(files: files, folders: Array(Set(files.flatMap(FileTree.ancestors(of:)))))
     }
 }
 
@@ -31,11 +45,16 @@ public struct FdFileLister: FileLister {
         self.executable = executable
     }
 
-    public func files(in folder: String, includeIgnored: Bool) async throws -> [String] {
-        var arguments = ["--type", "file", "--hidden", "--no-require-git", "--color", "never", "--strip-cwd-prefix=always"]
+    public func list(_ folder: String, includeIgnored: Bool) async throws -> FolderListing {
+        var arguments = ["--type", "file", "--type", "directory", "--hidden", "--no-require-git", "--color", "never", "--strip-cwd-prefix=always"]
         arguments += FileTree.alwaysHidden.flatMap { ["--exclude", $0] }
         if includeIgnored { arguments.append("--no-ignore") }
-        return try await ProcessRunner.lines(executable, arguments: arguments, in: folder)
+        var listing = FolderListing(files: [], folders: [])
+        // fd ends folders with "/".
+        for line in try await ProcessRunner.lines(executable, arguments: arguments, in: folder) {
+            if line.hasSuffix("/") { listing.folders.append(String(line.dropLast())) } else { listing.files.append(line) }
+        }
+        return listing
     }
 }
 

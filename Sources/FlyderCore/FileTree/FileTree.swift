@@ -50,17 +50,16 @@ public enum FileTree {
         }
     }
 
-    /// Builds a tree from relative file paths: folders first, then files, each sorted
-    /// the way Finder sorts names ("note2" before "note10").
-    public static func build(from paths: [String]) -> [FileNode] {
+    /// Builds a tree from relative file and folder paths: folders first, then files, each
+    /// sorted the way Finder sorts names ("note2" before "note10"). Files' folders are added
+    /// even when `folders` misses them; `folders` adds the empty ones.
+    public static func build(files paths: [String], folders: [String] = []) -> [FileNode] {
         final class Folder {
             var folders: [String: Folder] = [:]
             var files: [String] = []
         }
         let root = Folder()
-        for path in paths {
-            var parts = path.split(separator: "/").map(String.init)
-            guard let file = parts.popLast() else { continue }
+        func folder(at parts: some Sequence<String>) -> Folder {
             var folder = root
             for part in parts {
                 if let next = folder.folders[part] {
@@ -71,7 +70,15 @@ public enum FileTree {
                     folder = next
                 }
             }
-            folder.files.append(file)
+            return folder
+        }
+        for path in folders {
+            _ = folder(at: path.split(separator: "/").map(String.init))
+        }
+        for path in paths {
+            var parts = path.split(separator: "/").map(String.init)
+            guard let file = parts.popLast() else { continue }
+            folder(at: parts).files.append(file)
         }
         func nodes(of folder: Folder, prefix: String) -> [FileNode] {
             let folders = folder.folders.keys.sorted(by: finderOrder).map { name in

@@ -3,12 +3,12 @@ import XCTest
 
 final class FileTreeTests: XCTestCase {
     func testFoldersComeFirstAndNamesSortLikeFinder() {
-        let tree = FileTree.build(from: ["note10.md", "b/x.md", "note2.md", "A/y.md", "a.md"])
+        let tree = FileTree.build(files: ["note10.md", "b/x.md", "note2.md", "A/y.md", "a.md"])
         XCTAssertEqual(tree.map(\.name), ["A", "b", "a.md", "note2.md", "note10.md"])
     }
 
     func testNestedFilesKeepTheirRelativePaths() throws {
-        let tree = FileTree.build(from: ["docs/notes/meeting.md", "docs/readme.md"])
+        let tree = FileTree.build(files: ["docs/notes/meeting.md", "docs/readme.md"])
         let docs = try XCTUnwrap(tree.first)
         XCTAssertEqual(docs.path, "docs")
         XCTAssertTrue(docs.isFolder)
@@ -17,8 +17,19 @@ final class FileTreeTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(docs.children?.last).isFolder)
     }
 
+    func testListedEmptyFoldersAreFoldersAndNotIgnored() throws {
+        let listed = FileTree.build(files: ["a.md"], folders: ["empty", "docs", "docs/drafts"])
+        XCTAssertEqual(listed.map(\.name), ["docs", "empty", "a.md"])
+        XCTAssertEqual(listed.first?.children?.map(\.path), ["docs/drafts"])
+        let children = FileTree.children(listed: listed, onDisk: [
+            DirectoryEntry(name: "a.md", isFolder: false), DirectoryEntry(name: "docs", isFolder: true), DirectoryEntry(name: "empty", isFolder: true)
+        ], folder: "")
+        XCTAssertEqual(children.filter(\.isIgnored), [])
+        XCTAssertEqual(try XCTUnwrap(children.first { $0.name == "empty" }).children, [])
+    }
+
     func testFilesOnDiskButNotListedAreAddedAsIgnored() {
-        let listed = FileTree.build(from: ["docs/a.md", "z.md"])
+        let listed = FileTree.build(files: ["docs/a.md", "z.md"])
         let children = FileTree.children(listed: listed, onDisk: [
             DirectoryEntry(name: "docs", isFolder: true), DirectoryEntry(name: "z.md", isFolder: false),
             DirectoryEntry(name: "build", isFolder: true), DirectoryEntry(name: ".env", isFolder: false),

@@ -75,8 +75,8 @@ final class FileTreeController {
     func reload() {
         guard state.isVisible, !isFolderGone else { return }
         Task {
-            let files = await index.refresh()
-            let tree = await Task.detached { FileTree.build(from: files) }.value
+            let listing = await index.refresh()
+            let tree = await Task.detached { FileTree.build(files: listing.files, folders: listing.folders) }.value
             view.show(tree)
         }
     }
@@ -166,7 +166,7 @@ final class FileTreeController {
 
     /// Where Cmd+Option+N offers to create a file (F26).
     func newFileTargets(activeFile: String?) -> [NewFileTargets.Target] {
-        NewFileTargets.targets(files: index.files, activeFile: activeFile.flatMap(index.relativePath(of:)), lastUsed: lastNewFileFolder)
+        NewFileTargets.targets(folders: index.folders, activeFile: activeFile.flatMap(index.relativePath(of:)), lastUsed: lastNewFileFolder)
     }
 
     private func openForGood(_ path: String) {

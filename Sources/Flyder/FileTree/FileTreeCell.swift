@@ -87,7 +87,10 @@ final class FileTreeCell: NSTableCellView, NSTextFieldDelegate {
         label.textColor = node.isIgnored ? Colors.ignored : .labelColor
         // Accessibility help replaces the tooltip's, so it holds both.
         label.setAccessibilityHelp(node.isIgnored ? "\(toolTip) (ignored)" : toolTip)
-        icon.image = NSImage(systemSymbolName: node.isFolder ? "folder" : "doc.text", accessibilityDescription: nil)
+        // Named for VoiceOver: without a description, it reads the "folder" symbol as "move".
+        icon.image = node.isFolder
+            ? NSImage(systemSymbolName: "folder", accessibilityDescription: "Folder")
+            : NSImage(systemSymbolName: "doc.text", accessibilityDescription: "File")
         icon.contentTintColor = node.isIgnored ? Colors.ignored : node.isFolder ? Colors.folderIcon : Colors.fileIcon
     }
 }

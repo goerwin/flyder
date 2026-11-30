@@ -78,6 +78,12 @@ final class FileTreeDriver {
 
     func toolTip(of name: String) -> String? { label(ofRow: row(name)).toolTip }
 
+    /// What VoiceOver reads for `name`'s row: its icon's description, then its name.
+    func spoken(_ name: String) -> [String] {
+        let cell = outline.view(atColumn: 0, row: row(name), makeIfNecessary: true)!
+        return [cell.firstDescendant(of: NSImageView.self)?.image?.accessibilityDescription ?? "", label(ofRow: row(name)).stringValue]
+    }
+
     /// The keyboard is in the tree.
     var hasKeyboard: Bool { host.firstResponder === outline }
 
