@@ -26,8 +26,10 @@ final class EditorTextView: NSTextView, EditorActions {
         withoutScrolling {
             for _ in 0..<lines { perform(down ? .down : .up, extend: select) }
         }
-        let maxY = max(frame.height - clipView.bounds.height, 0)
-        let y = min(max(origin.y + CGFloat(down ? lines : -lines) * lineHeight, 0), maxY)
+        // The find bar, when shown, covers the top: the text can scroll down from under it.
+        let minY = -clipView.contentInsets.top
+        let maxY = max(frame.height - clipView.bounds.height, minY)
+        let y = min(max(origin.y + CGFloat(down ? lines : -lines) * lineHeight, minY), maxY)
         scrollSmoothly(to: NSPoint(x: origin.x, y: y))
     }
 
@@ -73,10 +75,12 @@ final class EditorTextView: NSTextView, EditorActions {
         guard cursor != before || jumped != origin,
               let lineHeight = defaultParagraphStyle?.minimumLineHeight,
               let caret = caretRect(at: cursor.head, upstream: cursor.upstream) else { return }
+        // Measured from below the find bar, when it's shown.
+        let covered = clipView.contentInsets.top
         let y = CaretScroll.target(
-            caret: caret.minY...caret.maxY, top: scrollDestination.y, height: clipView.bounds.height,
+            caret: caret.minY...caret.maxY, top: scrollDestination.y + covered, height: clipView.bounds.height - covered,
             contentHeight: frame.height, margin: Self.caretMargin * lineHeight
-        )
+        ) - covered
         scrollSmoothly(to: NSPoint(x: jumped.x, y: y))
     }
 

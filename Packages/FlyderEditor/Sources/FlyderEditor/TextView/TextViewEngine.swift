@@ -15,7 +15,7 @@ public final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
     private let theme: EditorTheme
 
     public init(theme: EditorTheme = EditorTheme()) {
-        scrollView = EditorTextView.scrollableTextView()
+        scrollView = EditorScrollView.wrapping(EditorTextView.scrollableTextView())
         textView = scrollView.documentView as! EditorTextView
         textView.theme = theme
         self.theme = theme

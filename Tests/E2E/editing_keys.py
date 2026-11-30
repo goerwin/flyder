@@ -86,4 +86,18 @@ for select, collapse, back, name in [(DOWN, UP, DOWN, "Cmd+Shift+Down, then Up")
     code(back, "command down"); time.sleep(0.4)  # back where the selection was drawn
     check(f"{name} leaves no selection drawn anywhere", lambda: selected > 4 and here == 0 and tinted() == 0, lambda: (selected, here, tinted()))
 
+# The find bar's first time in a tab: AppKit doesn't move the text down from under it by itself.
+open(f"{E}/long.md", "w").write("# Title\n" + "".join(f"line {i}\n" for i in range(100)))
+sh(CLI, f"{E}/long.md"); wait_until(lambda: "long.md" in title())
+keys("f", "command down")
+def first_line_shown():
+    """Whether the first line ("# Title", in the accent) is drawn just below the find bar."""
+    field = "text field 1 of scroll area 1 of front window"
+    x, y = map(int, ui(f"get position of {field}").split(", ")); h = int(ui(f"get size of {field}").split(", ")[1])
+    # Past the field's focus ring, and right of the caret at the line's start.
+    pixel = screen(x + 25, y + h + 8, 150, 30)
+    return sum(b - r > 60 for r, g, b in (pixel(px, py) for py in range(30) for px in range(150))) > 20
+check("The find bar pushes the text down instead of covering the first line", first_line_shown)
+code(53); keys("w", "command down")
+
 finish()
