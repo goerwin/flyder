@@ -105,6 +105,15 @@ final class FileTreeTests: XCTestCase {
         XCTAssertEqual(tree.controller.state.expanded, [])
     }
 
+    func testEveryFastClickOnAFolderTogglesIt() throws {
+        let tree = try tree()
+        for count in 1...4 {
+            let wasOpen = tree.rows.contains("main.swift")
+            tree.click("src", count: count)
+            XCTAssertEqual(tree.rows.contains("main.swift"), wasOpen != (count % 2 == 1), "\(count) fast clicks")
+        }
+    }
+
     // MARK: Keyboard
 
     func testLeftAndRightMoveThroughFoldersLikeVSCode() throws {

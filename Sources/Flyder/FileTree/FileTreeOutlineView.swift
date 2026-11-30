@@ -30,6 +30,16 @@ final class FileTreeOutlineView: NSOutlineView {
         }
     }
 
+    /// Every click on a folder opens or closes it, even fast ones macOS counts as double
+    /// or triple clicks (the table sends its click action only for the first).
+    override func mouseDown(with event: NSEvent) {
+        let row = self.row(at: convert(event.locationInWindow, from: nil))
+        guard event.clickCount > 1, row >= 0, let item = item(atRow: row), isExpandable(item) else {
+            return super.mouseDown(with: event)
+        }
+        isItemExpanded(item) ? animator().collapseItem(item) : animator().expandItem(item)
+    }
+
     /// Page Down (121) / Page Up (116) move the selection by a page, like VS Code (macOS
     /// only scrolls).
     private func movePage(down: Bool) {
