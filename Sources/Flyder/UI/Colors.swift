@@ -100,12 +100,14 @@ enum Colors {
         (appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor.white : NSColor.black).withAlphaComponent(0.2)
     }
 
-    /// The editor card (tab bar and editor): solid, like Cursor's editor, so text contrast
-    /// doesn't depend on what's behind the window. Dark text is ~13.6:1 on it.
+    /// The editor card (tab bar and editor): solid by default, like Cursor's editor, so text
+    /// contrast doesn't depend on what's behind the window (dark text is ~13.6:1 on it).
+    /// `editorOpacity` below 1 trades that for glass.
     static let card = NSColor(name: "FlyderCard") { appearance in
-        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let solid = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
             ? NSColor(srgbRed: 0x17 / 255, green: 0x17 / 255, blue: 0x17 / 255, alpha: 1)
             : .white
+        return solid.withAlphaComponent(Colors.appearance.editorOpacity)
     }
 
     /// The sidebar's card: fainter than the editor's, so the editor stays the main surface.

@@ -45,11 +45,12 @@ final class ConfigTests: XCTestCase {
     func testAppearance() throws {
         XCTAssertEqual(Config().appearance, AppearanceConfig())
         XCTAssertEqual(Config().appearance.layout, .cards)
-        let config = try parse(##"{"layout": "glow", "tint": 0.4, "accentDetails": true, "windowOpacity": 1, "accentColor": "#2DD4BF"}"##)
+        let config = try parse(##"{"layout": "glow", "tint": 0.4, "accentDetails": true, "windowOpacity": 1, "editorOpacity": 0.5, "accentColor": "#2DD4BF"}"##)
         XCTAssertEqual(config.appearance.layout, .glow)
         XCTAssertEqual(config.appearance.tint, 0.4)
         XCTAssertTrue(config.appearance.accentDetails)
         XCTAssertEqual(config.appearance.windowOpacity, 1)
+        XCTAssertEqual(config.appearance.editorOpacity, 0.5)
         let teal = RGBColor(red: 0x2D / 255.0, green: 0xD4 / 255.0, blue: 0xBF / 255.0)
         XCTAssertEqual(config.appearance.accent, ThemeColor(light: teal, dark: teal))
         let modes = try parse(##"{"accentColor": {"light": "#000000", "dark": "ffffff"}}"##).appearance.accent
@@ -60,6 +61,7 @@ final class ConfigTests: XCTestCase {
         XCTAssertEqual(error(#"{"layout": "boxes"}"#), #""layout" must be one of "cards", "flush", "editorCard", "glow"."#)
         XCTAssertEqual(error(#"{"tint": 2}"#), #""tint" must be between 0 and 1."#)
         XCTAssertEqual(error(#"{"windowOpacity": -0.1}"#), #""windowOpacity" must be between 0 and 1."#)
+        XCTAssertEqual(error(#"{"editorOpacity": 1.5}"#), #""editorOpacity" must be between 0 and 1."#)
         XCTAssertNotNil(error(##"{"accentColor": "#12345"}"##))
         XCTAssertNotNil(error(##"{"accentColor": {"dark": "#123456"}}"##))
     }

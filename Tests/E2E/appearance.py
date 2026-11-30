@@ -1,5 +1,5 @@
-"""End-to-end check of the appearance settings (F32): layouts, accent details, window opacity
-and glow, changed live through the config file. Reads screen pixels.
+"""End-to-end check of the appearance settings (F32): layouts, accent details, window and editor
+opacity and glow, changed live through the config file. Reads screen pixels.
 Usage: python3 <script> <Flyder.app> <work dir>. Needs Accessibility and Screen Recording permission for the terminal."""
 import json, os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
@@ -57,6 +57,10 @@ top = (WINDOW[0] + 200, WINDOW[1] + 12); bottom = (WINDOW[0] + WINDOW[2] - 40, W
 check("the glow layout fades the accent from the top to the bottom", lambda: blueness(pixel(*top)) - blueness(pixel(*bottom)) > 12, lambda: (pixel(*top), pixel(*bottom)))
 configure(windowOpacity=1, tint=1)
 check("tint washes the window with the accent", lambda: blueness(pixel(*title_spot)) > 12, lambda: pixel(*title_spot))
+editor_spot = (WINDOW[0] + WINDOW[2] - 100, WINDOW[1] + WINDOW[3] // 2)  # past the text, inside the editor
+check("the editor stays solid over the tint by default", lambda: abs(blueness(pixel(*editor_spot))) < 6, lambda: pixel(*editor_spot))
+configure(windowOpacity=1, tint=1, editorOpacity=0)
+check("editorOpacity 0 shows the window through the editor", lambda: blueness(pixel(*editor_spot)) > 12, lambda: pixel(*editor_spot))
 
 # The caret follows caretColor and caretWidth (F32).
 configure(caretColor="#ff0000", caretWidth=4)

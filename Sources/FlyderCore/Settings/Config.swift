@@ -40,6 +40,8 @@ public struct AppearanceConfig: Equatable, Sendable {
     public var accentDetails = false
     /// 0 is macOS's frosted glass; 1 is a solid background.
     public var windowOpacity = 0.0
+    /// The editor's background (tab bar and text): 1 is solid; lower lets the window show through.
+    public var editorOpacity = 1.0
 
     public init() {}
 }
@@ -171,6 +173,8 @@ extension Config {
                 config.appearance.accentDetails = try bool(value, key)
             case "windowOpacity":
                 config.appearance.windowOpacity = try fraction(value, key)
+            case "editorOpacity":
+                config.appearance.editorOpacity = try fraction(value, key)
             case "shortcuts":
                 guard let shortcuts = value as? [String: Any] else {
                     throw ConfigError(message: "\"shortcuts\" must be an object, like { \"Edit: Move Line Up\": \"alt+k\" }.")
