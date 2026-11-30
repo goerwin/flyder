@@ -27,12 +27,13 @@ final class FileTreeDriver {
                 try fixture.write("", to: file)
             }
         }
+        let actions = FileActions(fileSystem: fixture.fileSystem)
         controller = FileTreeController(
             folder: fixture.folder, session: SidebarSession(expanded: expanded), lister: FakeLister(ignored: ignored),
-            actions: FileActions(fileSystem: fixture.fileSystem), fileSystem: fixture.fileSystem
+            actions: actions, fileSystem: fixture.fileSystem
         )
         host = OffscreenWindow(controller.view, width: 260, height: height)
-        controller.window = host.window
+        actions.window = host.window
         controller.open = { [unowned self] path, preview in
             opened.append((relative(path), preview))
             // Like the window: the opened file becomes the active one, and the keyboard goes
@@ -40,7 +41,11 @@ final class FileTreeDriver {
             controller.reveal(path)
             host.window.makeFirstResponder(nil)
         }
-        controller.onMoved = { [unowned self] in moves.append((relative($0), relative($1))) }
+        // Like the window: the move is reported, and comes back to the tree.
+        actions.onMoved = { [unowned self] in
+            moves.append((relative($0), relative($1)))
+            controller.pathDidMove(from: $0, to: $1)
+        }
         reload()
     }
 

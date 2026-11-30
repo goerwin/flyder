@@ -95,6 +95,9 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         }
         super.init(window: window)
         window.delegate = self
+        fileActions.window = window
+        fileActions.onMoved = { [weak self] in self?.didMove($0, to: $1) }
+        fileActions.onTrashed = { [weak self] in self?.didTrash($0) }
         workspaceView.onDropPaths = { [weak self] paths in
             guard let self else { return }
             delegate?.workspace(self, didReceiveDrop: paths)
@@ -139,12 +142,9 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
 
     private func setUpFileTree() {
         guard let fileTree else { return }
-        fileTree.window = window
         workspaceView.setSidebar(fileTree.view)
         showSidebar()
         fileTree.open = { [weak self] path, preview in try self?.open(path: path, preview: preview) }
-        fileTree.onMoved = { [weak self] in self?.didMove($0, to: $1) }
-        fileTree.onTrashed = { [weak self] in self?.didTrash($0) }
         fileTree.onChange = { [weak self] in
             guard let self else { return }
             delegate?.workspaceDidChange(self)
@@ -182,15 +182,17 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         delegate?.workspace(self, didTrash: path)
     }
 
-    /// Tabs follow a renamed file, or files inside a renamed folder (from any window).
+    /// Tabs and the tree follow a renamed file, or files inside a renamed folder (from any window).
     func pathDidMove(from source: String, to destination: String) {
         tabs.pathDidMove(from: source, to: destination)
+        fileTree?.pathDidMove(from: source, to: destination)
         refresh()
     }
 
     /// Unlike Cmd+W on the last tab, this never closes the window.
     func pathWasTrashed(_ trashed: String) {
         tabs.pathWasTrashed(trashed)
+        fileTree?.pathWasTrashed(trashed)
         showActive()
     }
 
@@ -334,53 +336,43 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
 
     // MARK: Active file actions (F26)
 
-    // These act on the tree's selection while the tree has the keyboard, and on the active
-    // tab's file otherwise, like VS Code.
+    /// What these commands act on: the tree's selection while the tree has the keyboard,
+    /// otherwise the active tab's file, like VS Code.
+    private var actionPath: String? { fileTree?.focusedPath ?? tabs.list.active?.path }
 
     /// Opt+Cmd+R, like VS Code.
     @objc func revealActiveFileInFinder(_ sender: Any?) {
-        if fileTree?.performOnSelection(FileTreeView.FileAction.revealInFinder) == true { return }
-        tabs.list.active?.path.map(fileActions.revealInFinder)
+        actionPath.map(fileActions.revealInFinder)
     }
 
     /// Opt+Cmd+C, like VS Code.
     @objc func copyActivePath(_ sender: Any?) {
-        if fileTree?.performOnSelection(FileTreeView.FileAction.copyPath) == true { return }
-        tabs.list.active?.path.map(fileActions.copyToClipboard)
+        actionPath.map(fileActions.copyToClipboard)
     }
 
-    /// Opt+Shift+Cmd+C, like VS Code: relative to the folder, or the full path outside it.
+    /// Opt+Shift+Cmd+C, like VS Code: relative to the folder ("." for the folder itself), or
+    /// the full path outside it.
     @objc func copyActiveRelativePath(_ sender: Any?) {
-        if fileTree?.performOnSelection(FileTreeView.FileAction.copyRelativePath) == true { return }
-        guard let path = tabs.list.active?.path else { return }
-        fileActions.copyToClipboard(folder.flatMap { DisplayPath.relative(path, to: $0) } ?? path)
+        guard let path = actionPath else { return }
+        fileActions.copyToClipboard(path == folder ? "." : folder.flatMap { DisplayPath.relative(path, to: $0) } ?? path)
     }
 
-    /// F2, like VS Code's rename in the explorer.
+    /// F2, like VS Code's rename in the explorer: in the tree's row when it shows the file.
     @objc func renameActiveFile(_ sender: Any?) {
-        if fileTree?.performOnSelection(FileTreeView.FileAction.rename) == true { return }
-        guard let path = tabs.list.active?.path else { return }
-        if let fileTree { return fileTree.rename(path) }
-        guard let window else { return }
-        fileActions.rename(path, window: window) { [weak self] in self?.didMove($0, to: $1) }
+        guard let path = actionPath, fileTree?.beginRename(path) != true else { return }
+        fileActions.rename(path)
     }
 
     /// Moves the file anywhere by editing its full path, so it can be done from the keyboard.
     @objc func moveActiveFile(_ sender: Any?) {
-        if fileTree?.performOnSelection(FileTreeView.FileAction.move) == true { return }
-        guard let path = tabs.list.active?.path else { return }
-        if let fileTree { return fileTree.move(path) }
-        guard let window else { return }
-        fileActions.move(path, window: window) { [weak self] in self?.didMove($0, to: $1) }
+        guard let path = actionPath else { return }
+        fileActions.move(path)
     }
 
     /// No shortcut: Cmd+Delete deletes to the line start in the editor (it trashes in the tree).
     @objc func trashActiveFile(_ sender: Any?) {
-        if fileTree?.performOnSelection(FileTreeView.FileAction.trash) == true { return }
-        guard let path = tabs.list.active?.path else { return }
-        if let fileTree { return fileTree.trash(path) }
-        guard let window else { return }
-        fileActions.trash(path, window: window) { [weak self] in self?.didTrash($0) }
+        guard let path = actionPath else { return }
+        fileActions.trash(path)
     }
 
     /// Cmd+Option+N, like VS Code's "New File...": picks a folder (the active file's, the last
@@ -411,7 +403,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             return fileTree != nil
         case #selector(revealActiveFileInFinder(_:)), #selector(copyActivePath(_:)), #selector(copyActiveRelativePath(_:)),
              #selector(renameActiveFile(_:)), #selector(moveActiveFile(_:)), #selector(trashActiveFile(_:)):
-            return fileTree?.focusedPath != nil || tabs.list.active?.path != nil
+            return actionPath != nil
         case #selector(toggleFolderSidebar(_:)):
             menuItem.title = fileTree?.state.isVisible == true ? "Hide Sidebar" : "Show Sidebar"
             return fileTree != nil

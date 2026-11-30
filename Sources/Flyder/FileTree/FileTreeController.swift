@@ -2,8 +2,8 @@ import AppKit
 import FlyderCore
 
 /// The file tree of a folder window (F25, F26): lists the folder, keeps the tree in step
-/// with the disk and the active file, and runs the file actions started from it. Showing
-/// it in the window is up to the window.
+/// with the disk and the active file, and starts file actions from its rows (the window's
+/// `FileActions` runs them and reports what moved). Showing it in the window is up to the window.
 @MainActor
 final class FileTreeController {
     let view: FileTreeView
@@ -11,14 +11,9 @@ final class FileTreeController {
     let index: FolderIndex
     /// Shown or hidden, width and expanded folders, saved in the session.
     private(set) var state: SidebarSession
-    /// For the sheets that ask for names.
-    weak var window: NSWindow?
 
     /// Opens a file (absolute path) as a tab, as a preview or for good.
     var open: ((_ path: String, _ preview: Bool) throws -> Void)?
-    /// A file or folder was renamed or moved (absolute paths).
-    var onMoved: ((_ source: String, _ destination: String) -> Void)?
-    var onTrashed: ((String) -> Void)?
     /// Something saved in the session changed.
     var onChange: (() -> Void)?
     var presentError: ((Error) -> Void)?
@@ -43,17 +38,12 @@ final class FileTreeController {
         }
         view.onFileAction = { [weak self] action in self?.perform(action) }
         view.onMove = { [weak self] path, folder in
-            guard let self, let window else { return false }
-            return actions.move(absolute(path), into: absolute(folder), window: window) { moved($0, to: $1) }
+            guard let self else { return false }
+            return actions.move(absolute(path), into: absolute(folder))
         }
         view.onRename = { [weak self] path, name in
-            guard let self, let window else { return nil }
-            var renamed: String?
-            actions.rename(absolute(path), to: name, window: window) { source, destination in
-                renamed = index.relativePath(of: destination)
-                moved(source, to: destination)
-            }
-            return renamed
+            guard let self, let destination = actions.rename(absolute(path), to: name) else { return nil }
+            return index.relativePath(of: destination)
         }
         view.readFolder = { [weak self] folder in
             guard let self else { return [] }
@@ -128,24 +118,15 @@ final class FileTreeController {
 
     // MARK: File actions (F26)
 
-    /// The file or folder selected in the tree while it has the keyboard (relative).
-    var focusedPath: String? { view.focusedPath }
+    /// The file or folder selected in the tree while it has the keyboard (absolute).
+    var focusedPath: String? { view.focusedPath.map(absolute) }
 
-    /// Runs `action` on the tree's selection while the tree has the keyboard, like VS Code.
-    /// False when it doesn't have the keyboard.
-    func performOnSelection(_ action: (String) -> FileTreeView.FileAction) -> Bool {
-        guard let path = focusedPath else { return false }
-        perform(action(path))
-        return true
-    }
-
-    func perform(_ action: FileTreeView.FileAction) {
-        guard let window else { return }
+    private func perform(_ action: FileTreeView.FileAction) {
         switch action {
         case .newFile(let folder):
             createFile(in: folder)
         case .newFolder(let folder):
-            actions.newFolder(in: absolute(folder), window: window) { [weak self] _ in self?.reload() }
+            actions.newFolder(in: absolute(folder)) { [weak self] _ in self?.reload() }
         case .revealInFinder(let path):
             actions.revealInFinder(absolute(path))
         case .copyPath(let path):
@@ -153,46 +134,31 @@ final class FileTreeController {
         case .copyRelativePath(let path):
             actions.copyToClipboard(path.isEmpty ? "." : path)
         case .duplicate(let path, let isFolder):
-            actions.duplicate(absolute(path), window: window) { [weak self] copy in
+            actions.duplicate(absolute(path)) { [weak self] copy in
                 guard let self else { return }
                 reload()
                 if !isFolder { openForGood(copy) }
             }
         case .rename(let path):
-            rename(absolute(path))
+            if !view.beginRename(path) { actions.rename(absolute(path)) }
         case .move(let path):
-            move(absolute(path))
+            actions.move(absolute(path))
         case .trash(let path):
-            trash(absolute(path))
+            actions.trash(absolute(path))
         }
     }
 
-    /// In place in the tree when the file shows there, like Cursor; otherwise in a sheet.
-    func rename(_ path: String) {
-        if state.isVisible, let relative = index.relativePath(of: path), view.beginRename(relative) { return }
-        guard let window else { return }
-        actions.rename(path, window: window) { [weak self] in self?.moved($0, to: $1) }
-    }
-
-    /// Asks for a new full path, which can be outside the folder.
-    func move(_ path: String) {
-        guard let window else { return }
-        actions.move(path, window: window) { [weak self] in self?.moved($0, to: $1) }
-    }
-
-    func trash(_ path: String) {
-        guard let window else { return }
-        actions.trash(path, window: window) { [weak self] path in
-            self?.onTrashed?(path)
-            self?.reload()
-        }
+    /// Edits the name of `path` (absolute) in its row, like Cursor. False when the tree
+    /// doesn't show it (hidden, or outside the folder).
+    func beginRename(_ path: String) -> Bool {
+        guard state.isVisible, let relative = index.relativePath(of: path) else { return false }
+        return view.beginRename(relative)
     }
 
     /// Asks for a name and creates the file in `folder` (relative), then opens it.
     func createFile(in folder: String) {
-        guard let window else { return }
         lastNewFileFolder = folder
-        actions.newFile(in: absolute(folder), window: window) { [weak self] path in
+        actions.newFile(in: absolute(folder)) { [weak self] path in
             self?.reload()
             self?.openForGood(path)
         }
@@ -207,11 +173,16 @@ final class FileTreeController {
         do { try open?(path, false) } catch { presentError?(error) }
     }
 
-    private func moved(_ source: String, to destination: String) {
-        if let from = index.relativePath(of: source), let to = index.relativePath(of: destination) {
-            view.pathDidMove(from: from, to: to)
-        }
-        onMoved?(source, destination)
-        reload()
+    /// A file or folder was renamed or moved, from any window: expanded folders follow it,
+    /// and the tree is listed again if it's affected.
+    func pathDidMove(from source: String, to destination: String) {
+        let from = index.relativePath(of: source), to = index.relativePath(of: destination)
+        if let from, let to { view.pathDidMove(from: from, to: to) }
+        if from != nil || to != nil { reload() }
+    }
+
+    /// A file or folder was moved to the Trash, from any window.
+    func pathWasTrashed(_ path: String) {
+        if index.relativePath(of: path) != nil { reload() }
     }
 }
