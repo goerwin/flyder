@@ -713,7 +713,8 @@ final class EditorTextView: NSTextView, EditorActions {
         let ascender = lineNumberFont.ascender
 
         func draw(_ line: Int, baseline: CGFloat) {
-            let color: NSColor = line == currentLine ? .secondaryLabelColor : .tertiaryLabelColor
+            // Both 4.5:1 on the editor; the system's tertiary label color was about 1.8:1.
+            let color: NSColor = line == currentLine ? theme.secondaryText : EditorTheme.markup
             let number = NSAttributedString(string: String(line), attributes: [.font: lineNumberFont, .foregroundColor: color])
             let x = origin.x - gutterGap - number.size().width
             number.draw(at: NSPoint(x: x, y: origin.y + baseline - textLift - ascender))

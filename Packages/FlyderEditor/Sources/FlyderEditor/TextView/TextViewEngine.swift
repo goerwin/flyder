@@ -203,5 +203,6 @@ public final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         // Writing Tools scans the whole selection on every selection change (seconds for a
         // select-all in a big file).
         textView.writingToolsBehavior = .none
+        textView.setAccessibilityLabel("Editor")
     }
 }

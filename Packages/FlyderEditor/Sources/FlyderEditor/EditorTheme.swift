@@ -24,9 +24,9 @@ public struct EditorTheme {
         }
     }
 
-    /// Markdown markup ("**", "`", link URLs): dimmer than text so the words stand out, and
-    /// still 4.5:1 on the editor.
-    static let markup = shades(dark: 0x82828A, light: 0x6E6E73)
+    /// Markdown markup ("**", "`", link URLs) and line numbers: dimmer than text so the words
+    /// stand out, and still 4.5:1 on the editor and on the code band.
+    static let markup = shades(dark: 0x8A8A92, light: 0x6E6E73)
     /// Bold Markdown text: full strength, a step above normal text.
     static let strongText = NSColor(name: nil) { $0.isDark ? .white : .black }
     /// Markdown code (F19): warm, and at least 4.5:1 on the window background.
