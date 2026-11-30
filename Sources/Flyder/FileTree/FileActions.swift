@@ -115,7 +115,9 @@ final class FileActions {
         let name = (path as NSString).lastPathComponent
         let inside = isFolder(path) ? "It and everything in it go to the Trash" : "It goes to the Trash"
         run { [self] in
-            guard await dialogs.confirm("Delete \"\(name)\"?", message: "\(inside), where you can restore it.", button: "Delete") else { return }
+            guard await dialogs.confirm(
+                "Move \"\(name)\" to the Trash?", message: "\(inside), where you can restore it.", button: "Move to Trash", key: "d"
+            ) else { return }
             try fileSystem.trash(path)
             onTrashed?(path)
         }
@@ -145,7 +147,7 @@ final class FileActions {
                 let folder = DisplayPath.string(for: (destination as NSString).deletingLastPathComponent, folder: nil)
                 guard await dialogs.confirm(
                     "Replace \"\(existing)\"?", message: "\"\(existing)\" already exists in \"\(folder)\". It goes to the Trash, where you can restore it.",
-                    button: "Replace"
+                    button: "Replace", key: "r"
                 ) else { return }
                 try fileSystem.trash(destination)
             }

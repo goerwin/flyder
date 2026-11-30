@@ -27,7 +27,7 @@ final class FakeDialogs: Dialogs {
         return location
     }
 
-    func confirm(_ title: String, message: String, button: String) async -> Bool {
+    func confirm(_ title: String, message: String, button: String, key: String) async -> Bool {
         asked.append(title)
         return confirms
     }

@@ -11,7 +11,8 @@ protocol Dialogs {
     /// Where to save, starting from `name` in `directory`. Nil: cancelled.
     func saveLocation(name: String, directory: String?) async -> URL?
     /// A destructive action, like Delete: true when `button` was pressed.
-    func confirm(_ title: String, message: String, button: String) async -> Bool
+    /// `key`: with Cmd, presses the button (it's never the default, as it destroys something).
+    func confirm(_ title: String, message: String, button: String, key: String) async -> Bool
     /// A text field holding `initial`, with `selection` selected: what was typed, or nil when cancelled.
     func ask(_ title: String, message: String, initial: String, selection: NSRange, button: String, label: String, width: CGFloat) async -> String?
     func show(_ error: Error)
@@ -60,15 +61,15 @@ final class SheetDialogs: Dialogs {
     }
 
     /// macOS never makes a destructive button the default, so, like Finder's Delete (Cmd+D),
-    /// Cmd and the button's first letter press it.
-    func confirm(_ title: String, message: String, button: String) async -> Bool {
+    /// Cmd and `key` press it.
+    func confirm(_ title: String, message: String, button: String, key: String) async -> Bool {
         guard let window else { return false }
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = message
         let destructive = alert.addButton(withTitle: button)
         destructive.hasDestructiveAction = true
-        destructive.keyEquivalent = String(button.prefix(1)).lowercased()
+        destructive.keyEquivalent = key
         destructive.keyEquivalentModifierMask = .command
         alert.addButton(withTitle: "Cancel")
         return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn
@@ -90,8 +91,12 @@ final class SheetDialogs: Dialogs {
             alert.beginSheetModal(for: window) { response in
                 continuation.resume(returning: response == .alertFirstButtonReturn ? field.stringValue : nil)
             }
-            // Once the sheet is up and the field is being edited.
-            field.currentEditor()?.selectedRange = selection
+            // Once the sheet is up and the field is being edited. A long path shows its end,
+            // where the selected name is.
+            if let editor = field.currentEditor() as? NSTextView {
+                editor.selectedRange = selection
+                editor.scrollRangeToVisible(selection)
+            }
         }
     }
 

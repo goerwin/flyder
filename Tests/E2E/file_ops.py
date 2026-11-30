@@ -43,7 +43,7 @@ check("F26 renaming a folder moves the tabs of files inside it", lambda: title()
 
 keys("draft")  # unsaved changes in new.md
 menu_on("new.md", "Move to Trash")
-check("F26 Move to Trash asks first", lambda: 'Delete "new.md"?' in sheet_text(), sheet_text)
+check("F26 Move to Trash asks first", lambda: 'Move "new.md" to the Trash?' in sheet_text(), sheet_text)
 press("Cancel")
 check("F26 ...and Cancel keeps the file", lambda: os.path.exists(f"{F}/notes/new.md"), lambda: os.listdir(f"{F}/notes"))
 menu_on("new.md", "Move to Trash"); key_code(36); time.sleep(0.6)
@@ -57,7 +57,7 @@ keys("s", "command down")
 check("F26 saving a deleted file recreates it", lambda: os.path.exists(f"{F}/notes/new.md") and "new.md" in tabs(), lambda: tabs())
 
 wait_until(lambda: "new.md" in rows())  # its row comes back; wait, so rows don't shift under the click
-menu_on("renamed.md", "Move to Trash"); press("Delete")
+menu_on("renamed.md", "Move to Trash"); press("Move to Trash")
 check("F26 a trashed file without unsaved changes closes its tab", lambda: tabs() == ["new.md"], lambda: tabs())
 
 open(f"{F}/c.md", "w").write("# c"); sh(CLI, f"{F}/c.md"); time.sleep(0.8)
@@ -85,7 +85,7 @@ move_to("taken.md"); keys("r", "command down"); time.sleep(0.6)  # Cmd+R presses
 check("F26 ...and Replace puts the file in its place", lambda: open(f"{F}/notes/taken.md").read() == "# c" and not os.path.exists(f"{F}/notes/c3.md") and title() == "notes/taken.md - ops", lambda: (os.listdir(f"{F}/notes"), title()))
 
 file_menu("Delete File")
-check("File > Delete File asks first", lambda: 'Delete "taken.md"?' in sheet_text(), sheet_text)
+check("File > Delete File asks first", lambda: 'Move "taken.md" to the Trash?' in sheet_text(), sheet_text)
 keys("d", "command down"); time.sleep(0.6)
 check("File > Delete File trashes the active file and closes its tab", lambda: not os.path.exists(f"{F}/notes/taken.md") and "taken.md" not in tabs(), lambda: tabs())
 
