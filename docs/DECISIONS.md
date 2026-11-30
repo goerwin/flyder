@@ -82,7 +82,7 @@ Measured on 2026-11-28 (cold start, open request -> first window on screen):
 - No replace in folder search.
 - No themes (follows system light/dark), no minimap, line numbers off by default.
 - No spellcheck or text substitutions, to keep typing fast.
-- Sidebar file operations: New File, New Folder, Rename, Duplicate, Move to Trash, Reveal in Finder, Copy Path. No move by path or drag to move yet.
+- Sidebar file operations: New File, New Folder, Rename, Move (by path or by dragging in the tree), Duplicate, Move to Trash, Reveal in Finder, Copy Path.
 - UTF-8 only.
 - Config is a JSON file (`~/.config/flyder/config.json`), no settings window.
 
