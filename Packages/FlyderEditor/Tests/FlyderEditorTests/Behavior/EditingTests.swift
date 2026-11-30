@@ -6,6 +6,13 @@ import XCTest
 /// that each one reaches the editor, is one undo step and leaves the right selection.
 @MainActor
 final class EditingTests: XCTestCase {
+    /// Like Cursor's tabSize: a tab is as wide as an indent, 2 spaces in Markdown and 4 elsewhere.
+    func testATabIsDrawnAsWideAsAnIndent() {
+        func caretX(_ marked: String, markdown: Bool) -> CGFloat? { EditorDriver(marked, markdown: markdown).drawnCaret?.minX }
+        XCTAssertEqual(caretX("\t|x", markdown: true), caretX("  |x", markdown: true))
+        XCTAssertEqual(caretX("\t|x", markdown: false), caretX("    |x", markdown: false))
+    }
+
     // MARK: Undo
 
     func testEachWordDeleteIsItsOwnUndoStep() {

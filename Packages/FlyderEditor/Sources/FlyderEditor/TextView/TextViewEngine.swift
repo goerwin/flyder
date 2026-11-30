@@ -69,20 +69,10 @@ public final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         textView.window?.makeFirstResponder(textView)
     }
 
-    public var highlightsMarkdown: Bool {
-        get { styler != nil }
-        set {
-            guard newValue != (styler != nil), let storage = textView.textStorage else { return }
-            if newValue {
-                styler = MarkdownStyler(storage: storage, base: baseAttributes, theme: theme)
-                styler?.styleAll()
-            } else {
-                styler?.stop()
-                styler = nil
-            }
-            textView.tabWidth = settings.tabWidth(markdown: newValue)
-            textView.isMarkdown = newValue
-        }
+    /// Markdown also has its own default tab width, so changing it restyles the whole text:
+    /// set it before the text when you can.
+    public var highlightsMarkdown = false {
+        didSet { if highlightsMarkdown != oldValue { apply(settings) } }
     }
 
     public var selectedText: String {
@@ -126,8 +116,10 @@ public final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         paragraph.minimumLineHeight = lineHeight
         paragraph.maximumLineHeight = lineHeight
         textView.textLift = ((lineHeight - naturalHeight) / 2).rounded()
+        // A tab is as wide as an indent, like Cursor's tabSize.
+        let tabWidth = settings.tabWidth(markdown: highlightsMarkdown)
         paragraph.tabStops = []
-        paragraph.defaultTabInterval = space * CGFloat(settings.tabWidth ?? 4)
+        paragraph.defaultTabInterval = space * CGFloat(tabWidth)
         baseAttributes = [.font: font, .paragraphStyle: paragraph, .foregroundColor: NSColor.labelColor]
         textView.font = font
         textView.lineNumberFont = .monospacedDigitSystemFont(ofSize: (size * 0.85).rounded(), weight: .regular)
@@ -135,19 +127,20 @@ public final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         textView.caretColor = settings.caretColor ?? theme.accent
         textView.caretWidth = CGFloat(settings.caretWidth)
         textView.scale = CGFloat(settings.scale)
-        textView.tabWidth = settings.tabWidth(markdown: styler != nil)
+        textView.tabWidth = tabWidth
+        textView.isMarkdown = highlightsMarkdown
         textView.defaultParagraphStyle = paragraph
         textView.typingAttributes = baseAttributes
         applyWrap(settings.wrap)
-        // Restyle the current text with the new font.
-        if let storage = textView.textStorage, storage.length > 0 {
-            styler?.isPaused = true
-            storage.setAttributes(baseAttributes, range: NSRange(location: 0, length: storage.length))
-            styler?.isPaused = false
-        }
-        if styler != nil {
-            highlightsMarkdown = false
-            highlightsMarkdown = true
+        // Restyle the current text with the new font, and Markdown with it.
+        styler?.stop()
+        styler = nil
+        if let storage = textView.textStorage {
+            if storage.length > 0 { storage.setAttributes(baseAttributes, range: NSRange(location: 0, length: storage.length)) }
+            if highlightsMarkdown {
+                styler = MarkdownStyler(storage: storage, base: baseAttributes, theme: theme)
+                styler?.styleAll()
+            }
         }
         updateInset()
     }

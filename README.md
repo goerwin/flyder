@@ -37,7 +37,7 @@ Cmd+, opens `~/.config/flyder/config.json`. Add only what you want to change; sa
 | `fontFamily` | the system's monospaced font | a name, like `"Menlo"` | The editor's font. |
 | `fontSize` | `15` | 6-72 | The editor's font size, in points. Cmd+= and Cmd+- zoom on top of it. |
 | `wrap` | `true` | `true`, `false` | Wraps long lines at the window's edge. Option+Z toggles it. |
-| `tabWidth` | 2 in Markdown, 4 elsewhere | 1-16 | Spaces per indent. Files that are already indented keep their own. |
+| `tabWidth` | 2 in Markdown, 4 elsewhere | 1-16 | Spaces per indent, and how wide a tab is drawn. Files that are already indented keep their own. |
 | `lineNumbers` | `false` | `true`, `false` | Shows line numbers. |
 | `caretColor` | the accent | `"#7c83ff"`, or `{ "light": "#4f56d9", "dark": "#7c83ff" }` | The caret's color. |
 | `caretWidth` | `2` | 1-8 | The caret's width, in points. |

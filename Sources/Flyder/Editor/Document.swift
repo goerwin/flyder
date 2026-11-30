@@ -37,9 +37,11 @@ final class Document {
         if unsaved != nil, backup != nil { backedUpVersion = version }
         savedLength = file.text.utf16.count
         engine.apply(editor.settings)
-        engine.text = (unsaved ?? file).text
+        let text = (unsaved ?? file).text
+        // Before the text: turning highlighting on restyles the whole text.
+        updateHighlighting(length: text.utf16.count)
+        engine.text = text
         isDirty = unsaved != nil
-        updateHighlighting()
         engine.onTextChange = { [weak self] in
             guard let self else { return }
             version += 1
@@ -68,8 +70,8 @@ final class Document {
     private(set) var isTooLargeToHighlight = false
 
     /// Markdown files are highlighted (F19), other files are plain text.
-    private func updateHighlighting() {
-        isTooLargeToHighlight = isMarkdown && engine.textLength > Self.highlightLimit
+    private func updateHighlighting(length: Int? = nil) {
+        isTooLargeToHighlight = isMarkdown && (length ?? engine.textLength) > Self.highlightLimit
         engine.highlightsMarkdown = isMarkdown && !isTooLargeToHighlight
     }
 

@@ -23,7 +23,7 @@ extension Config {
         .number("fontSize", \.editor.fontSize, in: fontSizes, "The editor's font size, in points. Cmd+= and Cmd+- zoom on top of it."),
         .bool("wrap", \.editor.wrap, "Wraps long lines at the window's edge. Option+Z toggles it."),
         .wholeNumber("tabWidth", \.editor.tabWidth, in: 1...16, default: "2 in Markdown, 4 elsewhere",
-                     "Spaces per indent. Files that are already indented keep their own."),
+                     "Spaces per indent, and how wide a tab is drawn. Files that are already indented keep their own."),
         .bool("lineNumbers", \.editor.lineNumbers, "Shows line numbers."),
         .color("caretColor", \.editor.caretColor, default: "the accent", "The caret's color."),
         .number("caretWidth", \.editor.caretWidth, in: 1...8, "The caret's width, in points."),
