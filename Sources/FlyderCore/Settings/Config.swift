@@ -115,7 +115,9 @@ extension Config {
         do {
             json = try JSONSerialization.jsonObject(with: data)
         } catch {
-            let detail = (error as NSError).userInfo[NSDebugDescriptionErrorKey] as? String
+            // Foundation writes "Unexpected end of file during JSON parse. around line 1, column 16."
+            let detail = ((error as NSError).userInfo[NSDebugDescriptionErrorKey] as? String)?
+                .replacingOccurrences(of: ". around line", with: ", around line")
             throw ConfigError(message: "It isn't valid JSON" + (detail.map { ": \($0)" } ?? "."))
         }
         guard let values = json as? [String: Any] else { throw ConfigError(message: "It must be a JSON object: { ... }.") }

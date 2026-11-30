@@ -35,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         NSApp.mainMenu = MainMenu.make(delegate: self)
         settings.onChange = { [weak self] zoomChanged in self?.settingsDidChange(zoomChanged: zoomChanged) }
         settings.showError = { [weak self] in self?.showConfigError($0) }
+        settings.errorFixed = { [weak self] in self?.dismissConfigError() }
         // Before any window: the font size shapes the first frame.
         settings.load()
         loadSession()
@@ -289,15 +290,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         scheduleSave()
     }
 
+    /// The config error on screen, if any: a newer error replaces it, and fixing the file closes it.
+    private var configErrorAlert: NSAlert?
+
     private func showConfigError(_ error: ConfigError) {
+        dismissConfigError()
         let alert = NSAlert()
         alert.messageText = "Flyder couldn't use config.json"
         alert.informativeText = error.message + "\n\nThe last working settings stay in use."
+        configErrorAlert = alert
         if let window = activeWindow?.window, window.isVisible {
-            alert.beginSheetModal(for: window)
+            alert.beginSheetModal(for: window) { [weak self, weak alert] _ in
+                if self?.configErrorAlert === alert { self?.configErrorAlert = nil }
+            }
         } else {
             alert.runModal()
+            configErrorAlert = nil
         }
+    }
+
+    private func dismissConfigError() {
+        guard let alert = configErrorAlert else { return }
+        configErrorAlert = nil
+        alert.window.sheetParent?.endSheet(alert.window)
     }
 
     // MARK: Zoom and wrap (F24)

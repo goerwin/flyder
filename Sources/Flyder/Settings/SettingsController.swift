@@ -18,6 +18,8 @@ final class SettingsController {
     /// What the windows use changed. `zoomChanged`: the window zoom changed, which rebuilds them.
     var onChange: ((_ zoomChanged: Bool) -> Void)?
     var showError: ((ConfigError) -> Void)?
+    /// The config file works again after an error: the error shown is out of date.
+    var errorFixed: (() -> Void)?
 
     private var stamp: FileStamp?
     private let shortcuts = ShortcutOverrides()
@@ -49,6 +51,7 @@ final class SettingsController {
     private func read(atLaunch: Bool) {
         switch ConfigFile.load() {
         case .success(let loaded):
+            if !atLaunch { errorFixed?() }
             guard atLaunch || loaded != config else { return }
             let zoomChanged = loaded.windowZoom != config.windowZoom
             let loginChanged = loaded.launchAtLogin != config.launchAtLogin

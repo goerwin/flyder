@@ -32,6 +32,7 @@ final class ConfigTests: XCTestCase {
 
     func testMistakesGetPlainMessages() {
         XCTAssertEqual(error(#"{"fontSize": 15"#)?.hasPrefix("It isn't valid JSON"), true)
+        XCTAssertEqual(error(#"{"fontSize": tru"#)?.contains(". around"), false, "one sentence: \(error(#"{"fontSize": tru"#) ?? "")")
         XCTAssertNil(error(#"{"fontSize": 15,}"#), "a trailing comma is forgiven")
         XCTAssertEqual(error("[1]"), "It must be a JSON object: { ... }.")
         XCTAssertEqual(error(#"{"fontsize": 15}"#), #"Unknown setting "fontsize"."#)
