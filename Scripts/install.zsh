@@ -8,7 +8,7 @@ bin_dir="$HOME/.local/bin"
 
 source "${DOTFILES_DIR:-$HOME/Projects/dotfiles}/lib/install-mac.zsh"
 MAC_APP_NAME="Flyder"
-MAC_SOURCE_APP="$project_root/build/Flyder.app"
+MAC_SOURCE_APP="$project_root/.build/app/Flyder.app"
 mac_install_app
 
 mkdir -p "$bin_dir"

@@ -4,7 +4,7 @@
 set -euo pipefail
 
 FLYDER_ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-APP="$FLYDER_ROOT_DIR/build/Flyder.app/Contents/MacOS/Flyder"
+APP="$FLYDER_ROOT_DIR/.build/app/Flyder.app/Contents/MacOS/Flyder"
 README="$FLYDER_ROOT_DIR/README.md"
 COMMANDS="$FLYDER_ROOT_DIR/docs/COMMANDS.md"
 

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 FLYDER_ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-FLYDER_BASELINE_APP="$FLYDER_ROOT_DIR/build/BenchBaseline.app"
+FLYDER_BASELINE_APP="$FLYDER_ROOT_DIR/.build/app/BenchBaseline.app"
 
 "$FLYDER_ROOT_DIR/Scripts/build-app.sh" release
 FLYDER_BUILD_BIN_DIR="$(swift build --package-path "$FLYDER_ROOT_DIR" --configuration release --show-bin-path)"
@@ -22,6 +22,6 @@ cp "$FLYDER_BUILD_BIN_DIR/BenchBaseline" "$FLYDER_BASELINE_APP/Contents/MacOS/"
     "$FLYDER_BASELINE_APP/Contents/Info.plist" >/dev/null
 /usr/bin/codesign --force --sign - "$FLYDER_BASELINE_APP"
 
-"$FLYDER_BUILD_BIN_DIR/FlyderBench" "$FLYDER_ROOT_DIR/build/Flyder.app" "$FLYDER_BASELINE_APP"
-"$FLYDER_BUILD_BIN_DIR/SearchBench" "$FLYDER_ROOT_DIR/build/Flyder.app/Contents/MacOS"
-"$FLYDER_BUILD_BIN_DIR/SwitchBench" "$FLYDER_ROOT_DIR/build/Flyder.app"
+"$FLYDER_BUILD_BIN_DIR/FlyderBench" "$FLYDER_ROOT_DIR/.build/app/Flyder.app" "$FLYDER_BASELINE_APP"
+"$FLYDER_BUILD_BIN_DIR/SearchBench" "$FLYDER_ROOT_DIR/.build/app/Flyder.app/Contents/MacOS"
+"$FLYDER_BUILD_BIN_DIR/SwitchBench" "$FLYDER_ROOT_DIR/.build/app/Flyder.app"

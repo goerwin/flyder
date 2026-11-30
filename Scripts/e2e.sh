@@ -27,7 +27,7 @@ run_suite() {
     python3 -I "$FLYDER_ROOT_DIR/Tests/E2E/Support/watchdog.py" > "$log" &
     local watchdog=$!
     local result=0
-    python3 -I "$1" "$FLYDER_ROOT_DIR/build/Flyder.app" "$FLYDER_E2E_DIR" || result=1
+    python3 -I "$1" "$FLYDER_ROOT_DIR/.build/app/Flyder.app" "$FLYDER_E2E_DIR" || result=1
     kill "$watchdog"; wait "$watchdog" 2>/dev/null || true
     if [ "$result" -ne 0 ]; then
         printf -- '-- seen during the suite:\n'; sed 's/^/   /' "$log"

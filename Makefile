@@ -13,7 +13,7 @@ EDITOR_SPM_ARGS = --package-path "$(CURDIR)/Packages/FlyderEditor" $(SPM_OPTIONS
 
 help:
 	@printf '%s\n' \
-		'make build    Build build/Flyder.app (release)' \
+		'make build    Build .build/app/Flyder.app (release)' \
 		'make run      Quit, rebuild (debug), and launch the app' \
 		'make install  Install Flyder.app in /Applications and the flyder CLI' \
 		'make test     Run the Swift test suites (app and editor)' \
@@ -55,4 +55,4 @@ docs:
 	Scripts/docs.sh
 
 clean:
-	rm -rf .build build dist
+	rm -rf .build dist

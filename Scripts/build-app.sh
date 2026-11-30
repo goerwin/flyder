@@ -3,7 +3,7 @@ set -euo pipefail
 
 FLYDER_ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 FLYDER_BUILD_CONFIGURATION="${1:-release}"
-FLYDER_APP_BUNDLE="$FLYDER_ROOT_DIR/build/Flyder.app"
+FLYDER_APP_BUNDLE="$FLYDER_ROOT_DIR/.build/app/Flyder.app"
 FLYDER_MODULE_CACHE="$FLYDER_ROOT_DIR/.build/module-cache"
 FLYDER_SPM_ARGS=(
     --package-path "$FLYDER_ROOT_DIR"
