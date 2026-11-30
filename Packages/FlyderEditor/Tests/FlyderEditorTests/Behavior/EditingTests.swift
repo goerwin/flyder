@@ -55,6 +55,67 @@ final class EditingTests: XCTestCase {
         XCTAssertEqual(editor.text, "one\nthree\nthree", "each command is one undo step")
     }
 
+    // MARK: Copy and paste
+
+    func testCopyWithNothingSelectedCopiesTheLineAndPastesItAbove() {
+        let editor = EditorDriver("one\nt|wo")
+        editor.choose(#selector(NSText.copy(_:)))
+        editor.press("down")
+        editor.choose(#selector(NSText.paste(_:)))
+        XCTAssertEqual(editor.state, "one\ntwo\ntwo|", "the caret was at the end, past the last line")
+        editor.undo()
+        XCTAssertEqual(editor.text, "one\ntwo")
+    }
+
+    func testPastingACopiedLineKeepsTheCaretOnItsText() {
+        let editor = EditorDriver("o|ne\ntwo")
+        editor.choose(#selector(NSText.copy(_:)))
+        editor.press("down")
+        editor.choose(#selector(NSText.paste(_:)))
+        XCTAssertEqual(editor.state, "one\none\nt|wo")
+    }
+
+    func testCopyingASelectionPastesItAtTheCaret() {
+        let editor = EditorDriver("^on|e\ntwo")
+        editor.choose(#selector(NSText.copy(_:)))
+        editor.press("down")
+        editor.choose(#selector(NSText.paste(_:)))
+        XCTAssertEqual(editor.state, "one\ntwon|o")
+    }
+
+    func testCutAndCopyAreOnWithNothingSelected() {
+        let editor = EditorDriver("o|ne")
+        XCTAssertTrue(editor.isEnabled(#selector(NSText.copy(_:))))
+        XCTAssertTrue(editor.isEnabled(#selector(NSText.cut(_:))))
+    }
+
+    func testCutWithNothingSelectedCutsTheLineAndPastesItAbove() {
+        let editor = EditorDriver("one\nt|wo\nthree")
+        editor.choose(#selector(NSText.cut(_:)))
+        XCTAssertEqual(editor.state, "one\n|three")
+        editor.choose(#selector(NSText.paste(_:)))
+        XCTAssertEqual(editor.state, "one\ntwo\n|three")
+        editor.undo()
+        editor.undo()
+        XCTAssertEqual(editor.text, "one\ntwo\nthree", "cutting is one undo step")
+    }
+
+    func testCuttingTheLastLineTakesTheLineBreakBeforeIt() {
+        let editor = EditorDriver("one\nt|wo")
+        editor.choose(#selector(NSText.cut(_:)))
+        XCTAssertEqual(editor.text, "one")
+        editor.choose(#selector(NSText.paste(_:)))
+        XCTAssertEqual(editor.text, "two\none")
+    }
+
+    func testCuttingASelectionPastesItAtTheCaret() {
+        let editor = EditorDriver("^on|e two")
+        editor.choose(#selector(NSText.cut(_:)))
+        editor.press("cmd+right")
+        editor.choose(#selector(NSText.paste(_:)))
+        XCTAssertEqual(editor.state, "e twoon|")
+    }
+
     func testALineCommandRightAfterTypingIsAnUndoStepOfItsOwn() {
         let editor = EditorDriver("one\ntwo|")
         editor.type("x")

@@ -1,6 +1,7 @@
 """End-to-end check of what the editor needs the app or the real screen for: find and replace (the
-find bar), keeping the caret in view while it moves, and no leftover selection drawn. Everything
-else the editor does is in its package's tests (see docs/UI_TESTS.md).
+find bar), cutting and copying a line (the real clipboard), keeping the caret in view while it
+moves, and no leftover selection drawn. Everything else the editor does is in its package's tests
+(see docs/UI_TESTS.md).
 Usage: python3 <script> <Flyder.app> <work dir>."""
 import os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
@@ -38,6 +39,17 @@ click_on('first button of group 2 of scroll area 1 of front window whose descrip
 check("Cmd+Option+F replaces in the file, like VS Code", lambda: text() == "cow cow dog", lambda: text())
 
 code(53)  # close the replace bar so keys reach the editor
+def clipboard(): return subprocess.run(["pbpaste"], capture_output=True, text=True).stdout
+saved_clipboard = clipboard()
+load("one\ntwo")
+code(126, "command down"); code(124)  # on "one", after its first letter
+keys("c", "command down"); keys("v", "command down")
+check("Cmd+C with nothing selected copies the line, and Cmd+V pastes it above, like VS Code",
+      lambda: text() == "one\none\ntwo" and selection() == (5, 0), lambda: (text(), selection()))
+keys("x", "command down")
+check("Cmd+X with nothing selected cuts the line", lambda: text() == "one\ntwo" and clipboard() == "one\n", lambda: (text(), clipboard()))
+subprocess.run(["pbcopy"], input=saved_clipboard, text=True)
+
 LINES = "".join(f"line {i}\n" for i in range(300))
 load(LINES)
 def place(offset):

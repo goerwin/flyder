@@ -36,6 +36,7 @@ final class EditorDriver {
         let anchor = anchor ?? head
         engine.text = text
         engine.focus()
+        (textView as! EditorTextView).pasteboard = NSPasteboard.withUniqueName()
         // The anchor first, so the editor knows which end of the selection moves.
         textView.setSelectedRange(NSRange(location: anchor, length: 0))
         textView.setSelectedRange(NSRange(location: min(anchor, head), length: abs(head - anchor)))
@@ -80,6 +81,11 @@ final class EditorDriver {
 
     func choose(_ action: Selector, times count: Int) {
         for _ in 0..<count { choose(action) }
+    }
+
+    /// Whether the menu item for `action` is on.
+    func isEnabled(_ action: Selector) -> Bool {
+        textView.validateUserInterfaceItem(NSMenuItem(title: "", action: action, keyEquivalent: ""))
     }
 
     func undo() { choose(Selector(("undo:"))) }

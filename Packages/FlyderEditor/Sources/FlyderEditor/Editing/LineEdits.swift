@@ -86,6 +86,21 @@ enum LineEdits {
         )
     }
 
+    /// Cmd+C with nothing selected copies the caret's line, always ending in a newline.
+    static func copiedLine(at caret: Int, in text: String) -> String {
+        let string = text as NSString
+        let line = string.substring(with: string.lineRange(for: NSRange(location: caret, length: 0)))
+        return line.hasSuffix("\n") ? line : line + "\n"
+    }
+
+    /// Cmd+V of a copied line with nothing selected: puts it above the caret's line, and the
+    /// caret stays on the same text, like VS Code.
+    static func pasteLine(_ line: String, at caret: Int, in text: String) -> TextEdit {
+        let start = (text as NSString).lineRange(for: NSRange(location: caret, length: 0)).location
+        let length = (line as NSString).length
+        return TextEdit(range: NSRange(location: start, length: 0), text: line, selection: NSRange(location: caret + length, length: 0))
+    }
+
     /// Cmd+L: selects the whole lines; pressing it again adds the next line.
     static func selectLine(_ selection: NSRange, in text: String) -> NSRange {
         let string = text as NSString

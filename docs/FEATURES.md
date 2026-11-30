@@ -156,6 +156,7 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
   - Shift moves the selection's moving end (keyboard or mouse), and the caret is drawn there, so a selection shows which way it grows.
 - [ ] Indentation follows the file, like VS Code's detection (first 10,000 lines): tabs if most indented lines use tabs, else the file's most common indent step. Files without indentation use 2 spaces in Markdown and 4 elsewhere (`tabWidth` overrides both). Tab inserts one level; with several lines selected, Tab / Shift+Tab indent / outdent them (empty lines are skipped).
 - [ ] Line commands: Cmd+] / Cmd+[ indent / outdent, Cmd+Shift+K delete line, Option+Shift+Up/Down copy line up/down, Cmd+L select line (again: the next one too), Cmd+Enter / Cmd+Shift+Enter insert a line below / above with the same indentation. Each is one undo step.
+- [ ] Cmd+C / Cmd+X with nothing selected copy / cut the whole line, with its line break. Pasting it with nothing selected puts it above the caret's line, and the caret stays on its text.
 - [ ] Enter keeps the line's indentation. In Markdown, lists, tasks and quotes continue ("- ", "2. ", "- [ ] ", "> "), and Enter on an empty item removes its marker, ending the list.
 
 ### F22 - File handling

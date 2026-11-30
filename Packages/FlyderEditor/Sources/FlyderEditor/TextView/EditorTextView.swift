@@ -768,6 +768,47 @@ final class EditorTextView: NSTextView, EditorActions {
     @objc func insertLineBelow(_ sender: Any?) { apply(LineEdits.insertLine(selectedRange(), in: string, below: true)) }
     @objc func insertLineAbove(_ sender: Any?) { apply(LineEdits.insertLine(selectedRange(), in: string, below: false)) }
 
+    // MARK: Cut, copy and paste lines, like VS Code
+
+    /// Where Cut, Copy and Paste go: tests use their own, to leave the clipboard alone.
+    var pasteboard = NSPasteboard.general
+
+    /// Cmd+C with nothing selected copies the whole line.
+    override func copy(_ sender: Any?) {
+        pasteboard.clearContents()
+        let selection = selectedRange()
+        guard selection.length == 0 else { return _ = writeSelection(to: pasteboard, types: writablePasteboardTypes) }
+        pasteboard.declareTypes([.string, .flyderLine], owner: nil)
+        pasteboard.setString(LineEdits.copiedLine(at: selection.location, in: string), forType: .string)
+        pasteboard.setData(Data(), forType: .flyderLine)
+    }
+
+    /// Cmd+X with nothing selected cuts the whole line.
+    override func cut(_ sender: Any?) {
+        guard isEditable else { return }
+        let selection = selectedRange()
+        copy(sender)
+        if selection.length > 0 { return delete(sender) }
+        apply(LineEdits.delete(selection, in: string))
+    }
+
+    /// Pasting a line copied (or cut) that way, with nothing selected, puts it above the caret's line.
+    override func paste(_ sender: Any?) {
+        let selection = selectedRange()
+        guard selection.length == 0, pasteboard.types?.contains(.flyderLine) == true,
+              let line = pasteboard.string(forType: .string) else { return _ = readSelection(from: pasteboard) }
+        apply(LineEdits.pasteLine(line, at: selection.location, in: string))
+    }
+
+    /// AppKit turns Cut and Copy off when nothing is selected.
+    override func validateUserInterfaceItem(_ item: NSValidatedUserInterfaceItem) -> Bool {
+        switch item.action {
+        case #selector(copy(_:)): true
+        case #selector(cut(_:)): isEditable
+        default: super.validateUserInterfaceItem(item)
+        }
+    }
+
     /// Cmd+L, like VS Code: selects the whole line, and the next one on each press.
     override func selectLine(_ sender: Any?) {
         scrollingSmoothly { setSelectedRange(LineEdits.selectLine(selectedRange(), in: string)) }
@@ -993,4 +1034,9 @@ private final class CaretView: NSView {
         blink.fillMode = .backwards
         layer.add(blink, forKey: "blink")
     }
+}
+
+extension NSPasteboard.PasteboardType {
+    /// Marks a whole line copied with nothing selected, so pasting it goes above the caret's line.
+    static let flyderLine = NSPasteboard.PasteboardType("com.goerwin.Flyder.line")
 }
