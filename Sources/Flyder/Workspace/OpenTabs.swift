@@ -122,10 +122,20 @@ final class OpenTabs {
         // Stamped before reading, so a change made meanwhile is caught by the next check.
         let stamp = fileSystem.stamp(of: path)
         let content = try load(path, kept: unsavedFiles.byPath[path])
+        let blank = blankUntitledTab
         let tab = list.open(path: path, preview: preview)
         states[tab.id] = State(stamp: stamp)
         setContent(content, for: tab.id)
+        // Like VS Code: an empty Untitled tab that was never typed in gives its place to the file.
+        if let blank { close(blank) }
         return tab
+    }
+
+    /// The active tab, if it's Untitled, empty and never edited.
+    private var blankUntitledTab: UUID? {
+        guard let tab = list.active, tab.path == nil, let document = document(tab.id),
+              !document.isDirty, document.engine.textLength == 0 else { return nil }
+        return tab.id
     }
 
     @discardableResult

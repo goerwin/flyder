@@ -43,6 +43,20 @@ final class OpenTabsTests: XCTestCase {
         XCTAssertEqual(document.url?.path, kept, "saving recreates the file")
     }
 
+    func testOpeningAFileReplacesABlankUntitledTabButNotOneWithText() throws {
+        let fixture = try Fixture(self)
+        let tabs = fixture.restore(TabList())
+        tabs.openUntitled()
+        let a = try tabs.open(path: try fixture.write("a", to: "a.md"))
+        XCTAssertEqual(tabs.list.tabs.map(\.id), [a.id], "the blank Untitled tab gave its place")
+
+        let untitled = tabs.openUntitled()
+        guard case .document(let document, _) = tabs.show(untitled.id) else { return XCTFail("not shown") }
+        document.engine.text = "draft"
+        let b = try tabs.open(path: try fixture.write("b", to: "b.md"))
+        XCTAssertEqual(tabs.list.tabs.map(\.id), [a.id, untitled.id, b.id], "an Untitled tab with text stays")
+    }
+
     func testUnsavedTextStillShowsWhenItsFileIsNoLongerText() throws {
         let fixture = try Fixture(self)
         let path = fixture.path("a.md")
