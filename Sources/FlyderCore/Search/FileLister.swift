@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Lists the files of a folder (port). Paths are relative to the folder.
 public protocol FileLister: Sendable {
@@ -73,6 +74,7 @@ enum ProcessRunner {
             process.standardError = errors
             process.standardInput = input == nil ? FileHandle.nullDevice : stdin
             try process.run()
+            let errorData = PipeDrain(errors)
             if let input {
                 // Written on another thread so a large input can't block reading the output.
                 DispatchQueue.global().async {
@@ -81,12 +83,34 @@ enum ProcessRunner {
                 }
             }
             let data = output.fileHandleForReading.readDataToEndOfFile()
-            let errorData = errors.fileHandleForReading.readDataToEndOfFile()
             process.waitUntilExit()
             guard process.terminationStatus <= 1 else {
-                throw Failure(status: process.terminationStatus, message: String(decoding: errorData, as: UTF8.self))
+                throw Failure(status: process.terminationStatus, message: String(decoding: errorData.wait(), as: UTF8.self))
             }
             return String(decoding: data, as: UTF8.self)
         }.value
+    }
+}
+
+/// Reads a pipe to its end on another thread, so a process that writes a lot to it (like
+/// `rg`, one line per folder it can't read) never stops on a full pipe while its other
+/// output is being read. Start it once the process runs.
+final class PipeDrain: Sendable {
+    private let data = Mutex(Data())
+    private let done = DispatchGroup()
+
+    init(_ pipe: Pipe) {
+        done.enter()
+        DispatchQueue.global().async { [self] in
+            let read = pipe.fileHandleForReading.readDataToEndOfFile()
+            data.withLock { $0 = read }
+            done.leave()
+        }
+    }
+
+    /// Everything written to the pipe, once the process has closed it.
+    func wait() -> Data {
+        done.wait()
+        return data.withLock { $0 }
     }
 }

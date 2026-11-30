@@ -34,6 +34,16 @@ final class ContentSearchTests: XCTestCase {
         }
     }
 
+    func testASearchFinishesInAFolderWithManyFoldersItCantRead() async throws {
+        try addUnreadableFolders(to: folder, in: self)
+        let searcher = RipgrepContentSearcher(executable: try vendoredRipgrep())
+        let path: String = folder.path
+        let results = try await finishing(within: 10) {
+            try await searcher.search(SearchOptions(text: "milk"), in: path, unsaved: [:], limit: 100)
+        }
+        XCTAssertEqual(results.files.map(\.path), ["notes/todo.md"])
+    }
+
     func testUnsavedTextIsSearchedInsteadOfTheFileOnDisk() async throws {
         let results = try await search(SearchOptions(text: "milk"), unsaved: ["readme.md": "draft\nmore milk\n", "notes/todo.md": "no match now\n"])
         XCTAssertEqual(results.files.map(\.path), ["readme.md"], "todo.md's unsaved text has no match, so its disk copy isn't used")

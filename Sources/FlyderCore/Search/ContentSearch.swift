@@ -155,6 +155,7 @@ public struct RipgrepContentSearcher: ContentSearcher {
         return try await withTaskCancellationHandler {
             try await Task.detached {
                 try box.start()
+                let errorData = PipeDrain(errors)
                 if let input, let writer = inputPipe?.fileHandleForWriting {
                     // Written on another thread, so a big input can't block reading the output.
                     Thread.detachNewThread {
@@ -181,7 +182,7 @@ public struct RipgrepContentSearcher: ContentSearcher {
                         }
                     }
                 }
-                let errorText = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+                let errorText = String(decoding: errorData.wait(), as: UTF8.self)
                 box.process.waitUntilExit()
                 try Task.checkCancellation()
                 // Status 2 with no matches means a real error, like an invalid regex.

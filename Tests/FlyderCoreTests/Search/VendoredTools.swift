@@ -28,3 +28,37 @@ func makeFolder(_ files: [String: String]) throws -> URL {
     }
     return folder
 }
+
+/// Adds folders that can't be read to `folder`: `rg` reports each one on standard error,
+/// together more than a pipe holds. They're made readable again when the test ends.
+func addUnreadableFolders(to folder: URL, count: Int = 1500, in test: XCTestCase) throws {
+    for index in 0..<count {
+        let locked = folder.appending(path: "locked/folder-that-cannot-be-read-\(index)")
+        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+    }
+    test.addTeardownBlock {
+        for index in 0..<count {
+            let locked = folder.appending(path: "locked/folder-that-cannot-be-read-\(index)").path
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked)
+        }
+    }
+}
+
+/// `work`'s result, or an error if it takes over `seconds` (instead of a test that never ends).
+func finishing<T: Sendable>(within seconds: Double, _ work: @escaping @Sendable () async throws -> T) async throws -> T {
+    let done = XCTestExpectation(description: "finished")
+    let task = Task {
+        defer { done.fulfill() }
+        return try await work()
+    }
+    guard await XCTWaiter().fulfillment(of: [done], timeout: seconds) == .completed else {
+        task.cancel()
+        throw TimedOut(seconds: seconds)
+    }
+    return try await task.value
+}
+
+struct TimedOut: Error {
+    let seconds: Double
+}
