@@ -10,23 +10,22 @@ final class FolderSearch {
 
     let view = SearchPanelView()
     private let searcher: ContentSearcher
-    /// Changes when the folder is renamed or moved outside Flyder (F23).
-    var folder: String
-    /// Also search gitignored files (F32).
-    var includeIgnored = false
+    /// The window's folder, and whether to search gitignored files too (F32).
+    private let index: FolderIndex
     /// Open files with unsaved changes (relative path -> text), searched instead of the disk.
     var unsavedFiles: () -> [String: String] = { [:] }
     private var task: Task<Void, Never>?
 
-    init(searcher: ContentSearcher, folder: String) {
+    init(searcher: ContentSearcher, index: FolderIndex) {
         self.searcher = searcher
-        self.folder = folder
+        self.index = index
         view.onSearch = { [weak self] options in self?.search(options) }
     }
 
     private func search(_ options: SearchOptions) {
         var options = options
-        options.includeIgnored = includeIgnored
+        options.includeIgnored = index.includeIgnored
+        let folder = index.folder
         task?.cancel()
         guard !options.text.isEmpty else {
             view.show(SearchResults())

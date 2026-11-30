@@ -49,7 +49,6 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         didSet {
             tabs.editor = config.editor
             fileTree?.index.includeIgnored = config.includeIgnoredFiles
-            folderSearch?.includeIgnored = config.includeIgnoredFiles
             workspaceView.showStatusBar(config.statusBar)
             if config.appearance != oldValue.appearance {
                 applyAppearance()
@@ -239,7 +238,6 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         case .moved(let source):
             // The window follows its folder: title, tree, tabs, search and session.
             fileTree?.folderDidMove(to: checked.folder)
-            folderSearch?.folder = checked.folder
             fileTree?.setFolderGone(false)
             didMove(source, to: checked.folder)
         case .goneChanged:
@@ -281,8 +279,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     }
 
     private func makeFolderSearch(in index: FolderIndex) -> FolderSearch {
-        let search = FolderSearch(searcher: searcher, folder: index.folder)
-        search.includeIgnored = config.includeIgnoredFiles
+        let search = FolderSearch(searcher: searcher, index: index)
         // Only files the search covers: the folder index skips gitignored ones like rg does.
         search.unsavedFiles = { [weak self, index] in
             guard let self else { return [:] }
