@@ -50,7 +50,9 @@ final class FileFinderTests: XCTestCase {
         XCTAssertEqual(highlighted.lowercased(), "readme")
     }
 
-    func testFiftyThousandPathsSearchWithinAFrame() {
+    func testFiftyThousandPathsSearchWithinAFrame() throws {
+        // Shared CI machines are too slow and noisy for timings; `make test-release` and `make bench` check them locally.
+        try XCTSkipIf(ProcessInfo.processInfo.environment["CI"] != nil, "Timing isn't reliable on CI")
         let many = (0..<50_000).map { "folder\($0 % 97)/sub\($0 % 13)/file-\($0).md" }
         let start = Date()
         _ = FileFinder().search("sub7 file-4242", in: many)
