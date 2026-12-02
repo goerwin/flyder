@@ -8,6 +8,10 @@ public protocol FileSystem: Sendable {
     func currentPath(of stamp: FileStamp) -> String?
     /// What's directly inside a folder (empty if it can't be read).
     func contents(of folder: String) -> [DirectoryEntry]
+    /// A file's bytes. Takes seconds when `needsDownload`.
+    func read(_ path: String) throws -> Data
+    /// Kept only in iCloud: reading it downloads it first.
+    func needsDownload(_ path: String) -> Bool
     /// Creates an empty file. Fails if something already exists there.
     func createFile(at path: String) throws
     /// Creates an empty folder. Fails if something already exists there.
@@ -39,6 +43,16 @@ public struct LocalFileSystem: FileSystem {
         return urls.map { url in
             DirectoryEntry(name: url.lastPathComponent, isFolder: (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true)
         }
+    }
+
+    /// A plain read, never memory-mapped: mapping a file in iCloud Drive blocked for up to a second.
+    public func read(_ path: String) throws -> Data {
+        try Data(contentsOf: URL(fileURLWithPath: path))
+    }
+
+    public func needsDownload(_ path: String) -> Bool {
+        var info = stat()
+        return stat(path, &info) == 0 && info.st_flags & UInt32(SF_DATALESS) != 0
     }
 
     public func currentPath(of stamp: FileStamp) -> String? {

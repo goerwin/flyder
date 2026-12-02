@@ -58,7 +58,7 @@ final class FileTreeController {
 
     private func open(_ relative: String, preview: Bool) {
         let clickTime = SwitchBenchmark.eventTime
-        defer { SwitchBenchmark.markShown(since: clickTime) }
+        defer { SwitchBenchmark.markShown(relative, since: clickTime) }
         do {
             try open?(absolute(relative), preview)
             // A single click previews and keeps the keyboard in the tree, like VS Code.

@@ -166,6 +166,7 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 - [ ] Existing line endings (LF / CRLF) are kept on save.
 - [ ] Binary files are refused with a clear message.
 - [ ] Markdown files over 5 MB open with highlighting off, and the status bar says "Highlighting off (large file)". Highlighting costs ~0.7 s of background work and ~26 MB of memory per MB.
+- [ ] A file kept only in iCloud opens without freezing the window: its tab and sidebar row show right away, the editor says "Loading..." while it downloads, and the text shows when it's there. A line asked for (Cmd+P "name:12", folder search) is shown then.
 
 ### F23 - External changes
 - [ ] A clean tab reloads silently when the file changes on disk and keeps the cursor near its position.

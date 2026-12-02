@@ -122,6 +122,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         tabs.onSelectionChange = { [weak self] id in
             if self?.tabs.list.activeID == id { self?.updateStatusBar() }
         }
+        tabs.onLoad = { [weak self] in self?.didLoad($0, error: $1) }
         workspaceView.showStatusBar(config.statusBar)
         applyAppearance()
         setUpFileTree()
@@ -464,6 +465,9 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     private var activeDocument: Document? { tabs.list.activeID.flatMap(tabs.document) }
 
     private let emptyEditor = EmptyEditorView()
+    private let loadingView = LoadingView()
+    /// Where to go in a tab still loading, once its text is there (Cmd+P "name:12", folder search).
+    private var pendingReveal: (id: UUID, line: Int, characters: Range<Int>)?
 
     /// What a window without tabs suggests, with the shortcuts the menus have now (the config can change them).
     private var emptyHints: [EmptyEditorView.Hint] {
@@ -487,6 +491,9 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         case .unsupported(let view):
             workspaceView.showEditor(view)
             window?.makeFirstResponder(view)
+        case .loading:
+            workspaceView.showEditor(loadingView)
+            window?.makeFirstResponder(loadingView)
         case .document(let document, let restored):
             workspaceView.showEditor(document.engine.view)
             // After it's in the window: scrolling needs its size.
@@ -502,9 +509,27 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         refresh()
     }
 
-    /// Selects `characters` on `line` of the active file (past the end: the last line).
+    /// Selects `characters` on `line` of the active file (past the end: the last line), now or
+    /// once it has loaded.
     private func reveal(line: Int, characters: Range<Int> = 0..<0) {
-        activeDocument?.engine.reveal(line: line, characters: characters)
+        guard let document = activeDocument else {
+            pendingReveal = tabs.list.activeID.map { ($0, line, characters) }
+            return
+        }
+        document.engine.reveal(line: line, characters: characters)
+    }
+
+    /// A tab read in the background is ready, or couldn't be read and was closed.
+    private func didLoad(_ id: UUID, error: Error?) {
+        let pending = pendingReveal?.id == id ? pendingReveal : nil
+        if pending != nil { pendingReveal = nil }
+        guard tabs.list.activeID == id || error != nil else { return refresh() }
+        // The keyboard stays where the user put it meanwhile (the sidebar keeps it after a preview).
+        let focus = window?.firstResponder
+        showActive()
+        if focus !== loadingView, let focus, focus !== window { window?.makeFirstResponder(focus) }
+        if let pending, tabs.list.activeID == id { reveal(line: pending.line, characters: pending.characters) }
+        if let error { dialogs.show(error) }
     }
 
     private func updateStatusBar() {

@@ -55,10 +55,17 @@ struct SwitchBench {
         spin(1.0)
         quit(app)
 
-        let samples = ((try? String(contentsOf: mark, encoding: .utf8)) ?? "").split(separator: "\n").compactMap { Double($0) }
+        let lines = ((try? String(contentsOf: mark, encoding: .utf8)) ?? "").split(separator: "\n")
+        let clicks = lines.compactMap { line -> (ms: Double, file: Substring)? in
+            let fields = line.split(separator: "\t", maxSplits: 1)
+            return Double(fields[0]).map { ($0, fields.count > 1 ? fields[1] : "") }
+        }
+        let samples = clicks.map(\.ms)
         guard !samples.isEmpty else { fail("no samples recorded") }
+        // The slowest clicks, with their files, to tell what makes them slow.
+        for click in clicks.sorted(by: { $0.ms > $1.ms }).prefix(5) { print(String(format: "  %7.1fms  %@", click.ms, String(click.file))) }
         let sorted = samples.sorted()
-        let p90 = sorted[Int(Double(sorted.count) * 0.9) - 1]
+        let p90 = sorted[max(Int(Double(sorted.count) * 0.9) - 1, 0)]
         print(String(
             format: "sidebar click -> shown  %d clicks  median %.1fms  p90 %.1fms  worst %.1fms  (target p90 <%.0fms) %@",
             samples.count, sorted[sorted.count / 2], p90, sorted.last!, p90TargetMs, p90 <= p90TargetMs ? "PASS" : "FAIL"

@@ -11,11 +11,16 @@ final class OpenTabs {
         /// `restored`: the selection and scroll to put back, the first time it's shown.
         case document(Document, restored: TabSession?)
         case unsupported(UnsupportedFileView)
+        /// Its file is being read in the background; `onLoad` says when it's done.
+        case loading
     }
 
     private enum Content {
         /// Not read yet.
         case notLoaded
+        /// Read in the background (a file kept only in iCloud downloads first). The token tells
+        /// this read from a later one.
+        case loading(token: UUID)
         case document(Document)
         /// Not text (an image, a PDF...): the tab says so.
         case unsupported(UnsupportedFileView)
@@ -51,6 +56,8 @@ final class OpenTabs {
     var onEdit: (() -> Void)?
     /// The cursor moved in the tab with this ID.
     var onSelectionChange: ((UUID) -> Void)?
+    /// A tab read in the background is ready to show, or, with an error, couldn't be read and was closed.
+    var onLoad: ((UUID, Error?) -> Void)?
 
     private let fileSystem: FileSystem
     /// Reads the backups of unsaved text (F2).
@@ -113,7 +120,9 @@ final class OpenTabs {
 
     // MARK: Opening
 
-    /// Opens `path` as a tab, or makes its tab active. Throws if the file can't be read.
+    /// Opens `path` as a tab, or makes its tab active. Throws if the file can't be read. A file
+    /// kept only in iCloud is read in the background instead: its tab shows right away, and
+    /// `onLoad` reports how reading it went.
     @discardableResult
     func open(path: String, preview: Bool = false) throws -> Tab {
         if let existing = tab(showing: path), let existingPath = existing.path {
@@ -121,11 +130,12 @@ final class OpenTabs {
         }
         // Stamped before reading, so a change made meanwhile is caught by the next check.
         let stamp = fileSystem.stamp(of: path)
-        let content = try load(path, kept: unsavedFiles.byPath[path])
+        let kept = unsavedFiles.byPath[path]
+        let content = fileSystem.needsDownload(path) ? nil : try load(path, kept: kept)
         let blank = blankUntitledTab
         let tab = list.open(path: path, preview: preview)
         states[tab.id] = State(stamp: stamp)
-        setContent(content, for: tab.id)
+        if let content { setContent(content, for: tab.id) } else { startLoading(tab.id, path: path, kept: kept) }
         // Like VS Code: an empty Untitled tab that was never typed in gives its place to the file.
         if let blank { close(blank) }
         return tab
@@ -150,6 +160,17 @@ final class OpenTabs {
     /// unsaved: the tab is closed.
     func show(_ id: UUID) -> Shown? {
         guard let tab = list.tabs.first(where: { $0.id == id }) else { return nil }
+        switch states[id]?.content ?? .notLoaded {
+        case .loading:
+            return .loading
+        case .notLoaded:
+            if let path = tab.path, fileSystem.needsDownload(path) {
+                startLoading(id, path: path, kept: kept(tab))
+                return .loading
+            }
+        case .document, .unsupported:
+            break
+        }
         guard let document = document(loading: tab) else {
             if let view = unsupportedView(id) {
                 states[id]?.restored = nil
@@ -170,12 +191,17 @@ final class OpenTabs {
 
     /// The tab's document, read now if it was restored and not shown yet (to save it or ask
     /// about closing it). Showing it is separate: what's on screen doesn't change. Nil for a
-    /// file Flyder can't edit, or one that's gone with nothing unsaved.
+    /// file Flyder can't edit, or one that's gone with nothing unsaved. A tab still reading in
+    /// the background is read now, waiting for it.
     func document(loading tab: Tab) -> Document? {
         if let document = document(tab.id) { return document }
         if unsupportedView(tab.id) != nil { return nil }
-        // Unsaved text is read from its backup only now.
-        let kept = states[tab.id]?.restored?.unsaved ?? tab.path.flatMap { unsavedFiles.byPath[$0] }
+        // Read now instead, and the background read is dropped. `onLoad` still fires, so the
+        // tab stops showing "Loading...".
+        var wasLoading = false
+        if case .loading = states[tab.id]?.content { wasLoading = true }
+        defer { if wasLoading { onLoad?(tab.id, nil) } }
+        let kept = kept(tab)
         let content: Content
         if let path = tab.path {
             states[tab.id, default: State()].stamp = fileSystem.stamp(of: path)
@@ -188,14 +214,49 @@ final class OpenTabs {
         return document(tab.id)
     }
 
-    /// What a tab shows for the file at `path`, read once, with its `kept` unsaved text: a
-    /// document, or a file Flyder can't edit as text. Kept unsaved text always shows, also when
-    /// the file is gone (saving recreates it) or no longer text. Throws when there's nothing to show.
+    /// The unsaved text kept for the tab: from its session, or by its path. It's read from its backup only when the tab is.
+    private func kept(_ tab: Tab) -> UnsavedText? {
+        states[tab.id]?.restored?.unsaved ?? tab.path.flatMap { unsavedFiles.byPath[$0] }
+    }
+
     private func load(_ path: String, kept: UnsavedText?) throws -> Content {
+        try content(of: path, read: Result { try fileSystem.read(path) }, kept: kept)
+    }
+
+    /// Reads the file off the main thread, then shows it in the tab if the tab is still waiting for this read.
+    private func startLoading(_ id: UUID, path: String, kept: UnsavedText?) {
+        let token = UUID()
+        states[id, default: State()].content = .loading(token: token)
+        let fileSystem = fileSystem
+        Task { [weak self] in
+            let read = await Task.detached(priority: .userInitiated) { Result { try fileSystem.read(path) } }.value
+            self?.finishLoading(id, token: token, read: read, kept: kept)
+        }
+    }
+
+    private func finishLoading(_ id: UUID, token: UUID, read: Result<Data, Error>, kept: UnsavedText?) {
+        // Closed, replaced by another preview, or read some other way meanwhile.
+        guard case .loading(let current) = states[id]?.content, current == token,
+              let path = list.tabs.first(where: { $0.id == id })?.path else { return }
+        do {
+            // At its current path: the file may have moved while it was read.
+            setContent(try content(of: path, read: read, kept: kept), for: id)
+            onLoad?(id, nil)
+        } catch {
+            close(id)
+            onLoad?(id, error)
+        }
+    }
+
+    /// What a tab shows for the file at `path`, from its bytes (`read`), with its `kept` unsaved
+    /// text: a document, or a file Flyder can't edit as text. Kept unsaved text always shows, also
+    /// when the file is gone (saving recreates it) or no longer text. Throws when there's nothing to show.
+    private func content(of path: String, read: Result<Data, Error>, kept: UnsavedText?) throws -> Content {
         let url = URL(fileURLWithPath: path)
         let unsaved = kept.flatMap(unsavedText)
         do {
-            return .document(try Document(contentsOf: url, unsaved: unsaved, backup: kept?.backup, editor: editor))
+            let file = try TextFile(decoding: read.get())
+            return .document(Document(url: url, file: file, unsaved: unsaved, backup: kept?.backup, editor: editor))
         } catch {
             if let unsaved { return .document(Document(url: url, file: unsaved, unsaved: unsaved, backup: kept?.backup, editor: editor)) }
             if error is TextFileError { return .unsupported(UnsupportedFileView(path: path)) }
@@ -286,7 +347,7 @@ final class OpenTabs {
                     session.unsaved = nil
                 }
                 sessions[tab.id] = session
-            case .notLoaded:
+            case .notLoaded, .loading:
                 sessions[tab.id] = state.restored
             case .unsupported:
                 break
