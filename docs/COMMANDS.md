@@ -16,6 +16,7 @@ Commands marked "not in palette" are only in the menus (and their shortcuts).
 | Command | Shortcut | |
 |---|---|---|
 | Flyder: About Flyder |  | not in palette |
+| Flyder: Check for Updates |  |  |
 | Flyder: Settings | `cmd+,` |  |
 | Flyder: Hide Others | `cmd+alt+h` | not in palette |
 | Flyder: Show All |  | not in palette |

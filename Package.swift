@@ -10,12 +10,21 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/ordo-one/FuzzyMatch.git", from: "1.4.0"),
+        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.10.0"),
         .package(path: "Packages/FlyderEditor"),
         .package(path: "Packages/OffscreenUI")
     ],
     targets: [
         .target(name: "FlyderCore", dependencies: [.product(name: "FuzzyMatch", package: "FuzzyMatch")]),
-        .executableTarget(name: "Flyder", dependencies: ["FlyderCore", .product(name: "FlyderEditor", package: "FlyderEditor")]),
+        .executableTarget(
+            name: "Flyder",
+            dependencies: [
+                "FlyderCore",
+                .product(name: "FlyderEditor", package: "FlyderEditor"),
+                .product(name: "Sparkle", package: "Sparkle")
+            ],
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
+        ),
         .executableTarget(name: "FlyderCLI", dependencies: ["FlyderCore"]),
         .testTarget(name: "FlyderCoreTests", dependencies: ["FlyderCore"]),
         .testTarget(name: "FlyderTests", dependencies: ["Flyder", .product(name: "FlyderEditor", package: "FlyderEditor"), "OffscreenUI"]),

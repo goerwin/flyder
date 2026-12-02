@@ -6,11 +6,15 @@ A fast, lightweight macOS editor for Markdown and plain text files.
 - Tabs, a folder sidebar, Cmd+P to open files, and Cmd+Shift+F to search a folder.
 - Unsaved changes are never lost: they're kept across hides and restarts.
 
-## Requirements
+## Install
 
-macOS 26 and Xcode 26 (Swift 6).
+Requires macOS 26. Download `Flyder-<version>.dmg` from the [latest release](https://github.com/goerwin/flyder/releases/latest), open it, and drag `Flyder.app` to `/Applications`.
+
+Releases are signed with an Apple Development certificate but are not notarized. If macOS blocks the first launch, choose **Open Anyway** in **System Settings > Privacy & Security**. Use **Flyder > Check for Updates...** to install new versions; Flyder also checks once a day when you open it.
 
 ## Usage
+
+Building from source needs Xcode 26 (Swift 6).
 
 ```sh
 make install          # Flyder.app in /Applications, plus the `flyder` command
@@ -65,3 +69,13 @@ make docs   # regenerate docs/COMMANDS.md and the settings table above
 ```
 
 See [docs/FEATURES.md](docs/FEATURES.md) for the feature list and [docs/DECISIONS.md](docs/DECISIONS.md) for design choices.
+
+## Releases
+
+From a clean `main` that's pushed, run `make release-patch`, `make release-minor` or `make release-major`. It previews the release notes and, after you confirm, pushes the version tag. GitHub Actions then publishes `Flyder-<version>.dmg`, its `SHA256SUMS` and the signed `appcast.xml` that Sparkle checks for updates.
+
+The release runs the shared [Mac release workflow](https://github.com/goerwin/dotfiles#mac-releases), which lists the repository secrets it needs.
+
+## License
+
+[MIT](LICENSE). The Flyder name and original artwork are reserved.

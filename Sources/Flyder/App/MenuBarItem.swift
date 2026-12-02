@@ -25,6 +25,7 @@ final class MenuBarItem {
         recent.submenu = recentMenu.menu
         menu.addItem(recent)
         menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "Check for Updates...", action: #selector(AppDelegate.checkForUpdates(_:)), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "Quit Flyder Completely", action: #selector(AppDelegate.quitCompletely(_:)), keyEquivalent: ""))
         menu.items.forEach { $0.target = delegate }
         item.menu = menu

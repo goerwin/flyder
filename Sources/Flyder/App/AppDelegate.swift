@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     private let watcher: FileWatcher = FSEventsWatcher()
     private let fileSystem = LocalFileSystem()
     private let settings = SettingsController()
+    private lazy var updates = Updates()
 
     // MARK: Launch
 
@@ -60,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             guard let self else { return }
             catchUpWithDisk()
             settings.finishLaunching()
+            updates.checkIfDue()
         }
     }
 
@@ -199,6 +201,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
     @objc func quitCompletely(_ sender: Any?) { NSApp.terminate(sender) }
 
+    @objc func checkForUpdates(_ sender: Any?) { updates.checkNow() }
+
     // MARK: Windows
 
     // Search backends (F30): the one place that picks them. Alternatives behind the same
@@ -251,6 +255,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             isHidden = false
             NSApp.setActivationPolicy(.regular)
             catchUpWithDisk()
+            updates.checkIfDue()
         }
         if windows.isEmpty {
             if createIfEmpty { newWindow(nil) }
@@ -324,6 +329,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         if menuItem.action == #selector(toggleWordWrap(_:)) { menuItem.state = settings.wraps ? .on : .off }
+        if menuItem.action == #selector(checkForUpdates(_:)) { return updates.canCheck }
         return true
     }
 

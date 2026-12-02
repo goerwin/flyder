@@ -11,7 +11,8 @@ A very fast, lean macOS text editor (mainly markdown/txt). Open a file from Alfr
 - **Swift 6 + AppKit, macOS 26, SPM + Makefile** (same setup as Floater). Native launch is the fastest option. SwiftUI only where simpler (e.g. the palette), never for the editor.
 - Rejected: Tauri + CodeMirror (slower WebView startup), SwiftUI-first (its text editing is too limited).
 - Separate from Noter (iOS). No shared code in v1.
-- Personal use: built locally with `make install`. Structured so Sparkle and notarization can be added later.
+- Released as a DMG on GitHub, with Sparkle updates, through the same release workflow as the other Mac apps (in dotfiles). Signed with an Apple Development certificate, not notarized. `make install` still builds from source.
+- Sparkle's scheduled checks are off: they keep a timer, and while hidden Flyder must do no work. It checks when shown, at most once a day (F35). Sparkle adds no measurable launch time (`make bench`).
 
 ## Dependencies
 

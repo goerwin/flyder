@@ -298,12 +298,19 @@ Every command and its shortcut: [COMMANDS.md](COMMANDS.md), generated from the a
 - [ ] Targets: `FlyderCore` (logic, unit tested), `Flyder` (app), `flyder` (CLI), plus tests and benchmarks.
 - [ ] The editor is its own package, `Packages/FlyderEditor` (text view, Markdown highlighting, editing commands, with its own tests). The app uses only its public API: `EditorEngine`, `EditorSettings`, `EditorTheme`, `EditorActions`.
 - [ ] App code is grouped by feature: `FileTree/` (the sidebar's folder tree), `Tabs/`, `Editor/` (documents on top of FlyderEditor), `Palette/`, `FolderSearch/`, `Workspace/` (the window that ties them together).
-- [ ] The Makefile provides `build`, `run`, `install`, `test`, `bench` and `docs`.
+- [ ] The Makefile provides `build`, `run`, `install`, `test`, `bench`, `docs` and `release`.
 - [ ] `rg` is bundled in the app.
+
+### F35 - Updates
+- [ ] Releases are published on GitHub by the shared Mac release workflow (dotfiles), with a DMG and a signed Sparkle `appcast.xml`.
+- [ ] Flyder > Check for Updates... (and the menu bar icon) checks right away and offers to install a newer version.
+- [ ] Release builds also check in the background when Flyder launches or is shown, at most once a day. Sparkle's scheduled checks are off, so nothing runs while hidden (F4).
+- [ ] Builds from source are version 0.0.0 and check only from the menu.
+- [ ] Installing an update quits Flyder completely (saving the session, F2) and relaunches it.
 
 ## Backlog (ideas, not scheduled yet)
 
 - **Move by path:** Rename becomes "Rename / Move", showing the full path to edit. Moving outside the folder removes the file from the sidebar; its tab follows it. Missing parent folders are created; existing files are never overwritten.
 - **Drag to move in the sidebar:** drop files or folders onto a folder row.
-- **Website** and making the repository public.
+- **Website.**
 - **UI polish pass** (after the main features): tab bar separator and tighter spacing, shown as design options first.

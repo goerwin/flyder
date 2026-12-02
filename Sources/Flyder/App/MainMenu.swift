@@ -15,6 +15,7 @@ enum MainMenu {
         let menu = NSMenu()
         menu.addSubmenu("Flyder", [
             keysOnly(item("About Flyder", #selector(NSApplication.orderFrontStandardAboutPanel(_:)))),
+            item("Check for Updates...", #selector(AppDelegate.checkForUpdates(_:))),
             .separator(),
             item("Settings...", #selector(AppDelegate.openSettings(_:)), ","),
             .separator(),
