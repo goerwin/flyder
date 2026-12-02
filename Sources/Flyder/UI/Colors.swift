@@ -61,6 +61,17 @@ enum Colors {
         }
     }
 
+    /// A tab whose file is gone from disk, like VS Code's red. Darker than `systemRed` in light
+    /// mode, which only reaches about 3.5:1 on white.
+    static let deletedText = NSColor(name: "FlyderDeletedText") { appearance in
+        switch appearance.bestMatch(from: [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua]) {
+        case .darkAqua: NSColor(srgbRed: 0xFF / 255, green: 0x6B / 255, blue: 0x63 / 255, alpha: 1)
+        case .accessibilityHighContrastAqua: NSColor(srgbRed: 0xA8 / 255, green: 0, blue: 0x10 / 255, alpha: 1)
+        case .accessibilityHighContrastDarkAqua: NSColor(srgbRed: 0xFF / 255, green: 0x8C / 255, blue: 0x85 / 255, alpha: 1)
+        default: NSColor(srgbRed: 0xD1 / 255, green: 0x1A / 255, blue: 0x2A / 255, alpha: 1)
+        }
+    }
+
     /// Background of selected rows. Selection is shown by background only, never by font
     /// weight or borders, so nothing changes size.
     static let selection = NSColor(name: "FlyderSelection") { appearance in

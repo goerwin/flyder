@@ -170,7 +170,7 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 ### F23 - External changes
 - [ ] A clean tab reloads silently when the file changes on disk and keeps the cursor near its position.
 - [ ] A dirty tab shows a "Changed on disk - Reload / Keep mine" banner.
-- [ ] A deleted file keeps its tab, its name struck through (the tab keeps its width), and saving recreates it.
+- [ ] A deleted file keeps its tab, its name red and struck through (the tab keeps its width), and saving recreates it.
 - [ ] An open file renamed or moved outside Flyder (Finder, git, terminal): its tab follows it to the new path.
 - [ ] The root folder renamed or moved outside Flyder: the window follows it (title, sidebar label, tabs and session update).
 - [ ] The root folder deleted or moved to the Trash: the window stays open, the sidebar says the folder is gone, and tabs with unsaved changes keep their text. Saving explains why it can't and offers Save As.

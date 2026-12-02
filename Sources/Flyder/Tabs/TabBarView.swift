@@ -11,7 +11,7 @@ final class TabBarView: NSView {
         /// Shown on hover: the file's full path ("~/notes/a.md"), or nil for untitled tabs.
         var toolTip: String?
         let isPreview: Bool
-        /// The file is gone from disk but the tab has unsaved changes: struck through,
+        /// The file is gone from disk but the tab has unsaved changes: red and struck through,
         /// like VS Code (no " (deleted)" text, so the tab keeps its width).
         let isDeleted: Bool
         let isDirty: Bool
@@ -320,9 +320,8 @@ private final class TabItemView: NSView {
         let font = item.isPreview
             ? NSFontManager.shared.convert(TabBarView.font, toHaveTrait: .italicFontMask)
             : TabBarView.font
-        let text = NSMutableAttributedString(string: item.title, attributes: [
-            .font: font, .foregroundColor: item.isActive ? NSColor.labelColor : Colors.secondaryText
-        ])
+        let color = item.isDeleted ? Colors.deletedText : item.isActive ? NSColor.labelColor : Colors.secondaryText
+        let text = NSMutableAttributedString(string: item.title, attributes: [.font: font, .foregroundColor: color])
         if item.isDeleted {
             text.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: NSRange(location: 0, length: text.length))
         }
