@@ -35,6 +35,9 @@ final class OpenTabs {
         var stamp: FileStamp?
         /// Unsaved changes, and the file also changed on disk: "Reload / Keep Mine".
         var hasConflict = false
+        /// The file changed on disk while the document had unsaved changes, so the document's
+        /// saved text is no longer what's on disk, even after "Keep Mine".
+        var isSavedTextOutdated = false
         /// Gone from disk with its unsaved changes kept: saving recreates it.
         var isDeleted = false
     }
@@ -63,8 +66,12 @@ final class OpenTabs {
     /// Reads the backups of unsaved text (F2).
     private let store: SessionStore
     private let unsavedFiles: UnsavedFiles
+    private let history: HistoryWriter
 
-    init(session: WindowSession, editor: EditorConfig, fileSystem: FileSystem, store: SessionStore, unsavedFiles: UnsavedFiles) {
+    init(
+        session: WindowSession, editor: EditorConfig, fileSystem: FileSystem, store: SessionStore, unsavedFiles: UnsavedFiles,
+        history: HistoryWriter
+    ) {
         list = session.tabs
         states = session.tabStates.mapValues { State(restored: $0) }
         recentPaths = session.recentPaths
@@ -72,6 +79,7 @@ final class OpenTabs {
         self.fileSystem = fileSystem
         self.store = store
         self.unsavedFiles = unsavedFiles
+        self.history = history
     }
 
     // MARK: Reading
@@ -303,8 +311,11 @@ final class OpenTabs {
     /// Writes the tab's document to its file, which must have one.
     func save(_ id: UUID) throws {
         guard let document = document(id), let path = document.url?.path else { return }
+        let previous = textOnDisk(path, known: states[id]?.isSavedTextOutdated == true ? nil : document.savedText)
         try document.save()
+        keepVersions(of: path, previous: previous, saved: document.savedText)
         states[id]?.stamp = fileSystem.stamp(of: path)
+        states[id]?.isSavedTextOutdated = false
         states[id]?.isDeleted = false
         states[id]?.hasConflict = false
         list.promote(id)
@@ -313,7 +324,10 @@ final class OpenTabs {
     /// Save As: the tab now shows `url`.
     func save(_ id: UUID, to url: URL) throws {
         guard let document = document(id) else { return }
+        let previous = textOnDisk(url.path)
         try document.save(to: url)
+        keepVersions(of: url.path, previous: previous, saved: document.savedText)
+        states[id]?.isSavedTextOutdated = false
         if let old = list.tabs.first(where: { $0.id == id })?.path { unsavedFiles.byPath[old] = nil }
         list.setPath(url.path, for: id)
         states[id]?.stamp = fileSystem.stamp(of: url.path)
@@ -325,7 +339,32 @@ final class OpenTabs {
     /// reloading fails.
     func resolveConflict(_ id: UUID, reload: Bool) throws {
         defer { states[id]?.hasConflict = false }
-        if reload { try document(id)?.reload() }
+        if reload {
+            keepDiscardedText(id)
+            try document(id)?.reload()
+        }
+    }
+
+    /// Unsaved text about to be thrown away ("Reload", "Don't Save") is kept in the file's history.
+    func keepDiscardedText(_ id: UUID) {
+        guard let document = document(id), let path = document.url?.path else { return }
+        history.record(document.engine.text, of: path, reason: .discarded)
+    }
+
+    /// The file's text before a save writes over it: `known` (the text last read or saved) when
+    /// it's still what's on disk, otherwise read now. Nil for a new file, or one kept only in
+    /// iCloud (reading it would download it first).
+    private func textOnDisk(_ path: String, known: String? = nil) -> String? {
+        guard fileSystem.stamp(of: path) != nil else { return nil }
+        if let known { return known }
+        guard !fileSystem.needsDownload(path), let data = try? fileSystem.read(path) else { return nil }
+        return try? TextFile(decoding: data).text
+    }
+
+    /// The file as it was before the save (if Flyder hadn't kept it already), then the saved text.
+    private func keepVersions(of path: String, previous: String?, saved: String) {
+        if let previous, !previous.isEmpty { history.record(previous, of: path, reason: .original) }
+        history.record(saved, of: path, reason: .saved)
     }
 
     /// The window's tabs for the session. Unsaved text that changed since its last backup is
@@ -410,6 +449,7 @@ final class OpenTabs {
                 guard let document = document(tab.id) else { continue }
                 if document.isDirty {
                     states[tab.id]?.hasConflict = true
+                    states[tab.id]?.isSavedTextOutdated = true
                 } else {
                     try? document.reload()
                 }

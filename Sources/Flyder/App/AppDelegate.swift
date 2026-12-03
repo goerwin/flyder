@@ -14,6 +14,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         return FileSessionStore.applicationSupport()
     }()
     private lazy var sessionWriter = SessionWriter(store: store)
+    /// A week of versions of the files Flyder saves, next to a session given by the environment.
+    private let history = HistoryWriter(store: {
+        if let path = ProcessInfo.processInfo.environment["FLYDER_SESSION_PATH"] {
+            return FileHistoryStore(root: URL(fileURLWithPath: path).deletingLastPathComponent().appending(path: "History"))
+        }
+        return FileHistoryStore.applicationSupport()
+    }())
     /// The saved session until launch decides which of its windows come back (F3).
     private var launchSession: Session?
     private let unsavedFiles = UnsavedFiles()
@@ -44,6 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         menuBarItem = MenuBarItem(delegate: self)
+        history.pruneSoon()
         messagePort = MessagePortServer { [weak self] message in
             switch message {
             case .open(let paths):
@@ -91,6 +99,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         saveSession(wait: true)
+        history.flush()
         return .terminateNow
     }
 
@@ -221,7 +230,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     private func makeWindow(_ session: WindowSession) -> WorkspaceWindowController {
         let workspace = WorkspaceWindowController(
             session: session, config: settings.windowConfig, fileLister: fileLister, fileMatcher: fileMatcher,
-            fileSystem: fileSystem, searcher: contentSearcher, store: store, unsavedFiles: unsavedFiles
+            fileSystem: fileSystem, searcher: contentSearcher, store: store, unsavedFiles: unsavedFiles, history: history
         )
         workspace.delegate = self
         if session.frame == nil, let previous = activeWindow?.window, let window = workspace.window {
@@ -418,6 +427,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
     func workspace(_ workspace: WorkspaceWindowController, didMove source: String, to destination: String) {
         unsavedFiles.pathDidMove(from: source, to: destination)
+        history.moved(source, to: destination)
         windows.forEach { $0.pathDidMove(from: source, to: destination) }
     }
 

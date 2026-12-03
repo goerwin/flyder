@@ -61,7 +61,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
 
     init(
         session: WindowSession, config: Config, fileLister: FileLister, fileMatcher: FileMatcher,
-        fileSystem: FileSystem, searcher: ContentSearcher, store: SessionStore, unsavedFiles: UnsavedFiles
+        fileSystem: FileSystem, searcher: ContentSearcher, store: SessionStore, unsavedFiles: UnsavedFiles, history: HistoryWriter
     ) {
         id = session.id
         self.config = config
@@ -70,7 +70,9 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         palette = Palette(fileMatcher: fileMatcher)
         let fileActions = FileActions(fileSystem: fileSystem, dialogs: dialogs)
         self.fileActions = fileActions
-        tabs = OpenTabs(session: session, editor: config.editor, fileSystem: fileSystem, store: store, unsavedFiles: unsavedFiles)
+        tabs = OpenTabs(
+            session: session, editor: config.editor, fileSystem: fileSystem, store: store, unsavedFiles: unsavedFiles, history: history
+        )
         folderTracker = session.folder.map { FolderTracker(folder: $0, in: fileSystem) }
         fileTree = session.folder.map {
             FileTreeController(folder: $0, session: session.sidebar, lister: fileLister, actions: fileActions, fileSystem: fileSystem)

@@ -1,6 +1,6 @@
 """End-to-end check of the sidebar's New File / Rename / Move to Trash (F26), with real clicks.
 Usage: python3 <script> <Flyder.app> <work dir with the compiled Support/click>."""
-import os, subprocess, sys, time
+import json, os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
 from e2e import *
 SESSION = use_session(f"{E}/session6.json")
@@ -18,6 +18,14 @@ SHEET = "sheet 1 of front window"
 def sheet_text(): return ui(f"get value of every static text of {SHEET}") if ui(f"exists {SHEET}") == "true" else ""
 def press(button): ui(f'click button "{button}" of {SHEET}'); time.sleep(0.6)
 def file_menu(item): front(); ui(f'click menu item "{item}" of menu "File" of menu bar 1'); time.sleep(0.6)
+def history_paths():
+    """The files with a history (kept next to the suite's session)."""
+    folder = os.path.join(os.path.dirname(SESSION), "History")
+    found = []
+    for entry in os.listdir(folder) if os.path.isdir(folder) else []:
+        index = os.path.join(folder, entry, "history.json")
+        if os.path.exists(index): found.append(json.load(open(index))["path"])
+    return found
 
 F = f"{E}/ops"
 for path, text in {"docs/a.md": "# a", "b.md": "# b"}.items():
@@ -61,9 +69,13 @@ menu_on("renamed.md", "Move to Trash"); press("Move to Trash")
 check("F26 a trashed file without unsaved changes closes its tab", lambda: tabs() == ["new.md"], lambda: tabs())
 
 open(f"{F}/c.md", "w").write("# c"); sh(CLI, f"{F}/c.md"); time.sleep(0.8)
+keys("x"); keys("s", "command down"); wait_until(lambda: open(f"{F}/c.md").read() != "# c")
+C_TEXT = open(f"{F}/c.md").read()
+check("History keeps versions of a saved file", lambda: any(p.endswith("/ops/c.md") for p in history_paths()), history_paths)
 key_code(120)  # F2
 answer("c2")
 check("F2 renames the active file", lambda: os.path.exists(f"{F}/c2.md") and title() == "c2.md - ops", lambda: (os.listdir(F), title()))
+check("History follows a renamed file", lambda: any(p.endswith("/ops/c2.md") for p in history_paths()) and not any(p.endswith("/ops/c.md") for p in history_paths()), history_paths)
 
 # Move File: edit the full path, so files go anywhere from the keyboard.
 def path_field(): return ui(f"get value of text field 1 of {SHEET}")
@@ -74,6 +86,7 @@ press("Cancel")
 move_to(f"{E}/moved/deep/c3.md")
 check("F26 Move File moves outside the folder, creating missing folders", lambda: os.path.exists(f"{E}/moved/deep/c3.md") and not os.path.exists(f"{F}/c2.md"), lambda: os.listdir(E))
 check("F26 the tab follows a file moved outside the folder (full path in the title)", lambda: title().endswith("/moved/deep/c3.md - ops"), title)
+check("History follows a moved file", lambda: any(p.endswith("/moved/deep/c3.md") for p in history_paths()), history_paths)
 move_to(f"{F}/notes")
 check("F26 a folder's path moves the file inside it, like mv", lambda: os.path.exists(f"{F}/notes/c3.md") and title() == "notes/c3.md - ops", lambda: (os.listdir(f"{F}/notes"), title()))
 open(f"{F}/notes/taken.md", "w").write("old")
@@ -82,7 +95,7 @@ check("F26 moving onto an existing file asks before replacing it", lambda: 'Repl
 press("Cancel")
 check("F26 ...and Cancel leaves both files", lambda: open(f"{F}/notes/taken.md").read() == "old" and os.path.exists(f"{F}/notes/c3.md"), lambda: os.listdir(f"{F}/notes"))
 move_to("taken.md"); keys("r", "command down"); time.sleep(0.6)  # Cmd+R presses Replace
-check("F26 ...and Replace puts the file in its place", lambda: open(f"{F}/notes/taken.md").read() == "# c" and not os.path.exists(f"{F}/notes/c3.md") and title() == "notes/taken.md - ops", lambda: (os.listdir(f"{F}/notes"), title()))
+check("F26 ...and Replace puts the file in its place", lambda: open(f"{F}/notes/taken.md").read() == C_TEXT and not os.path.exists(f"{F}/notes/c3.md") and title() == "notes/taken.md - ops", lambda: (os.listdir(f"{F}/notes"), title()))
 
 file_menu("Delete File")
 check("File > Delete File asks first", lambda: 'Move "taken.md" to the Trash?' in sheet_text(), sheet_text)

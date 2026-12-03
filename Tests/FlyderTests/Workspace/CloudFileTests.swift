@@ -20,7 +20,7 @@ final class CloudFileTests: XCTestCase {
         cloud = CloudFileSystem(inCloud: Set(inCloud.map { fixture.path("notes/" + $0) }))
         window = WorkspaceWindowController(
             session: WindowSession(folder: fixture.path("notes")), config: Config(), fileLister: FakeLister(), fileMatcher: FileFinder(),
-            fileSystem: cloud, searcher: NoSearcher(), store: fixture.store, unsavedFiles: fixture.unsavedFiles
+            fileSystem: cloud, searcher: NoSearcher(), store: fixture.store, unsavedFiles: fixture.unsavedFiles, history: fixture.history
         )
         // Off every screen, but visible: an error then shows as a sheet, which doesn't wait for a click.
         host.setFrame(NSRect(x: -20_000, y: -20_000, width: 900, height: 600), display: false)
@@ -146,7 +146,7 @@ extension CloudFileTests {
         var list = TabList()
         let tab = list.open(path: path)
         let tabs = OpenTabs(
-            session: WindowSession(tabs: list), editor: EditorConfig(), fileSystem: cloud, store: fixture.store, unsavedFiles: fixture.unsavedFiles
+            session: WindowSession(tabs: list), editor: EditorConfig(), fileSystem: cloud, store: fixture.store, unsavedFiles: fixture.unsavedFiles, history: fixture.history
         )
         var loaded = 0
         tabs.onLoad = { _, _ in loaded += 1 }

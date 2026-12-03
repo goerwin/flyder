@@ -11,6 +11,8 @@ struct Fixture {
     let store: FileSessionStore
     let unsavedFiles = UnsavedFiles()
     let fileSystem = LocalFileSystem()
+    /// File versions, kept inside the folder.
+    let history: HistoryWriter
 
     init(_ test: XCTestCase) throws {
         // Real path: the temp folder is behind a symlink, and moves report real paths.
@@ -21,6 +23,7 @@ struct Fixture {
         folder = temp + "/flyder-tests-\(UUID().uuidString)"
         try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
         store = FileSessionStore(url: URL(fileURLWithPath: folder + "/.session/session.json"))
+        history = HistoryWriter(store: FileHistoryStore(root: URL(fileURLWithPath: folder + "/.history")))
         test.addTeardownBlock { [folder] in try? FileManager.default.removeItem(atPath: folder) }
     }
 
@@ -45,6 +48,6 @@ struct Fixture {
 
     /// The tabs of a window restored from a session, none of them read yet.
     func restore(_ list: TabList, states: [UUID: TabSession] = [:]) -> OpenTabs {
-        OpenTabs(session: WindowSession(tabs: list, tabStates: states), editor: EditorConfig(), fileSystem: fileSystem, store: store, unsavedFiles: unsavedFiles)
+        OpenTabs(session: WindowSession(tabs: list, tabStates: states), editor: EditorConfig(), fileSystem: fileSystem, store: store, unsavedFiles: unsavedFiles, history: history)
     }
 }

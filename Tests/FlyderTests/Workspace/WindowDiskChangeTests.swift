@@ -38,7 +38,7 @@ final class WindowDiskChangeTests: XCTestCase {
         list.open(path: try fixture.write("other", to: "notes/other.md"))
         let window = WorkspaceWindowController(
             session: WindowSession(folder: folder, tabs: list), config: Config(), fileLister: FakeLister(), fileMatcher: FileFinder(),
-            fileSystem: fixture.fileSystem, searcher: NoSearcher(), store: fixture.store, unsavedFiles: fixture.unsavedFiles
+            fileSystem: fixture.fileSystem, searcher: NoSearcher(), store: fixture.store, unsavedFiles: fixture.unsavedFiles, history: fixture.history
         )
         let app = FakeApp(unsavedFiles: fixture.unsavedFiles, window: window)
         window.delegate = app

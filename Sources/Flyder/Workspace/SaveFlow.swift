@@ -69,6 +69,7 @@ final class SaveFlow {
             for id in unsaved where !(await save(id)) { return false }
             return true
         case .dontSave:
+            unsaved.forEach(tabs.keepDiscardedText)
             return true
         case .cancel:
             return false

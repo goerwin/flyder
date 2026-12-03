@@ -54,6 +54,9 @@ final class Document {
 
     var title: String { url?.lastPathComponent ?? "Untitled" }
 
+    /// The text as last loaded or saved.
+    var savedText: String { file.text }
+
     static let markdownExtensions: Set<String> = ["md", "markdown", "mdown", "mkd"]
     static let jsonExtensions: Set<String> = ["json", "jsonc", "json5"]
 

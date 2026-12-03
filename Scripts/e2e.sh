@@ -18,6 +18,7 @@ swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/driver.swift" -o "$FLYDER_E2E_DIR/
 # The suites use their own session and config; a run must never change the real ones.
 real_files() {
     shasum "$HOME/Library/Application Support/Flyder/session.json" "$HOME/.config/flyder/config.json" 2>/dev/null || true
+    find "$HOME/Library/Application Support/Flyder/History" -type f -exec shasum {} + 2>/dev/null || true
 }
 real_before="$(real_files)"
 status=0
@@ -48,6 +49,6 @@ for test in "$FLYDER_ROOT_DIR"/Tests/E2E/*.py; do
     status=1
 done
 if [ "$(real_files)" != "$real_before" ]; then
-    echo "FAIL a suite changed the real session or config file"; status=1
+    echo "FAIL a suite changed the real session, config or history"; status=1
 fi
 exit "$status"
