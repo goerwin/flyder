@@ -1,0 +1,161 @@
+# Flyder for iPhone - implementation plan
+
+Handoff for the agent building the iPhone app. Read [AGENTS.md](../AGENTS.md) first: its rules (architecture, testing, commits, plain language) apply here too.
+
+**Goal:** a quick editor for Markdown, JSON and text files in one folder (usually in iCloud Drive), with fast navigation. Open the app, it's on the file you left, type, leave. Nothing is ever lost.
+
+**Mockup:** [docs/ios/mockups.html](ios/mockups.html). Open it in a browser (or serve the folder and open it on an iPhone). The chosen design is **C · Drawer**. A, B and D are rejected alternatives, kept for reference.
+
+## Decisions already made (don't reopen without asking)
+
+| Topic | Decision |
+|---|---|
+| App | A new iOS app with a new bundle id (`com.goerwin.FlyderMobile`; the name on the home screen is "Flyder"). Not Mac Catalyst. Not an update of the older notes app. Ideas from it may be borrowed. |
+| Devices | iPhone only, iOS 26+, portrait first. |
+| Editing | Full editing, not a viewer. |
+| Navigation | Editor first. A drawer from the left holds the folder tree, Recent files and a filter. Dragging from the left edge opens it, following the finger. No search button at the top right. |
+| Thumb reach | Every control sits near the bottom: the drawer button bottom-left, file actions (•••) bottom-right, and the drawer's filter / new note / change folder in its bottom row. Short lists are anchored to the bottom. Gestures over top buttons. |
+| State | The app reopens on the last file, at the same caret and scroll, after being closed or killed. |
+| Saving | Auto-save to the real file about 1 s after typing stops, and right away when the app goes to the background. No Save/Cancel buttons. A small "Editing" / "Saved" mark under the title. |
+| History | Local version history for 7 days, in the app's own storage (never in the synced folder), with the same rules as the Mac app (see "History" below). "Revert to opened version" and "Recently Deleted" (7 days). |
+
+## What the Mac app already gives you
+
+Checked by building the shared code for iOS (Xcode 26, iOS 27.2 SDK):
+
+- **`FlyderCore` builds for iOS except one file:** `Search/ProcessRunner.swift` uses `Process`, which iOS doesn't have. It's only used by the `rg`/`fd`/`fzf` adapters (`RipgrepFileLister`, `FdFileLister`, `FzfMatcher`, `RipgrepContentSearcher`).
+- **Reusable as is:**
+  - `FileFinder` (fuzzy matching, builds with the FuzzyMatch package on iOS)
+  - `FileTree`/`FileNode`, `RecentItems`, `TextFile` (encoding, line endings)
+  - `DisplayPath`, `FileNaming`
+  - `FileSystem`/`LocalFileSystem`, `DiskCheck`
+  - all of `History/`: `VersionHistory`, `FileHistory`, `FileHistoryStore`, `LineChanges`
+- **The editor's pure logic builds for iOS unchanged:** `Markdown/Markdown.swift`, `CodeSyntax.swift`, `Highlighting.swift`, and everything in `Editing/` (line edits, list continuation in `Newline`, word moves). Most of it is `internal`, so it must become `public` in a shared target to be used from the app.
+- **AppKit-only, needs an iOS counterpart:**
+  - `SyntaxStyler` (uses `NSFont`/`NSFontManager`, otherwise plain `NSTextStorage` work)
+  - `EditorTheme` (`NSColor` dynamic colors)
+  - `TextView/*` (the AppKit text view)
+
+## Repo layout
+
+```
+Package.swift                 # add .iOS(.v26) to platforms
+Sources/FlyderCore/           # shared logic (Mac + iOS)
+Packages/FlyderEditor/
+  Sources/FlyderText/         # NEW: pure, cross-platform: Markdown, CodeSyntax, Highlighting,
+                              #   Editing/*, SyntaxStyler, EditorTheme (moved here, made cross-platform)
+  Sources/FlyderEditor/       # AppKit editor (Mac), depends on FlyderText
+iOS/
+  FlyderMobile.xcodeproj      # Xcode 26 project with folder-synchronized groups (no file lists to edit)
+  FlyderMobile/               # the app, by feature:
+    App/                      #   entry point, scene, dependency wiring, launch/restore
+    Folder/                   #   picking a folder, bookmark, listing, file access (coordination, iCloud)
+    Editor/                   #   UITextView (TextKit 2) editor, keyboard bar, auto-save
+    Drawer/                   #   drawer container + edge pan, tree, Recent, filter, bottom row
+    History/                  #   History sheet, Revert, Recently Deleted
+    UI/                       #   shared presentational views (glass buttons, action sheet, toast)
+  FlyderMobileTests/          # unit tests (mirror the feature folders)
+  FlyderMobileUITests/        # XCUITest, finds elements by accessibility label
+```
+
+UI framework: UIKit for the container (drawer with `UIScreenEdgePanGestureRecognizer` following the finger) and the editor (`UITextView`, TextKit 2). SwiftUI is fine for list screens (drawer contents, History, Recently Deleted) hosted in `UIHostingController`. Don't fight `UITextView`'s scrolling with SwiftUI gestures.
+
+Add `make ios-build` and `make ios-test` (xcodebuild on an iPhone simulator, e.g. `-destination 'platform=iOS Simulator,name=iPhone 17'`).
+
+## Phases
+
+Each phase ends with the Mac suite still green (`make test`, and `make e2e` when Mac code changed) and its own iOS tests passing. Commit per phase (Conventional Commits, no co-author lines).
+
+### Phase 0 - Shared code ready for iOS (Mac behavior unchanged)
+1. `Package.swift`: platforms `[.macOS(.v26), .iOS(.v26)]`.
+2. Wrap `ProcessRunner` and the `rg`/`fd`/`fzf` adapters in `#if os(macOS)` (with their tests).
+3. Add `FileManagerFileLister` to `FlyderCore/Search/`: a `FileLister` made with `FileManager` enumeration (skips hidden files and `.git`; no gitignore support for now). Unit test it on macOS with a temp folder.
+4. In `Packages/FlyderEditor`, create the `FlyderText` target. Move the pure files there and make `SyntaxStyler` and `EditorTheme` cross-platform:
+   - a small `PlatformFont`/`PlatformColor` shim (`#if canImport(AppKit)` / `UIKit`)
+   - bold/italic through font descriptors instead of `NSFontManager`
+   - make public only what the apps need
+
+   `FlyderEditor` depends on `FlyderText`. The existing editor tests must pass untouched (move any that test moved code).
+5. Add `LineDiff` to `FlyderCore/History/`: the line-by-line diff (kept / added / removed lines) that `LineChanges` counts. Build it on `CollectionDifference`, never an O(n·m) table. The iOS History preview needs it.
+6. Add `FileVersion.Reason.deleted` ("the file's text when it was deleted in Flyder").
+7. Gate: the shared targets build for iOS (`xcodebuild -scheme FlyderCore -destination 'generic/platform=iOS'`, same for `FlyderText`).
+
+### Phase 1 - App skeleton and folder access
+1. Create the Xcode project in `iOS/` (bundle id above, iOS 26, iPhone only, automatic signing with the user's Apple Development team).
+2. First launch (see mockup "Reset" → onboarding): "Open Folder" opens `UIDocumentPickerViewController(forOpeningContentTypes: [.folder])`.
+3. Keep access across launches:
+   - Save a bookmark of the folder (`url.bookmarkData()`), and resolve it on launch with `startAccessingSecurityScopedResource()`.
+   - Handle stale bookmarks by refreshing them.
+   - If the folder is gone, show onboarding with a short message.
+4. File access goes through one port (`FolderAccess` or similar) with a real adapter and an in-memory fake for tests:
+   - Reads and writes use `NSFileCoordinator`.
+   - Files kept only in iCloud: start the download and show "Loading..." until it's there. Never block the main thread (the Mac app had a real freeze bug here, see F22).
+5. List the folder with `FileManagerFileLister` + `FileTree`.
+
+### Phase 2 - Editor and auto-save
+1. Editor: `UITextView` (TextKit 2) styled by `SyntaxStyler` (Markdown and JSON colors like the Mac app, monospaced system font, a comfortable size, about 15-16 pt).
+2. Turn off autocorrect, smart quotes, smart dashes and spellcheck (like the Mac app, F24). Undo/redo work.
+3. Keyboard accessory bar (mockup): undo, redo, outdent, indent, heading, list, checkbox, code, link, hide keyboard. It uses the shared `Editing/` logic. Return continues lists and checkboxes, and an empty item ends the list (`Newline`).
+4. Auto-save:
+   - write ~1 s after typing stops, and on `sceneDidEnterBackground` inside a background task, so a kill right after can't lose text
+   - keep the file's line endings and BOM (`TextFile`)
+   - the title shows "Editing" / "Saved"
+5. Pass-through states: a binary file shows a plain message, not the editor.
+
+### Phase 3 - Navigation (the drawer) and restoring state
+1. Drawer, following the mockup:
+   - It opens 84% wide from the left, over a dimmed editor. A left-edge drag follows the finger. Letting go past halfway or flicking opens it. A pause before letting go uses the position, not an old flick speed.
+   - Dragging it back, or tapping outside, closes it. The bottom-left button opens it too.
+   - The editor's own bottom buttons hide while it's open.
+2. Drawer contents:
+   - The folder name at the top. Below it, the tree (folders expand in place, the current file highlighted by background color only), then Recent (3 files, not the current one) closest to the thumb.
+   - The bottom row: Filter (fuzzy across the folder with `FileFinder`, matched letters highlighted), New note (in the current file's folder, then the editor gets focus), Change folder.
+3. Restore state:
+   - Saved as JSON in Application Support whenever it changes (debounced) and on background: folder bookmark, current file, caret, scroll, expanded folders, Recent (`RecentItems`).
+   - On launch, the last file's text shows as early as possible.
+4. ••• (bottom-right) action sheet: History, Revert to opened version, Rename, Share, Delete.
+
+### Phase 4 - History
+Same rules as the Mac app (`docs/FEATURES.md` F36), through `VersionHistory` with a `FileHistoryStore` in the app's Application Support. Keep its work off the main thread (like the Mac `HistoryWriter`).
+- **What gets kept:**
+  - the file as it was before the app first writes over it (`.original`)
+  - every auto-save (`.saved`): saves within 5 minutes collapse into one version, and the last save is always kept
+  - the current text before Revert or a restore (`.beforeRestore`), and before Delete (`.deleted`)
+- **History sheet:** versions grouped by day ("Today", "Yesterday", ...) with +/− line counts. Versions equal to the current text are hidden. Tapping one shows the diff (`LineDiff`): green comes back, red goes away. A bottom "Restore this version" button restores it.
+- **Revert to opened version:** brings back the text as it was when the file was opened in this session. It's disabled when there's no change.
+- **Delete:** asks first, keeps a `.deleted` version, deletes the file, then opens the most recent other file.
+- **Recently Deleted:** a row at the bottom of the drawer, only when there's something to show. It lists the files with history that no longer exist, with a preview and a Restore button. A taken name gets " (restored)".
+- History follows renames done in the app (`VersionHistory.moved`).
+
+### Phase 5 - Changes from other devices
+- Watch the open file (`NSFilePresenter`, plus a check when the app comes to the foreground).
+- If there are no local edits since the last save, reload quietly and keep the caret near its place.
+- With local edits, show a simple "Keep mine / Use theirs" choice. Before "Use theirs" replaces local text, keep a `.discarded` version.
+- Follow the open file when it's renamed or moved (bookmark or presenter), like F23 on the Mac.
+
+### Phase 6 - Speed and polish
+- Measure the time from cold launch to the last file's text on screen on a real iPhone. Target: within 400 ms. Switching files from the drawer should feel instant (text on screen in under 100 ms for normal notes).
+- QA in light and dark mode, Increase Contrast and Reduce Transparency.
+- Per the user's rule, look-and-feel changes are shown as HTML options before being built.
+
+## Testing
+
+- Logic: plain unit tests in `FlyderCore`/`FlyderText` (run on macOS with `make test`) or `FlyderMobileTests`, with in-memory fakes for the folder port, the clock and the history store. No mocks of the code under test.
+- UI: `FlyderMobileUITests` with XCUITest, finding elements by accessibility labels. Batch many checks per launch.
+  - **Must cover:** onboarding → pick folder → edit → kill → relaunch on the same file and caret; drawer edge drag; filter; new note; auto-save on background; History restore; Delete → Recently Deleted → Restore.
+  - Use a test folder inside the simulator app's container, injected by a launch argument, so tests never touch real iCloud files.
+- Use mutation testing on the history and state-restore rules: break a rule on purpose, and a test must fail.
+
+## Risks and things to verify early
+
+1. **iCloud Drive access on iOS:** check early how dataless (not downloaded) files report themselves through a security-scoped folder, and that coordinated writes from the app and the Mac don't fight. Build a spike in Phase 1.
+2. **History keys are absolute paths.** Check that a bookmarked iCloud Drive folder resolves to the same path across launches and reinstalls. If not, key history by path relative to the folder.
+3. **Edge drag vs. the system:** the left-edge pan must win over text selection in the editor. It must not break the system's own bottom-edge gestures.
+4. **Background kills:** auto-save on background must finish inside the background task. Test it with the simulator's "kill app" right after typing.
+
+## Not in the first version (ask before adding)
+
+- iPad layout, multiple folders at once, tabs.
+- Search inside file contents (the Mac's Cmd+Shift+F).
+- Share sheet / "Open in Flyder" from other apps.
+- Syncing history between devices.

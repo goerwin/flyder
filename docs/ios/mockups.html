@@ -1,0 +1,1050 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000">
+<title>Flyder iOS - navigation mockups</title>
+<style>
+:root {
+  --accent: #6c72f5;
+  --bg: #fff; --bg2: #f2f2f7; --fill: rgba(120,120,128,.12); --fill2: rgba(120,120,128,.2);
+  --fg: #000; --fg2: rgba(60,60,67,.6); --sep: rgba(60,60,67,.18);
+  --glass: rgba(250,250,252,.72); --glass-line: rgba(0,0,0,.08);
+  --md-head: #4a50d6; --md-markup: rgba(60,60,67,.45); --md-code: #99380d; --md-codebg: rgba(0,0,0,.06);
+  --md-link: #0059bf; --json-key: #4a50d6; --json-str: #1f7a3a; --json-num: #99380d;
+  --page: #e9e9ee; --chrome: #1b1b1f;
+  --ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #8a8fff;
+    --bg: #000; --bg2: #1c1c1e; --fill: rgba(118,118,128,.24); --fill2: rgba(118,118,128,.36);
+    --fg: #fff; --fg2: rgba(235,235,245,.6); --sep: rgba(84,84,88,.6);
+    --glass: rgba(37,37,40,.72); --glass-line: rgba(255,255,255,.1);
+    --md-head: #a3a8ff; --md-markup: rgba(235,235,245,.38); --md-code: #faad7a; --md-codebg: rgba(255,255,255,.08);
+    --md-link: #80b8ff; --json-key: #a3a8ff; --json-str: #8fd19e; --json-num: #faad7a;
+    --page: #0d0e12;
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body { font-family: var(--ui); background: var(--page); color: var(--fg); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+svg.i { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* ---------- page layout (desktop) ---------- */
+.page { min-height: 100%; display: flex; flex-direction: column; align-items: center; padding: 20px; gap: 18px; }
+.controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; }
+.seg { display: flex; background: var(--fill); border-radius: 10px; padding: 2px; }
+.seg button { padding: 7px 14px; border-radius: 8px; font-size: 14px; font-weight: 500; color: var(--fg2); }
+.seg button.on { background: var(--bg); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.ctl { padding: 8px 12px; border-radius: 10px; background: var(--fill); font-size: 14px; font-weight: 500; }
+.stage { display: flex; gap: 32px; align-items: flex-start; }
+.notes { width: 320px; font-size: 14px; line-height: 1.5; color: var(--fg); }
+.notes h2 { margin: 0 0 4px; font-size: 20px; }
+.notes .tag { color: var(--fg2); margin: 0 0 12px; }
+.notes ol, .notes ul { padding-left: 20px; margin: 6px 0 14px; }
+.notes li { margin: 4px 0; }
+.notes h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--fg2); margin: 14px 0 4px; }
+.phone { width: 393px; height: 852px; border-radius: 58px; padding: 12px; background: var(--chrome); box-shadow: 0 30px 80px rgba(0,0,0,.35), inset 0 0 0 2px #3a3a40; flex: none; }
+.screen { position: relative; width: 100%; height: 100%; border-radius: 47px; overflow: hidden; background: var(--bg); isolation: isolate; }
+.statusbar { position: absolute; inset: 0 0 auto; height: 54px; z-index: 50; display: flex; justify-content: space-between; align-items: center; padding: 6px 34px 0 44px; font-weight: 600; font-size: 16px; pointer-events: none; }
+.island { position: absolute; left: 50%; top: 11px; width: 124px; height: 36px; background: #000; border-radius: 20px; transform: translateX(-50%); z-index: 51; }
+.homebar { position: absolute; bottom: 8px; left: 50%; width: 136px; height: 5px; border-radius: 3px; background: var(--fg); opacity: .85; transform: translateX(-50%); z-index: 60; pointer-events: none; }
+.app { position: absolute; inset: 0; --top: 54px; --bottom: 30px; }
+
+/* ---------- real phone: app fills the screen ---------- */
+body.real .page { padding: 0; gap: 0; height: 100%; position: fixed; inset: 0 0 auto; }
+body.real .stage { width: 100%; flex: 1; min-height: 0; }
+body.real .notes, body.real .desk-only { display: none; }
+body.real .phone { width: 100%; height: 100%; border-radius: 0; padding: 0; box-shadow: none; background: none; }
+body.real .screen { border-radius: 0; }
+body.real .statusbar, body.real .island, body.real .homebar { display: none; }
+body.real .app { --top: 0px; --bottom: env(safe-area-inset-bottom); top: 38px; }
+.mstrip { display: none; }
+body.real .mstrip { display: flex; position: fixed; top: 0; left: 0; right: 0; height: calc(38px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 8px 0; gap: 6px; align-items: center; background: var(--chrome); color: #fff; z-index: 999; overflow-x: auto; }
+body.real .app { top: calc(38px + env(safe-area-inset-top)); }
+.mstrip button { font-size: 13px; font-weight: 600; padding: 5px 10px; border-radius: 8px; color: rgba(255,255,255,.65); white-space: nowrap; }
+.mstrip button.on { background: rgba(255,255,255,.18); color: #fff; }
+.mstrip .sp { flex: 1; }
+.help { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.5); display: none; align-items: flex-end; }
+.help.open { display: flex; }
+.help .card { background: var(--bg2); width: 100%; max-height: 80%; overflow: auto; border-radius: 16px 16px 0 0; padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); }
+
+/* ---------- shared iOS pieces ---------- */
+.layer { position: absolute; inset: 0; background: var(--bg); display: flex; flex-direction: column; transition: transform .35s cubic-bezier(.2,.8,.2,1), opacity .35s; }
+.layer.grouped { background: var(--bg2); }
+.navbar { padding-top: var(--top); flex: none; display: flex; align-items: center; height: calc(var(--top) + 44px); padding-left: 8px; padding-right: 8px; gap: 4px; position: relative; z-index: 2; }
+.navbar .title { position: absolute; left: 70px; right: 70px; text-align: center; font-weight: 600; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.navbtn { display: flex; align-items: center; color: var(--accent); font-size: 17px; height: 44px; padding: 0 8px; min-width: 44px; }
+.navbtn.round { width: 40px; height: 40px; min-width: 40px; padding: 0; justify-content: center; border-radius: 20px; background: var(--glass); border: .5px solid var(--glass-line); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); color: var(--fg); }
+.navbar .sp { flex: 1; }
+.scroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; min-height: 0; }
+.bigtitle { font-size: 34px; font-weight: 700; padding: 0 20px 8px; letter-spacing: -.01em; }
+.search { margin: 4px 16px 12px; display: flex; align-items: center; gap: 6px; background: var(--fill); border-radius: 12px; padding: 0 10px; height: 38px; color: var(--fg2); }
+.search input { flex: 1; border: 0; outline: 0; background: none; font: inherit; font-size: 17px; color: var(--fg); min-width: 0; }
+.search svg.i { width: 18px; height: 18px; }
+.sect { font-size: 13px; color: var(--fg2); text-transform: uppercase; letter-spacing: .02em; padding: 18px 36px 6px; }
+.group { margin: 0 16px; background: var(--bg); border-radius: 12px; overflow: hidden; }
+.layer:not(.grouped) .group { background: none; margin: 0; border-radius: 0; }
+.row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 0 16px; min-height: 48px; position: relative; }
+.row:active { background: var(--fill); }
+.row + .row::before { content: ""; position: absolute; top: 0; left: 50px; right: 0; border-top: .5px solid var(--sep); }
+.row .ic { color: var(--accent); display: flex; }
+.row .ic.file { color: var(--fg2); }
+.row .txt { flex: 1; min-width: 0; padding: 8px 0; }
+.row .name { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .sub { font-size: 13px; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.row .chev { color: var(--fg2); opacity: .6; }
+.row .chev svg.i { width: 16px; height: 16px; }
+.row.current { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.row mark { background: none; color: var(--accent); font-weight: 600; }
+.empty { padding: 40px; text-align: center; color: var(--fg2); }
+
+/* sheet */
+.dim { position: absolute; inset: 0; background: rgba(0,0,0,.35); opacity: 0; transition: opacity .3s; z-index: 70; }
+.dim.on { opacity: 1; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; top: calc(var(--top) + 10px); background: var(--bg2); border-radius: 14px 14px 0 0; z-index: 71; transform: translateY(100%); transition: transform .38s cubic-bezier(.2,.9,.2,1); display: flex; flex-direction: column; overflow: hidden; }
+.sheet.on { transform: none; }
+.sheet .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--fill2); margin: 6px auto 0; flex: none; }
+.sheet .shead { display: flex; align-items: center; padding: 6px 8px 0 16px; height: 50px; flex: none; }
+.sheet .shead h3 { margin: 0; flex: 1; font-size: 17px; font-weight: 600; text-align: center; padding-left: 60px; }
+.sheet .shead .navbtn { min-width: 60px; justify-content: flex-end; }
+
+/* editor */
+.editor { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; min-height: 0; }
+.code { font-family: var(--mono); font-size: 15px; line-height: 1.6; padding: 8px 18px 160px; white-space: pre-wrap; word-wrap: break-word; outline: none; min-height: 100%; caret-color: var(--accent); tab-size: 2; }
+.code .h { color: var(--md-head); font-weight: 700; }
+.code .m { color: var(--md-markup); }
+.code .b { font-weight: 700; }
+.code .em { font-style: italic; }
+.code .c { color: var(--md-code); background: var(--md-codebg); border-radius: 4px; }
+.code .cb { color: var(--md-code); }
+.code .l { color: var(--md-link); }
+.code .q { color: var(--fg2); }
+.code .done { color: var(--fg2); text-decoration: line-through; text-decoration-color: var(--md-markup); }
+.code .k { color: var(--json-key); }
+.code .s { color: var(--json-str); }
+.code .n { color: var(--json-num); }
+.code .p { color: var(--md-markup); }
+
+/* keyboard accessory bar */
+.kbar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 40; display: none; gap: 2px; padding: 6px 8px; background: var(--bg2); border-top: .5px solid var(--sep); align-items: center; overflow-x: auto; }
+.app.editing .kbar { display: flex; }
+.kbar button { min-width: 36px; height: 36px; border-radius: 8px; font-family: var(--mono); font-size: 15px; display: flex; align-items: center; justify-content: center; padding: 0 8px; flex: none; }
+.kbar button:active { background: var(--fill2); }
+.kbar .sp { flex: 1; }
+.fakekb { display: none; }
+body:not(.real) .app.editing .kbar { bottom: 260px; }
+body:not(.real) .app.editing .fakekb { display: flex; position: absolute; left: 0; right: 0; bottom: 0; height: 260px; z-index: 39; background: color-mix(in srgb, var(--bg2) 92%, #888); flex-direction: column; justify-content: center; align-items: center; gap: 6px; color: var(--fg2); font-size: 13px; }
+body:not(.real) .app.editing .editor .code { padding-bottom: 340px; }
+
+/* glass bottom bar */
+.gbar { position: absolute; left: 12px; right: 12px; bottom: calc(var(--bottom) + 6px); display: flex; gap: 8px; align-items: center; z-index: 20; transition: transform .25s, opacity .25s; }
+.app.editing .gbar, .app.drawer-out .gbar { opacity: 0; pointer-events: none; transform: translateY(20px); }
+.glass { background: var(--glass); border: .5px solid var(--glass-line); backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6); box-shadow: 0 8px 30px rgba(0,0,0,.12); }
+.gbtn { width: 48px; height: 48px; border-radius: 24px; display: flex; align-items: center; justify-content: center; flex: none; }
+.gpill { flex: 1; height: 48px; border-radius: 24px; display: flex; align-items: center; gap: 8px; padding: 0 16px; color: var(--fg2); font-size: 17px; }
+
+/* action sheet */
+.asheet { position: absolute; left: 8px; right: 8px; bottom: calc(var(--bottom) + 8px); z-index: 90; display: flex; flex-direction: column; gap: 8px; transform: translateY(120%); transition: transform .32s cubic-bezier(.2,.9,.2,1); }
+.asheet.on { transform: none; }
+.asheet .card { border-radius: 14px; overflow: hidden; }
+.asheet .card .cap { font-size: 13px; color: var(--fg2); text-align: center; padding: 12px 16px; border-bottom: .5px solid var(--sep); }
+.asheet .act { display: flex; align-items: center; gap: 12px; width: 100%; height: 56px; padding: 0 18px; font-size: 18px; color: var(--accent); }
+.asheet .act + .act { border-top: .5px solid var(--sep); }
+.asheet .act.danger { color: #ff453a; }
+.asheet .act:disabled { opacity: .35; }
+.asheet .act.cancel { justify-content: center; font-weight: 600; }
+.dim.top { z-index: 89; }
+/* history */
+.saved { color: var(--fg2); }
+.saved.dirty { color: var(--accent); }
+.vtime { font-variant-numeric: tabular-nums; }
+.delta { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.delta .a { color: #30d158; } .delta .d { color: #ff453a; }
+.diffv { font-family: var(--mono); font-size: 13px; line-height: 1.55; padding: 8px 0 20px; white-space: pre-wrap; word-wrap: break-word; }
+.diffv div { padding: 0 16px; min-height: 1.55em; }
+.diffv .add { background: rgba(48,209,88,.16); }
+.diffv .del { background: rgba(255,69,58,.14); text-decoration: line-through; text-decoration-color: rgba(255,69,58,.6); color: var(--fg2); }
+.legend { font-size: 13px; color: var(--fg2); padding: 4px 16px 8px; display: flex; gap: 14px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.sbar { display: flex; gap: 8px; padding: 10px 12px calc(var(--bottom) + 8px); border-top: .5px solid var(--sep); flex: none; }
+.sbar button { height: 50px; border-radius: 25px; font-size: 17px; font-weight: 600; padding: 0 22px; }
+.sbar .ghost { background: var(--fill); color: var(--fg); }
+.sbar .primary { flex: 1; }
+.shead2 { padding: 4px 16px 10px; flex: none; }
+.shead2 h3 { margin: 0; font-size: 20px; }
+.shead2 div { font-size: 13px; color: var(--fg2); margin-top: 2px; }
+.row.trash .ic { color: var(--fg2); }
+
+/* toast + splash */
+.toast { position: absolute; left: 50%; top: calc(var(--top) + 54px); transform: translate(-50%, -10px); background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 20px; font-size: 14px; font-weight: 500; opacity: 0; transition: .25s; z-index: 200; pointer-events: none; white-space: nowrap; }
+.toast.on { opacity: .92; transform: translate(-50%, 0); }
+.splash { position: absolute; inset: 0; z-index: 300; background: var(--bg); display: flex; align-items: center; justify-content: center; transition: opacity .25s; }
+.splash img { width: 96px; height: 96px; }
+
+/* onboarding */
+.onboard { align-items: center; justify-content: center; text-align: center; padding: 30px; gap: 10px; }
+.onboard img { width: 84px; height: 84px; margin-bottom: 8px; }
+.onboard h1 { margin: 0; font-size: 28px; }
+.onboard p { margin: 0 0 18px; color: var(--fg2); font-size: 16px; line-height: 1.4; }
+.primary { background: var(--accent); color: #fff; font-weight: 600; font-size: 17px; height: 50px; border-radius: 25px; padding: 0 28px; }
+
+/* B: title with path */
+.ftitle { position: absolute; left: 60px; right: 60px; text-align: center; line-height: 1.15; touch-action: pan-y; }
+.ftitle .fn { font-weight: 600; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ftitle .fp { font-size: 12px; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ftitle .dots { display: flex; gap: 4px; justify-content: center; margin-top: 3px; }
+.ftitle .dots i { width: 5px; height: 5px; border-radius: 3px; background: var(--fill2); }
+.ftitle .dots i.on { background: var(--accent); }
+
+/* C: drawer */
+.drawer { position: absolute; top: 0; bottom: 0; left: 0; width: 84%; overflow: hidden; background: var(--bg2); z-index: 71; transform: translateX(-100%); transition: transform .32s cubic-bezier(.2,.9,.2,1); display: flex; flex-direction: column; padding-top: var(--top); }
+.drawer.on { transform: none; }
+.drawer .dhead { padding: 10px 16px 6px; border-bottom: .5px solid var(--sep); }
+.drawer .dhead .root { font-size: 24px; font-weight: 700; }
+.drawer .dhead .where { font-size: 13px; color: var(--fg2); }
+.drawer .scroll { display: flex; flex-direction: column; }
+.drawer .dbody { margin-top: auto; padding: 6px 0; }
+.drawer .dfoot { display: flex; gap: 8px; align-items: center; padding: 8px 12px calc(var(--bottom) + 6px); border-top: .5px solid var(--sep); }
+.drawer .dfoot .search { flex: 1; min-width: 0; margin: 0; height: 44px; border-radius: 22px; }
+.drawer .dfoot .gbtn { width: 44px; height: 44px; background: var(--fill); color: var(--accent); }
+.tree .row { min-height: 40px; padding-left: calc(12px + var(--d, 0) * 18px); gap: 8px; }
+.tree .row .name { font-size: 16px; }
+.tree .row + .row::before { display: none; }
+.tree .tw { width: 14px; display: flex; color: var(--fg2); transition: transform .2s; }
+.tree .tw svg.i { width: 14px; height: 14px; }
+.tree .open > .tw { transform: rotate(90deg); }
+.tree .row .ic svg.i { width: 20px; height: 20px; }
+
+/* D: breadcrumbs + recent strip */
+.crumbs { display: flex; align-items: center; gap: 2px; overflow-x: auto; padding: 0 12px; flex: 1; scrollbar-width: none; }
+.crumbs::-webkit-scrollbar { display: none; }
+.crumb { padding: 6px 8px; border-radius: 8px; font-size: 15px; white-space: nowrap; color: var(--fg2); display: flex; align-items: center; gap: 3px; }
+.crumb.last { color: var(--fg); font-weight: 600; }
+.crumb svg.i { width: 12px; height: 12px; opacity: .7; }
+.crumb.on { background: var(--fill); }
+.sepc { color: var(--fg2); opacity: .5; font-size: 14px; }
+.menu { position: absolute; z-index: 80; width: 270px; max-height: 440px; overflow-y: auto; border-radius: 14px; transform-origin: top left; transform: scale(.85); opacity: 0; transition: .2s; pointer-events: none; }
+.menu.on { transform: none; opacity: 1; pointer-events: auto; }
+.menu .row { min-height: 44px; }
+.menu .row .name { font-size: 16px; }
+.menu .row + .row::before { left: 0; }
+.menu .mhead { font-size: 13px; color: var(--fg2); padding: 10px 16px 6px; display: flex; align-items: center; gap: 6px; }
+.strip { position: absolute; left: 0; right: 0; bottom: 0; z-index: 20; padding: 8px 10px calc(var(--bottom) + 4px); display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; border-top: .5px solid var(--glass-line); transition: transform .25s; }
+.strip::-webkit-scrollbar { display: none; }
+.app.editing .strip { transform: translateY(110%); }
+.chip { flex: none; max-width: 170px; padding: 8px 12px; border-radius: 12px; background: var(--fill); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; line-height: 1.2; }
+.chip small { display: block; font-size: 11px; color: var(--fg2); }
+.chip.on { background: var(--accent); color: #fff; }
+.chip.on small { color: rgba(255,255,255,.75); }
+.chip.add { display: flex; align-items: center; color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="mstrip" id="mstrip"></div>
+<div class="help" id="help"><div class="card" id="helpcard"></div></div>
+<div class="page">
+  <div class="controls desk-only">
+    <div class="seg" id="seg"></div>
+    <button class="ctl" data-g="relaunch">Relaunch app</button>
+    <button class="ctl" data-g="reset">Reset to first launch</button>
+  </div>
+  <div class="stage">
+    <div class="notes" id="notes"></div>
+    <div class="phone"><div class="screen" id="screen">
+      <div class="statusbar"><span id="clock">9:41</span><span>●●● ◔ ▮</span></div>
+      <div class="island"></div>
+      <div class="app" id="app"></div>
+      <div class="homebar"></div>
+    </div></div>
+  </div>
+</div>
+
+<script>
+/* =================== icons =================== */
+const I = {
+  folder: '<path d="M3 7.5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+  json: '<path d="M9 4c-2 0-2 1.5-2 3v2c0 1.5-1 3-2 3 1 0 2 1.5 2 3v2c0 1.5 0 3 2 3M15 4c2 0 2 1.5 2 3v2c0 1.5 1 3 2 3-1 0-2 1.5-2 3v2c0 1.5 0 3-2 3"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  chev: '<path d="M9 5l7 7-7 7"/>',
+  down: '<path d="M6 9l6 6 6-6"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+  sidebar: '<rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M9.5 4.5v15"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  more: '<circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h10"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
+  kbdown: '<rect x="3" y="4" width="18" height="11" rx="2"/><path d="M7 8h.01M11 8h.01M15 8h.01M8 11.5h8M9 19l3 2.5 3-2.5"/>',
+  indent: '<path d="M4 6h16M10 10h10M10 14h10M4 18h16M4 9.5l3 2.5-3 2.5"/>',
+  outdent: '<path d="M4 6h16M10 10h10M10 14h10M4 18h16M7 9.5L4 12l3 2.5"/>',
+  check: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
+  cloud: '<path d="M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"/>',
+  phone: '<rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M11 18.5h2"/>',
+  history: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 4v4h4"/><path d="M12 8v4l3 2"/>',
+  revert: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-4"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
+  share: '<path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-8"/>',
+  pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.5M12 17h.01"/>',
+};
+const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24">${I[n]}</svg>`;
+const ICON = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26272d"/><stop offset="1" stop-color="#131317"/></linearGradient></defs><rect width="100" height="100" rx="23" fill="url(#g)"/><path d="M58 22 L44 78" stroke="#8a8fff" stroke-width="9" stroke-linecap="round"/><path d="M22 40h16M18 52h18M24 64h14" stroke="#fff" stroke-opacity=".55" stroke-width="5" stroke-linecap="round"/></svg>`);
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* =================== fake file system =================== */
+const SEED = {
+  'notes/inbox.md': `# Inbox
+
+- [ ] Reply to Ana about the trip
+- [ ] Buy a USB-C cable
+- [x] Renew passport
+- Read **Designing Data-Intensive Applications**, ch. 5
+
+> Capture fast, sort later.
+`,
+  'notes/todo.md': `# Today
+
+- [ ] Ship Flyder 1.4
+- [ ] Mockups for the *iOS* app
+- [x] Fix iCloud freeze
+
+## Later
+
+1. Search in folder on iOS
+2. Share sheet: "Open in Flyder"
+`,
+  'notes/README.md': `# notes
+
+Personal notes. Synced with iCloud Drive.
+See [Flyder](https://goerwin.github.io/flyder/) for the editor.
+`,
+  'notes/ideas/flyder-ios.md': `# Flyder for iPhone
+
+The goal: open **any** file in under a second and edit it.
+
+## Must have
+
+- Reopen the last file on launch, with the caret where it was
+- Fast jumps between files in the same folder
+- Markdown + JSON highlighting, like the Mac app
+- \`Cmd+P\`-style quick open
+
+## Questions
+
+> Do we need tabs on a phone, or are recents enough?
+
+\`\`\`swift
+let doc = try await store.open(url)
+\`\`\`
+`,
+  'notes/ideas/app-names.md': `# Names
+
+- Flyder (keep it)
+- Quill
+- Jot
+`,
+  'notes/ideas/side-projects.md': `# Side projects
+
+- Bike route planner
+- Plant watering reminder
+`,
+  'notes/journal/2026-11.md': `# November 2026
+
+## 28
+Started the polish pass. Tabs look good now.
+
+## 30
+Audit done. Fixed contrast issues.
+`,
+  'notes/journal/2026-12.md': `# December 2026
+
+## 01
+Released 1.3 with JSON colors.
+
+## 03
+Thinking about the **iPhone** app. Main idea: it should feel instant.
+
+- Open last file right away
+- Swipe between files in a folder?
+- Quick open sheet?
+`,
+  'notes/work/meeting-notes.md': `# Meeting notes
+
+## Weekly sync - Dec 2
+
+- Q1 roadmap is set
+- Need owners for the API migration
+- [ ] Send summary to the team
+`,
+  'notes/work/roadmap.md': `# Roadmap
+
+## Q1
+- API v2
+- New onboarding
+
+## Q2
+- Offline mode
+`,
+  'notes/work/config.json': `{
+  "fontSize": 16,
+  "lineNumbers": true,
+  "theme": "system",
+  "shortcuts": {
+    "Edit: Move Line Up": ["ctrl+shift+u", "alt+up"],
+    "File: New Tab": ""
+  },
+  "recentLimit": 20
+}
+`,
+};
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('fm:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { localStorage.setItem('fm:' + k, JSON.stringify(v)); },
+};
+let FILES = store.get('files', null) || { ...SEED };
+const saveFiles = () => store.set('files', FILES);
+const ROOT = 'notes';
+const dirOf = p => p.slice(0, p.lastIndexOf('/'));
+const baseOf = p => p.slice(p.lastIndexOf('/') + 1);
+const isDir = p => p === ROOT || Object.keys(FILES).some(f => f.startsWith(p + '/'));
+function list(dir) {
+  const dirs = new Set(), files = [];
+  for (const f of Object.keys(FILES)) {
+    if (!f.startsWith(dir + '/')) continue;
+    const rest = f.slice(dir.length + 1);
+    if (rest.includes('/')) dirs.add(dir + '/' + rest.split('/')[0]); else files.push(f);
+  }
+  const byName = (a, b) => baseOf(a).localeCompare(baseOf(b), undefined, { sensitivity: 'base' });
+  return { dirs: [...dirs].sort(byName), files: files.sort(byName) };
+}
+const allFiles = () => Object.keys(FILES).sort();
+const fileIcon = p => p.endsWith('.json') ? 'json' : 'file';
+const countIn = d => { const l = list(d); return l.dirs.length + l.files.length; };
+
+/* recents (shared) */
+const recents = () => store.get('recents', ['notes/journal/2026-12.md', 'notes/todo.md', 'notes/ideas/flyder-ios.md', 'notes/work/config.json']).filter(p => p in FILES);
+function touchRecent(p) { store.set('recents', [p, ...recents().filter(x => x !== p)].slice(0, 12)); }
+
+/* local version history: 7 days, kept in the app's own storage (not the synced folder) */
+const MIN = 6e4, DAY = 864e5, KEEP = 7 * DAY, SNAP_EVERY = 5 * MIN;
+function seedHist() {
+  const now = Date.now(), j = SEED['notes/journal/2026-12.md'], t = SEED['notes/todo.md'];
+  const h = {
+    'notes/journal/2026-12.md': [
+      { t: now - 3 * 3600e3, why: 'Edited', text: j.replace('\n- Quick open sheet?\n', '\n') },
+      { t: now - DAY - 2 * 3600e3, why: 'Opened', text: j.slice(0, j.indexOf('## 03')).trimEnd() + '\n\n## 02\nNothing much today.\n' },
+      { t: now - 3 * DAY, why: 'Opened', text: '# December 2026\n\n## 01\nReleased 1.3.\n' },
+    ],
+    'notes/todo.md': [
+      { t: now - 2 * DAY, why: 'Edited', text: t.replace('- [x] Fix iCloud freeze', '- [ ] Fix iCloud freeze').replace('- [ ] Mockups for the *iOS* app\n', '') },
+      { t: now - 6 * DAY, why: 'Opened', text: '# Today\n\n- [ ] Ship Flyder 1.3\n- [ ] Fix iCloud freeze\n' },
+    ],
+  };
+  store.set('hist', h); return h;
+}
+const hist = () => store.get('hist', null) || seedHist();
+function versions(p) { return (hist()[p] || []).filter(v => Date.now() - v.t < KEEP); }
+/** Saves the file's current text as a version, unless it matches the newest one. */
+function snap(p, why) {
+  if (!(p in FILES)) return; const h = hist(), vs = (h[p] || []).filter(v => Date.now() - v.t < KEEP);
+  if (vs[0]?.text === FILES[p]) return;
+  h[p] = [{ t: Date.now(), why, text: FILES[p] }, ...vs]; store.set('hist', h);
+}
+const deleted = () => store.get('deleted', []).filter(d => Date.now() - d.t < KEEP);
+function lineDiff(a, b) {
+  const A = a.split('\n'), B = b.split('\n'), n = A.length, m = B.length, L = Array.from({ length: n + 1 }, () => new Int16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const out = []; let i = 0, j = 0;
+  while (i < n || j < m) { if (i < n && j < m && A[i] === B[j]) { out.push({ k: '=', s: A[i] }); i++; j++; } else if (j < m && (i === n || L[i][j + 1] >= L[i + 1][j])) out.push({ k: '+', s: B[j++] }); else out.push({ k: '-', s: A[i++] }); }
+  return out;
+}
+const deltaHtml = (a, b) => { const d = lineDiff(a, b), ad = d.filter(x => x.k === '+').length, de = d.filter(x => x.k === '-').length; return ad + de ? `<span class="delta"><span class="a">+${ad}</span> <span class="d">−${de}</span></span>` : '<span class="delta">same</span>'; };
+const hm = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+function dayLabel(t) { const d = new Date(t), today = new Date(); today.setHours(0, 0, 0, 0); const diff = Math.floor((today - new Date(d).setHours(0, 0, 0, 0)) / DAY); return diff <= 0 ? 'Today' : diff === 1 ? 'Yesterday' : d.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' }); }
+function ago(t) { const m = Math.round((Date.now() - t) / MIN); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; }
+
+function fuzzy(q, s) {
+  q = q.toLowerCase(); const t = s.toLowerCase(); let i = 0, score = 0, last = -2; const hits = [];
+  for (let j = 0; j < t.length && i < q.length; j++) if (t[j] === q[i]) { hits.push(j); score += (j === last + 1 ? 3 : 1) + (j === 0 || '/-_. '.includes(t[j - 1]) ? 2 : 0); last = j; i++; }
+  if (i < q.length) return null;
+  return { score: score - s.length * .02 + (t.lastIndexOf('/') < hits[0] ? 4 : 0), hits };
+}
+function markPath(rel, hits) { const cut = rel.lastIndexOf('/') + 1; return { name: markHits(rel.slice(cut), hits.map(h => h - cut)), dir: cut ? esc(rel.slice(0, cut - 1).split('/').join(' / ')) : ROOT }; }
+function markHits(s, hits) { let o = ''; for (let i = 0; i < s.length; i++) o += hits.includes(i) ? `<mark>${esc(s[i])}</mark>` : esc(s[i]); return o; }
+function searchFiles(q) {
+  return allFiles().map(p => { const rel = p.slice(ROOT.length + 1); const m = fuzzy(q, rel); return m && { p, rel, ...m }; })
+    .filter(Boolean).sort((a, b) => b.score - a.score).slice(0, 30);
+}
+
+/* =================== highlighting =================== */
+function inlineMd(s) {
+  let o = esc(s);
+  o = o.replace(/`([^`]+)`/g, '<span class="c"><span class="m">`</span>$1<span class="m">`</span></span>');
+  o = o.replace(/\*\*([^*]+)\*\*/g, '<span class="m">**</span><span class="b">$1</span><span class="m">**</span>');
+  o = o.replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<span class="m">*</span><span class="em">$2</span><span class="m">*</span>');
+  o = o.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<span class="m">[</span>$1<span class="m">](</span><span class="l">$2</span><span class="m">)</span>');
+  return o;
+}
+function hlMd(text) {
+  let inCode = false;
+  return text.split('\n').map(line => {
+    if (/^```/.test(line)) { inCode = !inCode; return `<span class="m">${esc(line)}</span>`; }
+    if (inCode) return `<span class="cb">${esc(line)}</span>`;
+    let m;
+    if ((m = line.match(/^(#{1,6} )(.*)$/))) return `<span class="h"><span class="m">${m[1]}</span>${inlineMd(m[2])}</span>`;
+    if ((m = line.match(/^(> ?)(.*)$/))) return `<span class="q"><span class="m">${esc(m[1])}</span>${inlineMd(m[2])}</span>`;
+    if ((m = line.match(/^(\s*[-*] \[[xX]\] )(.*)$/))) return `<span class="m">${m[1]}</span><span class="done">${inlineMd(m[2])}</span>`;
+    if ((m = line.match(/^(\s*(?:[-*]|\d+\.) (?:\[ \] )?)(.*)$/))) return `<span class="m">${m[1]}</span>${inlineMd(m[2])}`;
+    return inlineMd(line);
+  }).join('\n');
+}
+function hlJson(text) {
+  return esc(text).replace(/(&quot;(?:[^&\\]|\\.|&(?!quot;))*&quot;)(\s*:)?|(-?\b\d+(?:\.\d+)?\b|\btrue\b|\bfalse\b|\bnull\b)|([{}\[\],:])/g,
+    (all, str, colon, num, punc) => str ? (colon ? `<span class="k">${str}</span><span class="p">${colon}</span>` : `<span class="s">${str}</span>`) : num ? `<span class="n">${num}</span>` : `<span class="p">${punc}</span>`);
+}
+const highlight = (p, t) => (p.endsWith('.json') ? hlJson(t) : hlMd(t)) + (t.endsWith('\n') || !t ? '<br>' : '');
+
+/* =================== editor =================== */
+function caretOffset(el) {
+  const sel = getSelection(); if (!sel.rangeCount || !el.contains(sel.anchorNode)) return null;
+  const r = sel.getRangeAt(0).cloneRange(); r.selectNodeContents(el); r.setEnd(sel.anchorNode, sel.anchorOffset); return r.toString().length;
+}
+function setCaret(el, off) {
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n, left = off;
+  while ((n = w.nextNode())) { if (left <= n.length) { const r = document.createRange(); r.setStart(n, left); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r); return; } left -= n.length; }
+  const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+}
+function makeEditor(path, app, onEdit) {
+  const wrap = document.createElement('div'); wrap.className = 'editor';
+  const code = document.createElement('div'); code.className = 'code'; code.spellcheck = false;
+  code.setAttribute('contenteditable', 'true'); code.setAttribute('autocapitalize', 'off'); code.setAttribute('autocorrect', 'off');
+  code.innerHTML = highlight(path, FILES[path]);
+  wrap.appendChild(code);
+  const hist = [FILES[path]]; let hi = 0, composing = false, histTimer;
+  const read = () => code.textContent;
+  function rerender(text, caret) { code.innerHTML = highlight(path, text); if (caret != null) setCaret(code, caret); }
+  function commit(text, caret) {
+    FILES[path] = text; saveFiles(); rerender(text, caret); onEdit?.();
+    clearTimeout(histTimer); histTimer = setTimeout(() => { if (hist[hi] !== text) { hist.splice(hi + 1); hist.push(text); hi = hist.length - 1; } }, 400);
+  }
+  function insert(str) {
+    const sel = getSelection(); if (!sel.rangeCount) return;
+    const t = read(); const r = sel.getRangeAt(0); const pre = r.cloneRange(); pre.selectNodeContents(code); pre.setEnd(r.startContainer, r.startOffset);
+    const a = pre.toString().length, b = a + r.toString().length;
+    commit(t.slice(0, a) + str + t.slice(b), a + str.length);
+  }
+  code.addEventListener('compositionstart', () => composing = true);
+  code.addEventListener('compositionend', () => { composing = false; commit(read(), caretOffset(code)); });
+  code.addEventListener('beforeinput', e => {
+    if (e.inputType !== 'insertParagraph' && e.inputType !== 'insertLineBreak') return;
+    e.preventDefault();
+    const t = read(), off = caretOffset(code) ?? t.length, ls = t.lastIndexOf('\n', off - 1) + 1, line = t.slice(ls, off);
+    const m = line.match(/^(\s*)([-*] \[[ xX]\] |[-*] |(\d+)\. )/);
+    if (m && line.trim() === m[0].trim()) { commit(t.slice(0, ls) + t.slice(off), ls); return; } // empty item ends list
+    let pre = m ? m[1] + (m[3] ? `${+m[3] + 1}. ` : m[2].replace(/\[[xX]\]/, '[ ]')) : (line.match(/^\s*/)[0]);
+    insert('\n' + pre);
+  });
+  code.addEventListener('input', () => { if (!composing) commit(read(), caretOffset(code)); });
+  code.addEventListener('focus', () => app.classList.add('editing'));
+  code.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== code) app.classList.remove('editing'); }, 50));
+  const scrollKey = 'scroll:' + path;
+  wrap.addEventListener('scroll', () => store.set(scrollKey, wrap.scrollTop), { passive: true });
+  requestAnimationFrame(() => wrap.scrollTop = store.get(scrollKey, 0));
+  const api = {
+    el: wrap, code, path,
+    undo() { if (hi > 0) { hi--; FILES[path] = hist[hi]; saveFiles(); rerender(hist[hi], hist[hi].length); } },
+    redo() { if (hi < hist.length - 1) { hi++; FILES[path] = hist[hi]; saveFiles(); rerender(hist[hi], hist[hi].length); } },
+    insert, linePrefix(fn) {
+      const t = read(), off = caretOffset(code) ?? 0, ls = t.lastIndexOf('\n', off - 1) + 1, le = t.indexOf('\n', off), end = le < 0 ? t.length : le;
+      const line = t.slice(ls, end), nl = fn(line); commit(t.slice(0, ls) + nl + t.slice(end), Math.max(ls, off + nl.length - line.length));
+    },
+  };
+  return api;
+}
+function kbar(getEd) {
+  const el = document.createElement('div'); el.className = 'kbar';
+  const btn = (html, fn, label) => { const b = document.createElement('button'); b.innerHTML = html; b.setAttribute('aria-label', label || ''); b.addEventListener('pointerdown', e => e.preventDefault()); b.addEventListener('click', () => { const ed = getEd(); if (ed) fn(ed); }); el.appendChild(b); };
+  btn(ic('undo'), e => e.undo(), 'Undo'); btn(ic('redo'), e => e.redo(), 'Redo');
+  btn(ic('outdent'), e => e.linePrefix(l => l.replace(/^ {1,2}/, '')), 'Outdent');
+  btn(ic('indent'), e => e.linePrefix(l => '  ' + l), 'Indent');
+  btn('#', e => e.linePrefix(l => /^#{1,5} /.test(l) ? '#' + l : /^###### /.test(l) ? l.replace(/^#+ /, '') : '# ' + l.replace(/^#+ /, '')), 'Heading');
+  btn('-', e => e.linePrefix(l => /^\s*- /.test(l) ? l.replace(/^(\s*)- /, '$1') : l.replace(/^(\s*)/, '$1- ')), 'List');
+  btn(ic('check'), e => e.linePrefix(l => /^\s*- \[ \] /.test(l) ? l.replace('[ ]', '[x]') : /^\s*- \[x\] /i.test(l) ? l.replace(/- \[x\] /i, '- ') : l.replace(/^(\s*)(- )?/, '$1- [ ] ')), 'Checkbox');
+  btn('`', e => e.insert('`'), 'Code'); btn('[ ]', e => e.insert('[]()'), 'Link');
+  const sp = document.createElement('div'); sp.className = 'sp'; el.appendChild(sp);
+  btn(ic('kbdown'), e => e.code.blur(), 'Hide keyboard');
+  return el;
+}
+function fakeKeyboard() { const d = document.createElement('div'); d.className = 'fakekb'; d.innerHTML = '<b>iOS keyboard</b><span>type with your real keyboard - open this page on the iPhone for the real one</span>'; return d; }
+
+/* =================== shared UI helpers =================== */
+let app, toastTimer;
+function toast(msg) { let t = app.querySelector('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; app.appendChild(t); } t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1600); }
+function frag(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
+function rowHtml({ icon, name, sub, act, chev, current, cls = '', depth, extra = '' }) {
+  return `<button class="row ${current ? 'current' : ''} ${cls}" data-act="${esc(act)}" ${depth != null ? `style="--d:${depth}"` : ''}>${extra}<span class="ic ${icon === 'folder' ? '' : 'file'}">${ic(icon)}</span><span class="txt"><div class="name">${name}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</span>${chev ? `<span class="chev">${ic('chev')}</span>` : ''}</button>`;
+}
+const relDir = p => dirOf(p).split('/').slice(1).join(' / ') || ROOT;
+function openSheet(build) {
+  const dim = document.createElement('div'); dim.className = 'dim';
+  const sh = document.createElement('div'); sh.className = 'sheet';
+  app.append(dim, sh);
+  const close = () => { dim.classList.remove('on'); sh.classList.remove('on'); document.activeElement?.blur(); setTimeout(() => { dim.remove(); sh.remove(); }, 380); };
+  dim.onclick = close; build(sh, close);
+  // drag down to close
+  let y0 = null; sh.addEventListener('touchstart', e => { if (e.target.closest('.shead,.grab')) y0 = e.touches[0].clientY; }, { passive: true });
+  sh.addEventListener('touchmove', e => { if (y0 != null) { const dy = Math.max(0, e.touches[0].clientY - y0); sh.style.transition = 'none'; sh.style.transform = `translateY(${dy}px)`; } }, { passive: true });
+  sh.addEventListener('touchend', e => { if (y0 == null) return; const dy = e.changedTouches[0].clientY - y0; sh.style.transition = ''; sh.style.transform = ''; y0 = null; if (dy > 120) close(); });
+  requestAnimationFrame(() => requestAnimationFrame(() => { dim.classList.add('on'); sh.classList.add('on'); }));
+  return close;
+}
+function actionSheet(caption, items) {
+  const dim = frag('<div class="dim top"></div>'), sh = frag('<div class="asheet"></div>');
+  sh.innerHTML = `<div class="card glass">${caption ? `<div class="cap">${caption}</div>` : ''}${items.map((it, i) => `<button class="act ${it.danger ? 'danger' : ''}" data-i="${i}" ${it.disabled ? 'disabled' : ''}>${it.icon ? ic(it.icon) : ''}${esc(it.label)}</button>`).join('')}</div><div class="card glass"><button class="act cancel">Cancel</button></div>`;
+  app.append(dim, sh); document.activeElement?.blur();
+  const close = () => { dim.classList.remove('on'); sh.classList.remove('on'); setTimeout(() => { dim.remove(); sh.remove(); }, 330); };
+  dim.onclick = close; sh.querySelector('.cancel').onclick = close;
+  sh.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { close(); setTimeout(items[+b.dataset.i].fn, 200); });
+  requestAnimationFrame(() => requestAnimationFrame(() => { dim.classList.add('on'); sh.classList.add('on'); }));
+}
+function filePicker(onPick) {
+  openSheet((sh, close) => {
+    sh.innerHTML = `<div class="grab"></div><div class="shead"><button class="navbtn" data-x="cancel">Cancel</button><h3 style="padding-left:0">Files</h3><button class="navbtn" style="font-weight:600" data-x="open">Open</button></div>
+    <div class="scroll"><div class="sect">Locations</div><div class="group">${rowHtml({ icon: 'cloud', name: 'iCloud Drive', act: '' })}${rowHtml({ icon: 'phone', name: 'On My iPhone', act: '' })}</div>
+    <div class="sect">iCloud Drive</div><div class="group">${rowHtml({ icon: 'folder', name: 'notes', sub: `${allFiles().length} files`, act: 'notes', current: true })}${rowHtml({ icon: 'folder', name: 'Documents', sub: 'not in this mockup', act: '' })}${rowHtml({ icon: 'folder', name: 'Projects', sub: 'not in this mockup', act: '' })}</div>
+    <p style="color:var(--fg2);font-size:13px;padding:12px 36px">This is the system Files picker. Flyder keeps access to the folder you pick (security-scoped bookmark), so you only do this once.</p></div>`;
+    sh.querySelector('[data-x=cancel]').onclick = close;
+    sh.querySelector('[data-x=open]').onclick = () => { close(); setTimeout(onPick, 250); };
+  });
+}
+function onboarding(onDone) {
+  const l = frag(`<div class="layer onboard"><img src="${ICON}" alt=""><h1>Flyder</h1><p>Open a folder from Files or iCloud Drive.<br>Flyder remembers it, and the last file you had open.</p><button class="primary">Open Folder</button></div>`);
+  l.querySelector('.primary').onclick = () => filePicker(() => { store.set('root', ROOT); onDone(); });
+  return l;
+}
+function edgeSwipe(el, fromLeft, onDone) {
+  let x0 = null, y0;
+  el.addEventListener('touchstart', e => { const r = el.getBoundingClientRect(), x = e.touches[0].clientX - r.left; if (fromLeft ? x < 24 : true) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; } }, { passive: true });
+  el.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = Math.abs(e.changedTouches[0].clientY - y0); x0 = null; if (dx > 70 && dy < 60) onDone(); });
+}
+
+/* =================== Variant A: Stack =================== */
+const A = {
+  name: 'A · Stack', short: 'A Stack',
+  notes: `<h2>A · Stack</h2><p class="tag">The native Files-app way. Baseline to compare against.</p>
+  <h3>Flow</h3><ol><li>Home: Recents + your folders.</li><li>Tap into folders, then a file. Each step pushes a screen.</li><li>Back button or swipe from the left edge to go up.</li><li>Relaunch: the whole stack comes back, so you're still inside the folder.</li></ol>
+  <h3>Faster folder navigation</h3><ul><li>Search field inside every folder (searches subfolders too).</li><li>From a file, <b>swipe left/right on the title</b> to go to the next/previous file in the same folder.</li></ul>
+  <h3>Tradeoff</h3><p>Very familiar, but jumping to a file in another folder takes several taps back and forth.</p>`,
+  mount() {
+    const st = store.get('A', { stack: [{ t: 'home' }] });
+    const layers = []; let ed = null;
+    const save = () => store.set('A', { stack: layers.map(l => l.route) });
+    const kb = kbar(() => ed); app.append(kb, fakeKeyboard());
+    function build(route) {
+      if (route.t === 'home') {
+        const rs = recents().slice(0, 5);
+        const l = frag(`<div class="layer grouped"><div class="navbar"><div class="sp"></div><button class="navbtn" data-act="pick">${ic('plus')}</button></div><div class="scroll">
+          <div class="bigtitle">Flyder</div>
+          <div class="sect">Recent</div><div class="group">${rs.map(p => rowHtml({ icon: fileIcon(p), name: esc(baseOf(p)), sub: esc(relDir(p)), act: 'file:' + p })).join('')}</div>
+          <div class="sect">Folders</div><div class="group">${rowHtml({ icon: 'folder', name: ROOT, sub: 'iCloud Drive', act: 'dir:' + ROOT, chev: true })}</div></div></div>`);
+        return l;
+      }
+      if (route.t === 'dir') {
+        const { dirs, files } = list(route.p);
+        const parent = route.p === ROOT ? 'Flyder' : baseOf(dirOf(route.p));
+        const l = frag(`<div class="layer"><div class="navbar"><button class="navbtn" data-act="back">${ic('back')}<span>${esc(parent)}</span></button><div class="sp"></div><button class="navbtn" data-act="new">${ic('plus')}</button></div><div class="scroll">
+          <div class="bigtitle">${esc(baseOf(route.p))}</div>
+          <label class="search">${ic('search')}<input placeholder="Search in ${esc(baseOf(route.p))}" autocomplete="off"></label>
+          <div class="group list">${dirs.map(d => rowHtml({ icon: 'folder', name: esc(baseOf(d)), sub: `${countIn(d)} items`, act: 'dir:' + d, chev: true })).join('')}${files.map(f => rowHtml({ icon: fileIcon(f), name: esc(baseOf(f)), act: 'file:' + f })).join('')}</div></div></div>`);
+        const inp = l.querySelector('input'), lst = l.querySelector('.list'), orig = lst.innerHTML;
+        inp.oninput = () => { const q = inp.value.trim(); lst.innerHTML = !q ? orig : searchFiles(q).filter(r => r.p.startsWith(route.p + '/')).map(r => rowHtml({ icon: fileIcon(r.p), name: markPath(r.rel, r.hits).name, sub: esc(relDir(r.p)), act: 'file:' + r.p })).join('') || '<div class="empty">No files</div>'; };
+        return l;
+      }
+      const sib = list(dirOf(route.p)).files, idx = sib.indexOf(route.p);
+      const l = frag(`<div class="layer"><div class="navbar"><button class="navbtn" data-act="back">${ic('back')}<span>${esc(baseOf(dirOf(route.p)))}</span></button><div class="sp"></div>
+        <div class="ftitle"><div class="fn">${esc(baseOf(route.p))}</div><div class="dots">${sib.map((_, i) => `<i class="${i === idx ? 'on' : ''}"></i>`).join('')}</div></div>
+        <button class="navbtn" data-act="more">${ic('more')}</button></div></div>`);
+      const e = makeEditor(route.p, app); l.appendChild(e.el); l._ed = e; touchRecent(route.p);
+      const t = l.querySelector('.ftitle'); let x0 = null;
+      t.style.pointerEvents = 'auto';
+      t.addEventListener('touchstart', ev => x0 = ev.touches[0].clientX, { passive: true });
+      t.addEventListener('touchend', ev => { if (x0 == null) return; const dx = ev.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 40) sibling(dx < 0 ? 1 : -1); });
+      t.addEventListener('click', () => toast('Swipe left/right here to change file'));
+      return l;
+    }
+    function sibling(d) {
+      const top = layers[layers.length - 1], sib = list(dirOf(top.route.p)).files, i = sib.indexOf(top.route.p) + d;
+      if (i < 0 || i >= sib.length) return toast(d > 0 ? 'Last file in folder' : 'First file in folder');
+      replaceTop({ t: 'file', p: sib[i] }, d);
+    }
+    function wire(l) {
+      l.addEventListener('click', e => {
+        const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
+        if (a === 'back') pop(); else if (a.startsWith('dir:')) push({ t: 'dir', p: a.slice(4) });
+        else if (a.startsWith('file:')) push({ t: 'file', p: a.slice(5) });
+        else if (a === 'more') toast('Rename, Share, Move…'); else if (a === 'new') toast('New file / folder'); else if (a === 'pick') filePicker(() => toast('Folder added'));
+      });
+      edgeSwipe(l, true, () => layers.length > 1 && pop());
+    }
+    function attach(route, anim) {
+      const l = build(route); l.route = route; wire(l); app.insertBefore(l, kb);
+      const prev = layers[layers.length - 1]; layers.push(l); ed = l._ed || null;
+      if (anim && prev) { l.style.transform = 'translateX(100%)'; l.getBoundingClientRect(); l.style.transform = ''; prev.style.transform = 'translateX(-30%)'; }
+      layers.slice(0, -1).forEach(x => x.style.transform = 'translateX(-30%)');
+      save();
+    }
+    function push(route) { attach(route, true); }
+    function pop() {
+      if (layers.length < 2) return; const l = layers.pop(), prev = layers[layers.length - 1];
+      document.activeElement?.blur(); l.style.transform = 'translateX(100%)'; prev.style.transform = '';
+      if (prev.route.t === 'dir' || prev.route.t === 'home') { const n = build(prev.route); n.route = prev.route; wire(n); n.style.transform = ''; app.replaceChild(n, prev); layers[layers.length - 1] = n; }
+      ed = layers[layers.length - 1]._ed || null; setTimeout(() => l.remove(), 350); save();
+    }
+    function replaceTop(route, dir) {
+      const old = layers.pop(); const l = build(route); l.route = route; wire(l); app.insertBefore(l, kb); layers.push(l); ed = l._ed;
+      l.style.transition = old.style.transition = 'transform .28s ease, opacity .28s'; l.style.transform = `translateX(${dir * 40}%)`; l.style.opacity = '0'; l.getBoundingClientRect();
+      l.style.transform = ''; l.style.opacity = ''; old.style.transform = `translateX(${-dir * 40}%)`; old.style.opacity = '0'; setTimeout(() => { old.remove(); l.style.transition = ''; }, 300); save();
+    }
+    // restore the whole stack
+    let stack = st.stack.filter(r => r.t === 'home' || (r.t === 'dir' ? isDir(r.p) : r.p in FILES));
+    if (!stack.length) stack = [{ t: 'home' }];
+    stack.forEach(r => attach(r, false));
+  },
+};
+
+/* =================== Variant B: Quick Open =================== */
+const B = {
+  name: 'B · Quick Open', short: 'B Quick',
+  notes: `<h2>B · Editor first + Quick Open</h2><p class="tag">The app <i>is</i> the editor. Navigation lives in a bottom bar, one thumb away.</p>
+  <h3>Flow</h3><ol><li>Launch goes straight to the last file, same scroll spot.</li><li>Tap <b>Go to file</b> (bottom): sheet with Recents, then this folder's files. Type to fuzzy search everything (like Cmd+P).</li><li><b>Swipe the title</b> left/right: next/previous file in the same folder. Dots show where you are.</li><li>Folder button (bottom left): the full tree in a sheet.</li><li>+ makes a new note in the current folder.</li></ol>
+  <h3>Tradeoff</h3><p>Fastest for "open, edit, close". Less sense of "where am I" than a folder list, which the path under the title tries to fix.</p>`,
+  mount() { editorFirst('B', { quick: true }); },
+};
+/* =================== Variant C: Drawer =================== */
+const C = {
+  name: 'C · Drawer', short: 'C Drawer',
+  notes: `<h2>C · Editor + sidebar drawer</h2><p class="tag">Like the Mac sidebar, folded into a drawer. Everything you tap sits near the bottom, in thumb reach.</p>
+  <h3>Flow</h3><ol><li>Launch goes straight to the last file, same scroll spot. Close the tab and come back: still there.</li><li><b>Drag from the left edge</b>: the drawer follows your finger. Let go past halfway (or flick) to open it. Drag it back, or tap outside, to close.</li><li>The bottom-left button opens it too. Bottom-right holds the file actions.</li><li>In the drawer, the tree sits at the bottom, with Recent files closest to your thumb. Filter, New note and Change folder are in the bottom row.</li><li>Tap a file: the drawer closes and the file opens.</li></ol>
+  <h3>Saving and history</h3><ul><li>Auto-save: "Editing" → "Saved" under the title, about 1 s after you stop typing.</li><li><b>•••</b> → <b>History</b>: versions from the last 7 days. Tap one to see what would come back or go away, then Restore. Restoring saves the current text as a version first, so it can be undone.</li><li><b>Revert to opened version</b> undoes everything since you opened the file.</li><li><b>Delete</b> moves the file to <b>Recently Deleted</b> (bottom of the drawer) for 7 days.</li><li>Try it on <code>journal/2026-12.md</code> or <code>todo.md</code>, which have sample history.</li></ul>
+  <h3>Note</h3><p>On the iPhone, Safari's own "swipe back" may grab the edge if this tab has history. Open the link in a fresh tab. The real app won't have that problem.</p>`,
+  mount() { editorFirst('C', { drawer: true }); },
+};
+/* =================== Variant D: Breadcrumbs =================== */
+const D = {
+  name: 'D · Path + Recents', short: 'D Path',
+  notes: `<h2>D · Tappable path + recent strip</h2><p class="tag">Phone version of Mac tabs plus a breadcrumb jump bar.</p>
+  <h3>Flow</h3><ol><li>Launch goes straight to the last file.</li><li>Top bar shows the path: <code>notes › journal › 2026-12.md</code>.</li><li>Tap any part to see what's in that folder and jump in one tap. Tap the file name to see its siblings. Folders open inside the menu.</li><li>The bottom strip holds the last files you opened, like tabs. One tap to switch.</li></ol>
+  <h3>Tradeoff</h3><p>Fewest taps between files you're already working on. The menus are less discoverable for new users.</p>`,
+  mount() { editorFirst('D', { crumbs: true }); },
+};
+
+function editorFirst(key, opt) {
+  let st = store.get(key, null);
+  if (!st || !(st.file in FILES)) st = { file: recents()[0] || 'notes/inbox.md', open: {} };
+  let ed = null, layer;
+  const kb = kbar(() => ed); app.append(kb, fakeKeyboard());
+  const save = () => store.set(key, st);
+
+  function navbar() {
+    const p = st.file, sib = list(dirOf(p)).files, idx = sib.indexOf(p);
+    if (opt.crumbs) {
+      const parts = p.split('/');
+      const crumbs = parts.map((name, i) => `${i ? '<span class="sepc">›</span>' : ''}<button class="crumb ${i === parts.length - 1 ? 'last' : ''}" data-crumb="${i}">${esc(name)}${ic('down')}</button>`).join('');
+      return `<div class="navbar" style="padding-left:0"><div class="crumbs">${crumbs}</div><button class="navbtn" data-act="more">${ic('more')}</button></div>`;
+    }
+    const left = `<div style="width:44px"></div>`;
+    const right = opt.drawer ? '' : `<button class="navbtn" data-act="more">${ic('more')}</button>`;
+    return `<div class="navbar">${left}<div class="sp"></div><div class="ftitle"><div class="fn">${esc(baseOf(p))}</div><div class="fp">${esc(relDir(p))} · <span class="saved">Saved</span></div>${opt.quick ? `<div class="dots">${sib.map((_, i) => `<i class="${i === idx ? 'on' : ''}"></i>`).join('')}</div>` : ''}</div>${right}</div>`;
+  }
+  function render(dir = 0) {
+    const old = layer;
+    layer = frag(`<div class="layer">${navbar()}</div>`);
+    snap(st.file, 'Opened'); openedText = FILES[st.file]; lastSnap = Date.now();
+    ed = makeEditor(st.file, app, onEdit); layer.appendChild(ed.el); touchRecent(st.file);
+    ed.code.style.paddingBottom = '180px';
+    app.insertBefore(layer, kb);
+    if (old) {
+      if (dir) { layer.style.transition = old.style.transition = 'transform .28s ease, opacity .28s'; layer.style.transform = `translateX(${dir * 40}%)`; layer.style.opacity = '0'; layer.getBoundingClientRect(); layer.style.transform = ''; layer.style.opacity = ''; old.style.transform = `translateX(${-dir * 40}%)`; old.style.opacity = '0'; setTimeout(() => old.remove(), 300); }
+      else old.remove();
+    }
+    layer.addEventListener('click', onClick);
+    const t = layer.querySelector('.ftitle');
+    if (t && opt.quick) {
+      t.style.pointerEvents = 'auto'; let x0 = null;
+      t.addEventListener('touchstart', ev => x0 = ev.touches[0].clientX, { passive: true });
+      t.addEventListener('touchend', ev => { if (x0 == null) return; const dx = ev.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 40) sibling(dx < 0 ? 1 : -1); });
+      t.addEventListener('click', () => toast('Swipe left/right here to change file'));
+    }
+    if (opt.crumbs) { renderStrip(); const c = layer.querySelector('.crumbs'); c.scrollLeft = c.scrollWidth; }
+    save();
+  }
+  function open(p, dir = 0) { if (p === st.file) return; snap(st.file, 'Edited'); st.file = p; render(dir); }
+  /* auto-save: the file is written ~1 s after typing stops (and when the app goes to the background) */
+  let openedText, lastSnap = 0, savedTimer;
+  function onEdit() {
+    const m = layer.querySelector('.saved'); if (m) { m.textContent = 'Editing'; m.classList.add('dirty'); }
+    clearTimeout(savedTimer); savedTimer = setTimeout(() => { if (m) { m.textContent = 'Saved'; m.classList.remove('dirty'); } }, 1000);
+    if (Date.now() - lastSnap > SNAP_EVERY) { snap(st.file, 'Edited'); lastSnap = Date.now(); }
+  }
+  addEventListener('pagehide', () => snap(st.file, 'Edited'));
+  document.addEventListener('visibilitychange', () => document.hidden && snap(st.file, 'Edited'));
+  function replaceText(text, why, msg) { snap(st.file, why); FILES[st.file] = text; saveFiles(); render(); toast(msg); }
+  function moreMenu() {
+    actionSheet(esc(baseOf(st.file)), [
+      { label: 'History', icon: 'history', fn: historySheet },
+      { label: 'Revert to opened version', icon: 'revert', disabled: FILES[st.file] === openedText, fn: () => replaceText(openedText, 'Before revert', 'Reverted. The undone text is in History') },
+      { label: 'Rename', icon: 'pencil', fn: () => toast('Rename') },
+      { label: 'Share', icon: 'share', fn: () => toast('Share sheet') },
+      { label: 'Delete', icon: 'trash', danger: true, fn: confirmDelete },
+    ]);
+  }
+  function confirmDelete() {
+    actionSheet(`Delete ${esc(baseOf(st.file))}? You can restore it from Recently Deleted for 7 days.`, [{ label: 'Delete', danger: true, fn: () => {
+      const p = st.file; snap(p, 'Before delete');
+      store.set('deleted', [{ path: p, t: Date.now(), text: FILES[p] }, ...deleted().filter(d => d.path !== p)]);
+      delete FILES[p]; saveFiles(); st.file = recents()[0] || allFiles()[0]; render(); toast('Moved to Recently Deleted');
+    } }]);
+  }
+  function previewInto(sh, { title, sub, body, legend, action, onAction, onBack }) {
+    sh.innerHTML = `<div class="grab"></div><div class="shead2"><h3>${title}</h3><div>${sub}</div></div>${legend || ''}<div class="scroll"><div class="diffv">${body}</div></div><div class="sbar"><button class="ghost" data-x="back">Back</button><button class="primary" data-x="go">${action}</button></div>`;
+    sh.querySelector('[data-x=back]').onclick = onBack; sh.querySelector('[data-x=go]').onclick = onAction;
+  }
+  function historySheet() {
+    const p = st.file;
+    openSheet((sh, close) => {
+      const list = () => {
+        const vs = versions(p).filter(v => v.text !== FILES[p]); let html = '', day = '';
+        vs.forEach((v, i) => {
+          const d = dayLabel(v.t); if (d !== day) { html += `${day ? '</div>' : ''}<div class="sect">${d}</div><div class="group">`; day = d; }
+          html += `<button class="row" data-ver="${i}"><span class="txt"><div class="name vtime">${hm(v.t)}</div><div class="sub">${esc(v.why)}</div></span>${deltaHtml(FILES[p], v.text)}<span class="chev">${ic('chev')}</span></button>`;
+        });
+        sh.innerHTML = `<div class="grab"></div><div class="shead2"><h3>History</h3><div>${esc(baseOf(p))} · kept for 7 days on this iPhone</div></div><div class="scroll">${html ? html + '</div>' : '<div class="empty">No earlier versions yet</div>'}<p style="color:var(--fg2);font-size:13px;padding:14px 36px 30px">+/− = lines that would come back / go away if you restore.</p></div>`;
+        sh.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => show(vs[+b.dataset.ver]));
+      };
+      const show = v => previewInto(sh, {
+        title: `${dayLabel(v.t)}, ${hm(v.t)}`, sub: `${esc(baseOf(p))} · ${esc(v.why)}`,
+        legend: '<div class="legend"><span><i style="background:rgba(48,209,88,.5)"></i>comes back</span><span><i style="background:rgba(255,69,58,.5)"></i>goes away</span></div>',
+        body: lineDiff(FILES[p], v.text).map(x => `<div class="${x.k === '+' ? 'add' : x.k === '-' ? 'del' : ''}">${esc(x.s) || ' '}</div>`).join(''),
+        action: 'Restore this version', onBack: list,
+        onAction: () => { close(); replaceText(v.text, 'Before restore', 'Restored. The previous text is in History'); },
+      });
+      list();
+    });
+  }
+  function deletedSheet() {
+    openSheet((sh, close) => {
+      const list = () => {
+        const ds = deleted();
+        sh.innerHTML = `<div class="grab"></div><div class="shead2"><h3>Recently Deleted</h3><div>Kept for 7 days on this iPhone</div></div><div class="scroll">${ds.length ? `<div class="group" style="margin-top:6px">${ds.map((d, i) => `<button class="row" data-d="${i}"><span class="ic file">${ic(fileIcon(d.path))}</span><span class="txt"><div class="name">${esc(baseOf(d.path))}</div><div class="sub">${esc(relDir(d.path))} · deleted ${ago(d.t)}</div></span><span class="chev">${ic('chev')}</span></button>`).join('')}</div>` : '<div class="empty">Nothing here</div>'}</div>`;
+        sh.querySelectorAll('[data-d]').forEach(b => b.onclick = () => show(ds[+b.dataset.d]));
+      };
+      const show = d => previewInto(sh, {
+        title: esc(baseOf(d.path)), sub: `${esc(relDir(d.path))} · deleted ${ago(d.t)}`, body: highlight(d.path, d.text),
+        action: 'Restore', onBack: list,
+        onAction: () => {
+          let target = d.path; if (target in FILES) target = target.replace(/(\.\w+)$/, ' (restored)$1');
+          FILES[target] = d.text; saveFiles(); store.set('deleted', deleted().filter(x => x !== d && !(x.path === d.path && x.t === d.t)));
+          close(); open(target); toast(`Restored to ${baseOf(dirOf(target))}`);
+        },
+      });
+      list();
+    });
+  }
+  function sibling(d) { const sib = list(dirOf(st.file)).files, i = sib.indexOf(st.file) + d; if (i < 0 || i >= sib.length) return toast(d > 0 ? 'Last file in folder' : 'First file in folder'); open(sib[i], d); }
+  function newFile() { const d = dirOf(st.file); let n = 1, p; do p = `${d}/untitled${n > 1 ? '-' + n : ''}.md`, n++; while (p in FILES); FILES[p] = ''; saveFiles(); open(p); setTimeout(() => ed.code.focus(), 50); toast(`New note in ${baseOf(d)}`); }
+  function onClick(e) {
+    const b = e.target.closest('[data-act],[data-crumb]'); if (!b) return;
+    if (b.dataset.crumb != null) return crumbMenu(b, +b.dataset.crumb);
+    const a = b.dataset.act;
+    if (a === 'quick') quickOpen(); else if (a === 'tree') treeSheet(); else if (a === 'new') newFile(); else if (a === 'drawer') openDrawer(); else if (a === 'more') moreMenu();
+  }
+
+  /* ---- B: bottom glass bar + quick open ---- */
+  if (opt.quick) {
+    const bar = frag(`<div class="gbar"><button class="gbtn glass" data-act="tree" aria-label="Folders">${ic('sidebar')}</button><button class="gpill glass" data-act="quick">${ic('search')}<span>Go to file</span></button><button class="gbtn glass" data-act="new" aria-label="New">${ic('plus')}</button></div>`);
+    bar.addEventListener('click', onClick); app.append(bar);
+  }
+  function quickOpen() {
+    openSheet((sh, close) => {
+      sh.innerHTML = `<div class="grab"></div><div style="display:flex;align-items:center;padding:10px 8px 6px 0"><label class="search" style="flex:1;margin:0 8px 0 16px">${ic('search')}<input placeholder="Search all files in ${ROOT}" autocomplete="off" autocapitalize="off"></label><button class="navbtn" data-x>Cancel</button></div><div class="scroll"></div>`;
+      const inp = sh.querySelector('input'), sc = sh.querySelector('.scroll');
+      sh.querySelector('[data-x]').onclick = close;
+      const draw = () => {
+        const q = inp.value.trim();
+        if (!q) {
+          const here = list(dirOf(st.file));
+          sc.innerHTML = `<div class="sect">Recent</div><div class="group">${recents().slice(0, 5).map(p => rowHtml({ icon: fileIcon(p), name: esc(baseOf(p)), sub: esc(relDir(p)), act: 'f:' + p, current: p === st.file })).join('')}</div>
+          <div class="sect">In ${esc(baseOf(dirOf(st.file)))}</div><div class="group">${here.dirs.map(d => rowHtml({ icon: 'folder', name: esc(baseOf(d)), sub: `${countIn(d)} items`, act: 'd:' + d, chev: true })).join('')}${here.files.map(p => rowHtml({ icon: fileIcon(p), name: esc(baseOf(p)), act: 'f:' + p, current: p === st.file })).join('')}</div>`;
+        } else {
+          const r = searchFiles(q);
+          sc.innerHTML = r.length ? `<div class="sect">${r.length} match${r.length > 1 ? 'es' : ''}</div><div class="group">${r.map(x => { const m = markPath(x.rel, x.hits); return rowHtml({ icon: fileIcon(x.p), name: m.name, sub: m.dir, act: 'f:' + x.p, current: x.p === st.file }); }).join('')}</div>` : '<div class="empty">No files match</div>';
+        }
+      };
+      inp.oninput = draw; draw();
+      sc.onclick = e => { const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act; if (a.startsWith('f:')) { close(); open(a.slice(2)); } else if (a.startsWith('d:')) { inp.value = a.slice(2 + ROOT.length + 1) + '/'; draw(); inp.focus(); } };
+      setTimeout(() => inp.focus(), 60);
+    });
+  }
+  function treeHtml(dir, depth, filter) {
+    const { dirs, files } = list(dir); let o = '';
+    for (const d of dirs) { const on = st.open[d] ?? st.file.startsWith(d + '/'); o += rowHtml({ icon: 'folder', name: esc(baseOf(d)), act: 'td:' + d, depth, cls: on ? 'open' : '', extra: `<span class="tw">${ic('chev')}</span>` }); if (on) o += treeHtml(d, depth + 1); }
+    for (const f of files) o += rowHtml({ icon: fileIcon(f), name: esc(baseOf(f)), act: 'tf:' + f, depth, current: f === st.file, extra: '<span class="tw"></span>' });
+    return o;
+  }
+  function treeBody(sc, filter, onPick) {
+    const draw = () => {
+      const q = filter?.value.trim();
+      if (q) { const r = searchFiles(q); sc.innerHTML = `<div class="tree ${opt.drawer ? 'dbody' : ''}">${r.map(x => rowHtml({ icon: fileIcon(x.p), name: markHits(x.rel, x.hits), act: 'tf:' + x.p, current: x.p === st.file })).join('') || '<div class="empty">No files match</div>'}</div>`; return; }
+      sc.innerHTML = opt.drawer
+        ? `<div class="dbody"><div class="tree">${treeHtml(ROOT, 0)}</div><div class="sect" style="padding-left:16px">Recent</div><div class="tree">${recents().filter(p => p !== st.file).slice(0, 3).map(p => rowHtml({ icon: fileIcon(p), name: esc(baseOf(p)), sub: esc(relDir(p)), act: 'tf:' + p })).join('')}${deleted().length ? rowHtml({ icon: 'trash', name: 'Recently Deleted', sub: `${deleted().length} file${deleted().length > 1 ? 's' : ''} · 7 days`, act: 'rd', cls: 'trash' }) : ''}</div></div>`
+        : `<div class="tree">${treeHtml(ROOT, 0)}</div>`;
+    };
+    sc.onclick = e => { const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
+      if (a.startsWith('td:')) { const d = a.slice(3); st.open[d] = !(st.open[d] ?? st.file.startsWith(d + '/')); save(); draw(); } else if (a.startsWith('tf:')) onPick(a.slice(3)); else if (a === 'rd') { closeDrawer(); setTimeout(deletedSheet, 250); } };
+    if (filter) filter.oninput = draw; draw();
+    requestAnimationFrame(() => sc.querySelector('.row.current')?.scrollIntoView({ block: 'center' }));
+  }
+  function treeSheet() {
+    openSheet((sh, close) => {
+      sh.innerHTML = `<div class="grab"></div><div class="shead"><button class="navbtn" style="justify-content:flex-start" data-x="pick">Change</button><h3 style="padding-left:0">${ROOT}</h3><button class="navbtn" style="font-weight:600" data-x="done">Done</button></div><div class="scroll"></div>`;
+      sh.querySelector('[data-x=done]').onclick = close; sh.querySelector('[data-x=pick]').onclick = () => { close(); setTimeout(() => filePicker(() => toast('Folder opened')), 300); };
+      treeBody(sh.querySelector('.scroll'), null, p => { close(); open(p); });
+    });
+  }
+
+  /* ---- C: drawer (follows the finger from the left edge; controls at the bottom) ---- */
+  let drawer, dim;
+  if (opt.drawer) {
+    const bar = frag(`<div class="gbar"><button class="gbtn glass" data-act="drawer" aria-label="Files">${ic('sidebar')}</button><div style="flex:1"></div><button class="gbtn glass" data-act="more" aria-label="More">${ic('more')}</button></div>`);
+    bar.addEventListener('click', onClick); app.append(bar);
+    dim = frag('<div class="dim" style="pointer-events:none"></div>');
+    drawer = frag(`<div class="drawer"><div class="dhead"><div class="root">${ROOT}</div><div class="where">iCloud Drive</div></div><div class="scroll"></div>
+      <div class="dfoot"><label class="search">${ic('search')}<input placeholder="Filter" autocomplete="off" autocapitalize="off"></label><button class="gbtn" data-x="new" aria-label="New note">${ic('plus')}</button><button class="gbtn" data-x="pick" aria-label="Change folder">${ic('folder')}</button></div></div>`);
+    app.append(dim, drawer);
+    dim.onclick = closeDrawer;
+    drawer.querySelector('[data-x=pick]').onclick = () => { closeDrawer(); setTimeout(() => filePicker(() => toast('Folder opened')), 300); };
+    drawer.querySelector('[data-x=new]').onclick = () => { closeDrawer(); newFile(); };
+    dragDrawer();
+  }
+  const drawerOpen = () => drawer.classList.contains('on');
+  function prepareDrawer() { app.classList.add('drawer-out'); const f = drawer.querySelector('input'); f.value = ''; treeBody(drawer.querySelector('.scroll'), f, p => { closeDrawer(); open(p); }); }
+  function openDrawer() { if (!drawerOpen()) { document.activeElement?.blur(); prepareDrawer(); } dim.style.pointerEvents = 'auto'; dim.classList.add('on'); drawer.classList.add('on'); }
+  function closeDrawer() { app.classList.remove('drawer-out'); dim.style.pointerEvents = 'none'; dim.classList.remove('on'); drawer.classList.remove('on'); document.activeElement?.blur(); }
+  function dragDrawer() {
+    let g = null, swallowClick = false;
+    const W = () => drawer.offsetWidth;
+    const pt = e => e.touches ? e.touches[0] || e.changedTouches[0] : e;
+    function down(e) {
+      if (e.button > 0) return;
+      const ar = app.getBoundingClientRect(), x = pt(e).clientX - ar.left, open = drawerOpen();
+      if (!open && x > 24) return;
+      if (open && !(drawer.contains(e.target) || e.target === dim)) return;
+      if (!open && e.target.closest('.gbar,.kbar,.sheet,.dim')) return;
+      g = { x0: pt(e).clientX, y0: pt(e).clientY, base: open ? W() : 0, drag: false, pos: 0, lx: pt(e).clientX, lt: performance.now(), v: 0 };
+    }
+    function move(e) {
+      if (!g) return;
+      const p = pt(e), dx = p.clientX - g.x0, dy = p.clientY - g.y0;
+      if (!g.drag) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { g = null; return; }
+        if (Math.abs(dx) < 8) return;
+        g.drag = true; if (!drawerOpen()) { document.activeElement?.blur(); prepareDrawer(); }
+        drawer.style.transition = dim.style.transition = 'none';
+      }
+      if (e.cancelable) e.preventDefault();
+      const now = performance.now(); g.v = (p.clientX - g.lx) / Math.max(1, now - g.lt); g.lx = p.clientX; g.lt = now;
+      g.pos = Math.max(0, Math.min(W(), g.base + dx));
+      drawer.style.transform = `translateX(${g.pos - W()}px)`; dim.style.opacity = g.pos / W();
+    }
+    function up() {
+      if (!g) return; const d = g; g = null; if (!d.drag) return;
+      swallowClick = true; setTimeout(() => swallowClick = false, 50);
+      drawer.style.transition = dim.style.transition = drawer.style.transform = dim.style.opacity = '';
+      const v = performance.now() - d.lt > 120 ? 0 : d.v; // a pause before letting go cancels the flick
+      const openIt = v > .3 ? true : v < -.3 ? false : d.pos > W() / 2;
+      openIt ? openDrawer() : closeDrawer();
+    }
+    app.addEventListener('touchstart', down, { passive: true, capture: true });
+    app.addEventListener('touchmove', move, { passive: false, capture: true });
+    app.addEventListener('touchend', up, { capture: true }); app.addEventListener('touchcancel', up, { capture: true });
+    app.addEventListener('mousedown', down, true); addEventListener('mousemove', move); addEventListener('mouseup', up);
+    app.addEventListener('click', e => { if (swallowClick) { e.stopPropagation(); e.preventDefault(); } }, true);
+  }
+
+  /* ---- D: crumb menus + recent strip ---- */
+  let strip;
+  if (opt.crumbs) { strip = frag('<div class="strip glass" style="border-radius:0;box-shadow:none"></div>'); app.append(strip); }
+  function renderStrip() {
+    const rs = recents().slice(0, 8);
+    strip.innerHTML = rs.map(p => `<button class="chip ${p === st.file ? 'on' : ''}" data-f="${esc(p)}">${esc(baseOf(p))}<small>${esc(relDir(p))}</small></button>`).join('') + `<button class="chip add" data-new>${ic('plus')}</button>`;
+    strip.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.new != null) newFile(); else open(b.dataset.f); };
+    strip.scrollLeft = 0;
+  }
+  function crumbMenu(btn, i) {
+    app.querySelector('.menu')?.remove(); app.querySelector('.mdim')?.remove();
+    const parts = st.file.split('/'), isFile = i === parts.length - 1;
+    let dir = isFile ? dirOf(st.file) : parts.slice(0, i + 1).join('/');
+    const highlight = isFile ? st.file : parts.slice(0, i + 2).join('/');
+    const md = frag('<div class="mdim" style="position:absolute;inset:0;z-index:79"></div>');
+    const m = frag('<div class="menu glass"></div>');
+    const r = btn.getBoundingClientRect(), ar = app.getBoundingClientRect();
+    m.style.left = Math.min(r.left - ar.left, ar.width - 282) + 'px'; m.style.top = (r.bottom - ar.top + 6) + 'px';
+    const close = () => { m.classList.remove('on'); btn.classList.remove('on'); setTimeout(() => { m.remove(); md.remove(); }, 200); };
+    md.onclick = close;
+    const draw = () => {
+      const { dirs, files } = list(dir);
+      m.innerHTML = `<div class="mhead">${dir !== (isFile ? dirOf(st.file) : parts.slice(0, i + 1).join('/')) ? `<button class="navbtn" style="height:24px;padding:0;min-width:0" data-up>${ic('back')}</button>` : ''}${esc(dir.split('/').join(' / '))}</div>` +
+        dirs.map(d => rowHtml({ icon: 'folder', name: esc(baseOf(d)), act: 'd:' + d, chev: true, current: d === highlight })).join('') +
+        files.map(f => rowHtml({ icon: fileIcon(f), name: esc(baseOf(f)), act: 'f:' + f, current: f === highlight })).join('');
+    };
+    m.onclick = e => { if (e.target.closest('[data-up]')) { dir = dirOf(dir); draw(); return; } const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act; if (a.startsWith('d:')) { dir = a.slice(2); draw(); } else { close(); open(a.slice(2)); } };
+    draw(); app.append(md, m); btn.classList.add('on'); requestAnimationFrame(() => m.classList.add('on'));
+  }
+
+  render();
+}
+
+/* =================== shell =================== */
+const VARIANTS = { A, B, C, D };
+let current = store.get('variant2', 'C');
+function mount(withSplash) {
+  app = document.getElementById('app'); app.className = 'app'; app.innerHTML = '';
+  const V = VARIANTS[current];
+  if (!store.get('root', null)) { app.appendChild(onboarding(() => mount(false))); }
+  else V.mount();
+  if (withSplash) { const s = frag(`<div class="splash"><img src="${ICON}" alt=""></div>`); app.appendChild(s); setTimeout(() => { s.style.opacity = 0; setTimeout(() => s.remove(), 260); }, 450); }
+  document.getElementById('notes').innerHTML = V.notes + `<h3>Try</h3><p>Use <b>Relaunch app</b> to see what comes back. Edits are saved (shared across variants). <b>Reset</b> shows the first launch.</p>`;
+  document.getElementById('helpcard').innerHTML = V.notes + '<p style="color:var(--fg2)">↻ relaunches the app. Tap outside to close.</p>';
+  for (const b of document.querySelectorAll('[data-v]')) b.classList.toggle('on', b.dataset.v === current);
+}
+function controls() {
+  const keys = Object.keys(VARIANTS);
+  document.getElementById('seg').innerHTML = keys.map(k => `<button data-v="${k}">${VARIANTS[k].name}</button>`).join('');
+  document.getElementById('mstrip').innerHTML = keys.map(k => `<button data-v="${k}">${VARIANTS[k].short}</button>`).join('') + `<span class="sp"></span><button data-g="help" aria-label="About this variant">?</button><button data-g="relaunch" aria-label="Relaunch">↻</button><button data-g="reset">Reset</button>`;
+  document.addEventListener('click', e => {
+    const v = e.target.closest('[data-v]'); if (v) { current = v.dataset.v; store.set('variant2', current); mount(false); return; }
+    const g = e.target.closest('[data-g]')?.dataset.g;
+    if (g === 'relaunch') mount(true);
+    else if (g === 'reset') { if (confirm('Reset all mockup state (files, recents, last file)?')) { Object.keys(localStorage).filter(k => k.startsWith('fm:')).forEach(k => localStorage.removeItem(k)); FILES = { ...SEED }; store.set('variant2', current); mount(true); } }
+    else if (g === 'help') document.getElementById('help').classList.add('open');
+  });
+  document.getElementById('help').onclick = e => { if (e.target.id === 'help') e.currentTarget.classList.remove('open'); };
+}
+const isReal = () => matchMedia('(max-width: 520px)').matches;
+document.body.classList.toggle('real', isReal());
+const clock = () => { const d = new Date(); document.getElementById('clock').textContent = `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`; };
+clock(); setInterval(clock, 30000);
+// on a real phone, fit the app to the visible area so the accessory bar sits on the keyboard
+if (window.visualViewport) { const vv = visualViewport; const f = () => { if (!document.body.classList.contains('real')) return; document.querySelector('.page').style.height = vv.height + 'px'; window.scrollTo(0, 0); }; vv.addEventListener('resize', f); vv.addEventListener('scroll', f); f(); }
+controls(); mount(true);
+</script>
+</body>
+</html>

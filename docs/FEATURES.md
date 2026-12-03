@@ -182,6 +182,16 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 - [ ] Saving a read-only file, or onto a full disk, shows a clear error and keeps the text (it stays in the session).
 - [ ] File watching costs nothing while Flyder is hidden (F4): watchers pause and catch up when shown.
 
+### F36 - File history
+- [ ] Each save keeps a version of the file for 7 days, in `~/Library/Application Support/Flyder/History` (not in the file's folder). Saves within 5 minutes of the save that began a version replace it, so the last save is always kept.
+- [ ] The file as it was before Flyder first writes over it is kept too, including changes another app made (even after "Keep mine").
+- [ ] Unsaved text thrown away by "Reload" or "Don't Save" is kept.
+- [ ] Text the same as the newest version isn't kept again. Files over 1 MB aren't kept. Versions older than 7 days are deleted a few seconds after launch.
+- [ ] History follows a file renamed or moved in Flyder, and the files inside a renamed folder.
+- [ ] File > Show File History lists the active file's other versions in the palette ("Today at 3:10 PM  Saved · +2 −1"). Choosing one puts its text in the editor as an unsaved change: Cmd+Z goes back, Cmd+S keeps it.
+- [ ] File > Restore Deleted File lists the files with history that no longer exist, newest first. Choosing one writes its last version back where it was and opens it.
+- [ ] Keeping versions happens off the main thread: saving is as fast as before.
+
 ### F24 - Minimal chrome
 - [ ] Line numbers are off by default (`"lineNumbers": true` shows them). They sit at the editor's left edge, a wrapped line gets one number, and the current line's number is brighter.
 - [ ] No minimap.
