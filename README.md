@@ -2,6 +2,8 @@
 
 A fast, lightweight macOS editor for Markdown and plain text files.
 
+Website: https://goerwin.github.io/flyder/
+
 - Opens instantly and hides instead of quitting, so it's always ready.
 - Tabs, a folder sidebar, Cmd+P to open files, and Cmd+Shift+F to search a folder.
 - Unsaved changes are never lost: they're kept across hides and restarts.
