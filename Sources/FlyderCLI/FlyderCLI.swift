@@ -69,7 +69,12 @@ struct FlyderCLI {
         } else {
             NSWorkspace.shared.open(urls, withApplicationAt: app, configuration: configuration, completionHandler: completion)
         }
-        done.wait()
+        // LaunchServices was seen never answering. Without a limit the CLI hung for good, and
+        // Alfred, which runs a workflow's script one at a time, queued every later open behind it.
+        if done.wait(timeout: .now() + 10) == .timedOut {
+            printError("flyder: Flyder didn't open within 10 seconds")
+            exit(1)
+        }
         if let failure {
             printError("flyder: \(failure.localizedDescription)")
             exit(1)
