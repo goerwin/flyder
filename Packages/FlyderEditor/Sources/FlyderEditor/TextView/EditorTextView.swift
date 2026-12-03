@@ -223,6 +223,21 @@ final class EditorTextView: NSTextView, EditorActions {
         return Cursor(anchor: range.location, head: NSMaxRange(range))
     }
 
+    /// The I-beam shows only where nothing covers the text (like the palette): AppKit keeps
+    /// sending these events while the mouse is over a view on top.
+    override func mouseMoved(with event: NSEvent) {
+        if isUnderMouse(event) { super.mouseMoved(with: event) }
+    }
+
+    override func cursorUpdate(with event: NSEvent) {
+        if isUnderMouse(event) { super.cursorUpdate(with: event) }
+    }
+
+    private func isUnderMouse(_ event: NSEvent) -> Bool {
+        guard let content = window?.contentView, let frame = content.superview else { return true }
+        return content.hitTest(frame.convert(event.locationInWindow, from: nil))?.isDescendant(of: self) ?? false
+    }
+
     /// Double-click selects like VS Code (`WordMove.word(at:in:)`), and dragging from it keeps
     /// that word, taking whole words where the mouse is inside one and following it exactly
     /// elsewhere. TextKit 2 picks words its own way, so this press is tracked here.

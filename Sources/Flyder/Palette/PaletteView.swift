@@ -144,6 +144,22 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
         runSearch()
     }
 
+    /// An arrow over everything it covers, like a menu, since it opens over the editor's
+    /// I-beam. The search field keeps its own I-beam.
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.cursorUpdate, .mouseMoved, .activeInActiveApp, .inVisibleRect], owner: self))
+    }
+
+    override func cursorUpdate(with event: NSEvent) { updateCursor(event) }
+    override func mouseMoved(with event: NSEvent) { updateCursor(event) }
+
+    private func updateCursor(_ event: NSEvent) {
+        let point = field.convert(event.locationInWindow, from: nil)
+        if !field.bounds.contains(point) { NSCursor.arrow.set() }
+    }
+
     // Clicking the backdrop (anywhere outside the panel) closes the picker.
     override func mouseDown(with event: NSEvent) {
         if !panel.frame.contains(convert(event.locationInWindow, from: nil)) { onClose?() }

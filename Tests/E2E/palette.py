@@ -124,6 +124,11 @@ key_code(116)  # Page Up
 check("Page Up moves it back", lambda: selected_row() == 0, lambda: selected_row())
 def palette_row(i): return f"row {i} of table 1 of last scroll area of front window"
 check_row_hover(palette_row(3), palette_row(5), palette_row(1))
+def cursor(): return sh(f"{E}/cursor")
+check("the mouse shows an arrow over the results, not the editor's I-beam under them", lambda: cursor() == "arrow", cursor)
+x, y = map(int, ui("get position of text field 1 of front window").split(", "))
+sh(f"{E}/mouse", "move", str(x + 60), str(y + 8)); time.sleep(0.3)
+check("and an I-beam over the search field", lambda: cursor() == "iBeam", cursor)
 key_code(53)
 
 keys("p", "command down"); recent_before = wait_until(lambda: results().split(", ")[:3] if results() else None); key_code(53)
