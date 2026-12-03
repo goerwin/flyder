@@ -18,6 +18,7 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         image: NSImage(systemSymbolName: "xmark", accessibilityDescription: "Close Search")!, target: nil, action: nil
     )
     private let outline = ResultsOutlineView()
+    private let hover = RowHover()
     private let scrollView = NSScrollView()
     private var files: [FileItem] = []
 
@@ -59,6 +60,7 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         }
         outline.setAccessibilityLabel("Search results")
         scrollView.documentView = outline
+        hover.attach(to: outline)
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true
         scrollView.useThinScrollers()
@@ -201,6 +203,9 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
     func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool { item is FileItem }
 
     func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { SelectionRowView() }
+
+    func outlineView(_ outlineView: NSOutlineView, didAdd rowView: NSTableRowView, forRow row: Int) { hover.update() }
+    func outlineView(_ outlineView: NSOutlineView, didRemove rowView: NSTableRowView, forRow row: Int) { hover.update() }
 
     func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
         let cell = outlineView.makeView(withIdentifier: ResultCell.identifier, owner: nil) as? ResultCell ?? ResultCell()

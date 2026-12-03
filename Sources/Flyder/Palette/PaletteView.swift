@@ -39,6 +39,7 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
     private let separator = HairlineView()
     private let scrollView = NSScrollView()
     private let table = NSTableView()
+    private let hover = RowHover()
     /// Shown instead of the list when a query finds nothing.
     private let emptyLabel = NSTextField(labelWithString: "No results")
     private var heightConstraint: NSLayoutConstraint!
@@ -87,6 +88,7 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
         emptyLabel.textColor = Colors.secondaryText
         emptyLabel.isHidden = true
         scrollView.documentView = table
+        hover.attach(to: table)
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true
         scrollView.useThinScrollers()
@@ -221,6 +223,9 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
         SelectionRowView()
     }
+
+    func tableView(_ tableView: NSTableView, didAdd rowView: NSTableRowView, forRow row: Int) { hover.update() }
+    func tableView(_ tableView: NSTableView, didRemove rowView: NSTableRowView, forRow row: Int) { hover.update() }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         let cell = tableView.makeView(withIdentifier: RowCell.identifier, owner: nil) as? RowCell ?? RowCell()

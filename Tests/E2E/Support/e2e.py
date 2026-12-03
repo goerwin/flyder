@@ -113,3 +113,29 @@ def row_pixels(x, y, w):
     row = (width * bits + 3) // 4 * 4
     start = offset + (abs(height) - 1) * row if height > 0 else offset
     return [tuple(reversed(data[start + i * bits:start + i * bits + 3])) for i in range(width)]
+
+def _row_frame(row):
+    x, y = map(int, ui(f"get position of {row}").split(", "))
+    return x, y, int(ui(f"get size of {row}").split(", ")[1])
+
+def row_color(row):
+    """The background at the left of a list row (a UI element path), just inside its rounded selection."""
+    x, y, h = _row_frame(row)
+    return row_pixels(x + 9, y + h // 2, 1)[0]
+
+def hover_row(row):
+    """Moves the real mouse over a list row (a UI element path)."""
+    x, y, h = _row_frame(row)
+    sh(f"{E}/mouse", "move", str(x + 60), str(y + h // 2)); time.sleep(0.3)
+
+def check_row_hover(row, other, selected=None):
+    """Checks that hovering `row` gives it a background unlike a plain row's and the `selected`
+    one's, and that moving to `other` puts it back. All are list row UI element paths."""
+    hover_row(other)
+    plain = row_color(row)
+    chosen = row_color(selected) if selected else plain
+    hover_row(row)
+    check("hovering a row gives it a background, unlike a plain or selected row",
+          lambda: row_color(row) not in (plain, chosen), lambda: (plain, row_color(row), chosen))
+    hover_row(other)
+    check("moving the mouse away puts the row back", lambda: row_color(row) == plain, lambda: (row_color(row), plain))

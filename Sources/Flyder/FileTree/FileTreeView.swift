@@ -40,6 +40,7 @@ final class FileTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate
     /// Shown instead of the tree when the folder is gone (F23).
     private let message = NSTextField(wrappingLabelWithString: "")
     private let outline = FileTreeOutlineView()
+    private let hover = RowHover()
     private let scrollView = NSScrollView()
     private let clipView = TopTrimmedClipView()
     private var roots: [Item] = []
@@ -106,6 +107,7 @@ final class FileTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate
         outline.setAccessibilityLabel("Files")
         scrollView.contentView = clipView
         scrollView.documentView = outline
+        hover.attach(to: outline)
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true
         scrollView.useThinScrollers()
@@ -459,6 +461,9 @@ final class FileTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate
         row.dimsWhenInactive = true
         return row
     }
+
+    func outlineView(_ outlineView: NSOutlineView, didAdd rowView: NSTableRowView, forRow row: Int) { hover.update() }
+    func outlineView(_ outlineView: NSOutlineView, didRemove rowView: NSTableRowView, forRow row: Int) { hover.update() }
 
     func outlineViewItemDidExpand(_ notification: Notification) { trackExpansion(notification, isExpanded: true) }
     func outlineViewItemDidCollapse(_ notification: Notification) { trackExpansion(notification, isExpanded: false) }

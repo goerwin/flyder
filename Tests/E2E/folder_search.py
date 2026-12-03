@@ -26,6 +26,8 @@ keys("f", "command down, shift down")
 keys("milk")
 check("F28 results are grouped by file, skipping gitignored files", lambda: rows() == ["story.md  1", "The milkman came.", "list.md  notes  1", "- buy milk"], lambda: rows())
 check("F28 a summary counts results and files", lambda: summary() == ["2 results in 2 files"], lambda: summary())
+def result_row(text): return f"row {rows().index(text) + 1} of {RESULTS}"
+check_row_hover(result_row("The milkman came."), result_row("- buy milk"))
 click_row("- buy milk")
 check("F28 clicking a result opens its file", lambda: title() == "notes/list.md - fs", lambda: title())
 check("F28 the match is selected in the editor", lambda: selected_text() == "milk", lambda: selected_text())

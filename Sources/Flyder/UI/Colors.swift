@@ -152,8 +152,8 @@ enum Colors {
             : NSColor.black.withAlphaComponent(0.07)
     }
 
-    /// Hover on items that sit next to a selected one (tabs), fainter than `hover`
-    /// so the two never look alike.
+    /// Hover on items that sit next to a selected one (tabs, list rows), fainter than
+    /// `hover` and the inactive selection so they never look alike.
     static let subtleHover = NSColor(name: "FlyderSubtleHover") { appearance in
         let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         return (isDark ? NSColor.white : NSColor.black).withAlphaComponent(0.035)

@@ -122,6 +122,8 @@ key_code(121)  # Page Down
 check("Page Down moves the palette selection by a screenful", lambda: selected_row() > 3, selected_row)
 key_code(116)  # Page Up
 check("Page Up moves it back", lambda: selected_row() == 0, lambda: selected_row())
+def palette_row(i): return f"row {i} of table 1 of last scroll area of front window"
+check_row_hover(palette_row(3), palette_row(5), palette_row(1))
 key_code(53)
 
 keys("p", "command down"); recent_before = wait_until(lambda: results().split(", ")[:3] if results() else None); key_code(53)

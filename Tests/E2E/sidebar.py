@@ -45,6 +45,11 @@ check("Cmd+Down opens the file for good and moves the keyboard to the editor",
 # Needs the real active window: offscreen, AppKit always draws the inactive selection.
 check("the selected row turns gray when the tree doesn't have the keyboard, like Cursor",
       lambda: selected() == ".gitignore" and selection_color(".gitignore") != focused_color, lambda: (selection_color(".gitignore"), focused_color))
+def row(name): return f"row {rows().index(name) + 1} of {OUTLINE}"
+check_row_hover(row("README.md"), row("src"), row(".gitignore"))
+gray_color = selection_color(".gitignore")
+hover_row(row(".gitignore"))
+check("hovering the selected row keeps its selection", lambda: selection_color(".gitignore") == gray_color, lambda: (selection_color(".gitignore"), gray_color))
 keys("e", "command down")
 check("Cmd+E focuses the editor", lambda: focused_role() == "AXTextArea", lambda: focused_role())
 keys("b", "command down")

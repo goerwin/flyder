@@ -19,10 +19,20 @@ final class SelectionRowView: NSTableRowView {
         didSet { if isEmphasized != oldValue, dimsWhenInactive { needsDisplay = true } }
     }
 
+    /// Set by lists that track the mouse. Selection wins over it.
+    var isHovered = false {
+        didSet { if isHovered != oldValue { needsDisplay = true } }
+    }
+
     override func drawBackground(in dirtyRect: NSRect) {
         super.drawBackground(in: dirtyRect)
-        guard isSelected else { return }
-        (dimsWhenInactive && !isEmphasized ? Colors.inactiveSelection : Colors.selection).setFill()
+        if isSelected {
+            (dimsWhenInactive && !isEmphasized ? Colors.inactiveSelection : Colors.selection).setFill()
+        } else if isHovered {
+            Colors.subtleHover.setFill()
+        } else {
+            return
+        }
         NSBezierPath(roundedRect: bounds.insetBy(dx: Zoom.size(8), dy: 1), xRadius: Zoom.size(6), yRadius: Zoom.size(6)).fill()
     }
 }
