@@ -52,7 +52,7 @@ final class MarkdownTests: XCTestCase {
     }
 
     func testDocumentStylesEveryLineWithTheFenceState() {
-        let lines = Markdown.document("# A\n```\n*x*\n```\n*y*")
+        let lines = Highlighting.markdown.document("# A\n```\n*x*\n```\n*y*")
         XCTAssertEqual(lines.map(\.range.location), [0, 4, 8, 12, 16])
         XCTAssertEqual(lines.map(\.line.block), [nil, .codeStart, .code, .codeEnd, nil])
         XCTAssertEqual(lines[2].line.spans, [], "*x* is code, not emphasis")
@@ -60,7 +60,7 @@ final class MarkdownTests: XCTestCase {
     }
 
     func testDocumentCanStartMidwayInsideAFence() {
-        let lines = Markdown.document("# A\n*x*\n```\n*y*", from: 4, fence: Markdown.Fence("```"))
+        let lines = Highlighting.markdown.document("# A\n*x*\n```\n*y*", from: 4, after: Markdown.Fence("```"))
         XCTAssertEqual(lines.map(\.range.location), [4, 8, 12])
         XCTAssertEqual(lines[0].line.block, .code)
         XCTAssertNil(lines[1].line.fence, "the fence closes")
@@ -68,7 +68,7 @@ final class MarkdownTests: XCTestCase {
     }
 
     func testTaggedCodeBlocksAreColoredAndUntaggedOnesAreNot() {
-        let lines = Markdown.document("```ts\nconst a = 1 /* x\ny */ \"s\"\n```\n```\nconst b\n```\n")
+        let lines = Highlighting.markdown.document("```ts\nconst a = 1 /* x\ny */ \"s\"\n```\n```\nconst b\n```\n")
         let text = "```ts\nconst a = 1 /* x\ny */ \"s\"\n```\n```\nconst b\n```\n" as NSString
         func styled(_ index: Int) -> [String] {
             lines[index].line.spans.map { "\(text.substring(with: NSRange(location: lines[index].range.location + $0.range.location, length: $0.range.length))):\($0.style)" }

@@ -22,8 +22,8 @@ public protocol EditorEngine: AnyObject {
     var cursor: CursorPosition { get }
     /// Called when the cursor moves or the selection changes.
     var onSelectionChange: (() -> Void)? { get set }
-    /// Colors Markdown (F19). Off: plain monospaced text.
-    var highlightsMarkdown: Bool { get set }
+    /// Colors Markdown or JSON (F19), or plain monospaced text.
+    var highlighting: Highlighting { get set }
     /// Font, size, wrap, tab width and caret (F32).
     func apply(_ settings: EditorSettings)
     func focus()

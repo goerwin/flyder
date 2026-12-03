@@ -1,17 +1,22 @@
 import Foundation
 
-/// Colors code in Markdown code blocks (F19): keywords, strings, numbers and comments.
+/// Colors code in Markdown code blocks and JSON files (F19): keywords, strings, numbers,
+/// comments and JSON keys.
 /// One line at a time, like `Markdown`; the only state carried between lines is an open
 /// block comment. It's a scanner, not a parser, so it's fast and never fails, and a few
 /// rare cases (a string spanning lines) are colored as if they ended with the line.
 enum CodeSyntax {
     enum Token: Equatable, Sendable {
         case keyword, string, number, comment
+        /// A JSON object's key: a string followed by ":".
+        case key
     }
 
     enum Language: String, Equatable, Hashable, Sendable {
-        /// JavaScript, TypeScript and JSON.
+        /// JavaScript and TypeScript.
         case javascript
+        /// JSON, with the comments JSONC and JSON5 allow.
+        case json
         case shell
         case python
         /// Languages with `#` comments: Ruby, YAML, TOML...
@@ -24,7 +29,8 @@ enum CodeSyntax {
             let tag = tag.lowercased()
             guard !tag.isEmpty else { return nil }
             switch tag {
-            case "js", "jsx", "mjs", "cjs", "javascript", "ts", "tsx", "typescript", "json", "jsonc", "json5": self = .javascript
+            case "js", "jsx", "mjs", "cjs", "javascript", "ts", "tsx", "typescript": self = .javascript
+            case "json", "jsonc", "json5": self = .json
             case "sh", "bash", "zsh", "shell", "console", "fish", "ksh": self = .shell
             case "py", "python", "python3": self = .python
             case "rb", "ruby", "yaml", "yml", "toml", "perl", "pl", "r", "make", "makefile", "dockerfile", "conf", "nix", "elixir", "ex", "exs":
@@ -36,6 +42,7 @@ enum CodeSyntax {
         fileprivate var keywords: Set<String> {
             switch self {
             case .javascript: Keywords.javascript
+            case .json: Keywords.json
             case .shell: Keywords.shell
             case .python: Keywords.python
             case .hashComments, .generic: Keywords.generic
@@ -43,7 +50,7 @@ enum CodeSyntax {
         }
 
         fileprivate var lineComment: [UInt16] { self == .shell || self == .python || self == .hashComments ? Self.hash : Self.slashes }
-        fileprivate var hasBlockComments: Bool { self == .javascript || self == .generic }
+        fileprivate var hasBlockComments: Bool { self == .javascript || self == .json || self == .generic }
 
         private static let hash = Array("#".utf16)
         private static let slashes = Array("//".utf16)
@@ -67,6 +74,12 @@ enum CodeSyntax {
         }
         func matches(_ pattern: [UInt16], at index: Int) -> Bool {
             index + pattern.count <= end && chars[index..<index + pattern.count].elementsEqual(pattern)
+        }
+        /// A JSON string ending at `index` is a key when a ":" follows it.
+        func isKey(after index: Int) -> Bool {
+            var j = index
+            while j < end, isSpace(chars[j]) { j += 1 }
+            return j < end && chars[j] == colon
         }
         /// Where the block comment starting its search at `index` ends, or nil if it doesn't on this line.
         func commentEnd(from index: Int) -> Int? {
@@ -114,7 +127,7 @@ enum CodeSyntax {
                     j += chars[j] == backslash && !(language == .shell && c == singleQuote) ? 2 : 1
                 }
                 let stop = min(j + 1, end)
-                add(i, stop, .string)
+                add(i, stop, language == .json && isKey(after: stop) ? .key : .string)
                 i = stop
                 continue
             }
@@ -142,6 +155,7 @@ enum CodeSyntax {
     }
 
     private static let (slash, star, dot, dash, dollar, backslash) = (UInt16(47), UInt16(42), UInt16(46), UInt16(45), UInt16(36), UInt16(92))
+    private static let colon = UInt16(58)
     private static let (doubleQuote, singleQuote, backtick) = (UInt16(34), UInt16(39), UInt16(96))
 
     private static func isDigit(_ c: UInt16) -> Bool { c >= 48 && c <= 57 }
@@ -160,6 +174,7 @@ enum CodeSyntax {
             "static", "string", "super", "switch", "this", "throw", "true", "try", "type", "typeof", "undefined", "unknown",
             "var", "void", "while", "with", "yield"
         ]
+        static let json: Set<String> = ["true", "false", "null"]
         static let shell: Set<String> = [
             "alias", "case", "cd", "do", "done", "echo", "elif", "else", "esac", "eval", "exec", "exit", "export", "fi", "for",
             "function", "if", "in", "local", "printf", "read", "readonly", "return", "select", "set", "shift", "source", "then",

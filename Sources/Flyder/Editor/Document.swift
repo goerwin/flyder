@@ -55,20 +55,28 @@ final class Document {
     var title: String { url?.lastPathComponent ?? "Untitled" }
 
     static let markdownExtensions: Set<String> = ["md", "markdown", "mdown", "mkd"]
+    static let jsonExtensions: Set<String> = ["json", "jsonc", "json5"]
 
     /// Highlighting costs ~0.7 s of background work and ~26 MB of memory per MB of text, so
     /// it's off above this many UTF-16 units (F22). Real notes never get near it.
     static let highlightLimit = 5_000_000
 
-    private var isMarkdown: Bool { url.map { Self.markdownExtensions.contains($0.pathExtension.lowercased()) } ?? false }
+    /// What the file's extension says to color it as (F19).
+    private var highlighting: Highlighting {
+        guard let ext = url?.pathExtension.lowercased() else { return .plain }
+        if Self.markdownExtensions.contains(ext) { return .markdown }
+        if Self.jsonExtensions.contains(ext) { return .json }
+        return .plain
+    }
 
-    /// A Markdown file too big to highlight, as it was opened (it isn't rechecked while typing).
+    /// A Markdown or JSON file too big to highlight, as it was opened (it isn't rechecked while typing).
     private(set) var isTooLargeToHighlight = false
 
-    /// Markdown files are highlighted (F19), other files are plain text.
+    /// Markdown and JSON files are highlighted (F19), other files are plain text.
     private func updateHighlighting(length: Int? = nil) {
-        isTooLargeToHighlight = isMarkdown && (length ?? engine.textLength) > Self.highlightLimit
-        engine.highlightsMarkdown = isMarkdown && !isTooLargeToHighlight
+        let highlighting = highlighting
+        isTooLargeToHighlight = highlighting != .plain && (length ?? engine.textLength) > Self.highlightLimit
+        engine.highlighting = isTooLargeToHighlight ? .plain : highlighting
     }
 
     /// The file was renamed or moved on disk.

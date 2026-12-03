@@ -11,7 +11,7 @@ enum Markdown {
         /// Inline code (code blocks are a `Block`, their text is colored by `CodeSyntax`).
         case code
         case heading, strong, emphasis, link, listMarker, quote
-        case codeKeyword, codeString, codeNumber, codeComment
+        case codeKeyword, codeString, codeNumber, codeComment, codeKey
     }
 
     /// An open code fence.
@@ -106,8 +106,8 @@ enum Markdown {
         return Line(spans: spans, fence: nil, block: block)
     }
 
-    private static let codeStyles: [CodeSyntax.Token: Style] = [
-        .keyword: .codeKeyword, .string: .codeString, .number: .codeNumber, .comment: .codeComment
+    static let codeStyles: [CodeSyntax.Token: Style] = [
+        .keyword: .codeKeyword, .string: .codeString, .number: .codeNumber, .comment: .codeComment, .key: .codeKey
     ]
 
     /// Code spans, bold, italics and links inside a line. Nothing inside code is styled.
@@ -137,23 +137,6 @@ enum Markdown {
             spans.append(Span(found.range, .link))
         }
         return spans
-    }
-
-    /// Styles a text from the line at `start` (whose fence state is `fence`) to the end.
-    /// Returns each line's range and styles, in order.
-    static func document(_ text: String, from start: Int = 0, fence: Fence? = nil) -> [(range: NSRange, line: Line)] {
-        let string = text as NSString
-        var result: [(NSRange, Line)] = []
-        var fence = fence
-        var location = start
-        while location < string.length {
-            let range = string.lineRange(for: NSRange(location: location, length: 0))
-            let line = line(string.substring(with: range), fence: fence)
-            result.append((range, line))
-            fence = line.fence
-            location = NSMaxRange(range)
-        }
-        return result
     }
 
     private enum Pattern {

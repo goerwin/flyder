@@ -7,6 +7,18 @@ import FlyderCore
 /// Edge cases of restored tabs and changes on disk that the e2e suite doesn't reach.
 @MainActor
 final class OpenTabsTests: XCTestCase {
+    func testMarkdownAndJSONFilesAreColoredAndOtherFilesArePlain() throws {
+        let fixture = try Fixture(self)
+        let expected: [String: Highlighting] = ["notes.md": .markdown, "config.JSON": .json, "settings.jsonc": .json, "log.txt": .plain]
+        var list = TabList()
+        let ids = try expected.keys.sorted().map { name in (name, list.open(path: try fixture.write("{}", to: name)).id) }
+        let tabs = fixture.restore(list)
+        for (name, id) in ids {
+            guard case .document(let document, _) = tabs.show(id) else { return XCTFail("\(name) not shown") }
+            XCTAssertEqual(document.engine.highlighting, expected[name], name)
+        }
+    }
+
     func testATabReadToAskAboutItKeepsItsRestoredPlaceUntilShown() throws {
         let fixture = try Fixture(self)
         let path = try fixture.write("on disk", to: "a.md")

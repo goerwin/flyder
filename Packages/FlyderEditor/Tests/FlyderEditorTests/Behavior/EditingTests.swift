@@ -8,9 +8,9 @@ import XCTest
 final class EditingTests: XCTestCase {
     /// Like Cursor's tabSize: a tab is as wide as an indent, 2 spaces in Markdown and 4 elsewhere.
     func testATabIsDrawnAsWideAsAnIndent() {
-        func caretX(_ marked: String, markdown: Bool) -> CGFloat? { EditorDriver(marked, markdown: markdown).drawnCaret?.minX }
-        XCTAssertEqual(caretX("\t|x", markdown: true), caretX("  |x", markdown: true))
-        XCTAssertEqual(caretX("\t|x", markdown: false), caretX("    |x", markdown: false))
+        func caretX(_ marked: String, highlighting: Highlighting) -> CGFloat? { EditorDriver(marked, highlighting: highlighting).drawnCaret?.minX }
+        XCTAssertEqual(caretX("\t|x", highlighting: .markdown), caretX("  |x", highlighting: .markdown))
+        XCTAssertEqual(caretX("\t|x", highlighting: .plain), caretX("    |x", highlighting: .plain))
     }
 
     // MARK: Undo
@@ -175,7 +175,7 @@ final class EditingTests: XCTestCase {
     // MARK: Enter
 
     func testEnterContinuesMarkdownListsAndAnEmptyItemEndsThem() {
-        let editor = EditorDriver("|", markdown: true)
+        let editor = EditorDriver("|", highlighting: .markdown)
         editor.type("- [x] one")
         editor.press("enter")
         editor.type("two")

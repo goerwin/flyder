@@ -10,7 +10,7 @@ public final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
     public var onSelectionChange: (() -> Void)?
     /// Plain text attributes, set in `configure`.
     private var baseAttributes: [NSAttributedString.Key: Any] = [:]
-    private var styler: MarkdownStyler?
+    private var styler: SyntaxStyler?
     private var settings = EditorSettings()
     private let theme: EditorTheme
 
@@ -69,10 +69,10 @@ public final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         textView.window?.makeFirstResponder(textView)
     }
 
-    /// Markdown also has its own default tab width, so changing it restyles the whole text:
+    /// Changing it restyles the whole text (Markdown also has its own default tab width):
     /// set it before the text when you can.
-    public var highlightsMarkdown = false {
-        didSet { if highlightsMarkdown != oldValue { apply(settings) } }
+    public var highlighting = Highlighting.plain {
+        didSet { if highlighting != oldValue { apply(settings) } }
     }
 
     public var selectedText: String {
@@ -117,7 +117,7 @@ public final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         paragraph.maximumLineHeight = lineHeight
         textView.textLift = ((lineHeight - naturalHeight) / 2).rounded()
         // A tab is as wide as an indent, like Cursor's tabSize.
-        let tabWidth = settings.tabWidth(markdown: highlightsMarkdown)
+        let tabWidth = settings.tabWidth(markdown: highlighting == .markdown)
         paragraph.tabStops = []
         paragraph.defaultTabInterval = space * CGFloat(tabWidth)
         baseAttributes = [.font: font, .paragraphStyle: paragraph, .foregroundColor: NSColor.labelColor]
@@ -128,17 +128,17 @@ public final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         textView.caretWidth = CGFloat(settings.caretWidth)
         textView.scale = CGFloat(settings.scale)
         textView.tabWidth = tabWidth
-        textView.isMarkdown = highlightsMarkdown
+        textView.isMarkdown = highlighting == .markdown
         textView.defaultParagraphStyle = paragraph
         textView.typingAttributes = baseAttributes
         applyWrap(settings.wrap)
-        // Restyle the current text with the new font, and Markdown with it.
+        // Restyle the current text with the new font, and its highlighting with it.
         styler?.stop()
         styler = nil
         if let storage = textView.textStorage {
             if storage.length > 0 { storage.setAttributes(baseAttributes, range: NSRange(location: 0, length: storage.length)) }
-            if highlightsMarkdown {
-                styler = MarkdownStyler(storage: storage, base: baseAttributes, theme: theme)
+            if highlighting != .plain {
+                styler = SyntaxStyler(storage: storage, highlighting: highlighting, base: baseAttributes, theme: theme)
                 styler?.styleAll()
             }
         }

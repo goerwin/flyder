@@ -9,12 +9,13 @@ extension NSAttributedString.Key {
     static let flyderBlock = NSAttributedString.Key("FlyderBlock")
 }
 
-/// Colors Markdown in a text storage (F19). Opening a file styles it all in the
+/// Colors Markdown or JSON in a text storage (F19). Opening a file styles it all in the
 /// background; typing restyles only the edited lines, and the lines after them only
-/// while a code fence opened or closed by the edit changes them.
+/// while a code fence (or block comment) opened or closed by the edit changes them.
 @MainActor
-final class MarkdownStyler: NSObject, NSTextStorageDelegate {
+final class SyntaxStyler: NSObject, NSTextStorageDelegate {
     private let storage: NSTextStorage
+    private let highlighting: Highlighting
     private let base: [NSAttributedString.Key: Any]
     private let styles: [Markdown.Style: [NSAttributedString.Key: Any]]
     /// The "#" of a heading: the accent, like list markers.
@@ -25,8 +26,9 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
     /// While true, edits aren't restyled (the whole text is being replaced).
     var isPaused = false
 
-    init(storage: NSTextStorage, base: [NSAttributedString.Key: Any], theme: EditorTheme) {
+    init(storage: NSTextStorage, highlighting: Highlighting, base: [NSAttributedString.Key: Any], theme: EditorTheme) {
         self.storage = storage
+        self.highlighting = highlighting
         self.base = base
         let font = base[.font] as? NSFont ?? .monospacedSystemFont(ofSize: 15, weight: .regular)
         let bold = NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask)
@@ -44,7 +46,8 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
             .codeKeyword: [.foregroundColor: EditorTheme.codeKeyword],
             .codeString: [.foregroundColor: EditorTheme.codeString],
             .codeNumber: [.foregroundColor: EditorTheme.codeNumber],
-            .codeComment: [.foregroundColor: EditorTheme.codeComment]
+            .codeComment: [.foregroundColor: EditorTheme.codeComment],
+            .codeKey: [.foregroundColor: EditorTheme.codeKey]
         ]
         headingMarker = [.foregroundColor: theme.accent]
         super.init()
@@ -65,8 +68,9 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
         unstyledFrom = location
         let text = storage.string
         let fence = location > 0 ? storage.attribute(.flyderFence, at: location - 1, effectiveRange: nil) as? Markdown.Fence : nil
+        let highlighting = highlighting
         task = Task { [weak self] in
-            let lines = await Task.detached(priority: .userInitiated) { Markdown.document(text, from: location, fence: fence) }.value
+            let lines = await Task.detached(priority: .userInitiated) { highlighting.document(text, from: location, after: fence) }.value
             var start = 0
             while start < lines.count {
                 guard let self, !Task.isCancelled else { return }
@@ -117,7 +121,7 @@ final class MarkdownStyler: NSObject, NSTextStorageDelegate {
         while location < string.length {
             let range = string.lineRange(for: NSRange(location: location, length: 0))
             let oldFence = storage.attribute(.flyderFence, at: NSMaxRange(range) - 1, effectiveRange: nil) as? Markdown.Fence
-            let line = Markdown.line(string.substring(with: range), fence: fence)
+            let line = highlighting.line(string.substring(with: range), after: fence)
             apply(line, at: range)
             fence = line.fence
             location = NSMaxRange(range)

@@ -58,6 +58,8 @@ public struct EditorTheme {
     static let codeString = shades(dark: 0x98C379, light: 0x3B7A1E)
     static let codeNumber = shades(dark: 0xD19A66, light: 0x985800)
     static let codeComment = shades(dark: 0x8A8A92, light: 0x6E6E73)
+    /// JSON keys, so they stand apart from string values.
+    static let codeKey = shades(dark: 0xE06C75, light: 0xB8392E)
 
     private static func shades(dark: UInt32, light: UInt32) -> NSColor {
         func color(_ hex: UInt32) -> NSColor {

@@ -18,6 +18,13 @@ final class CodeSyntaxTests: XCTestCase {
         XCTAssertEqual(tokens("$if = constant", .javascript), [], "keywords only as whole words")
     }
 
+    func testJSON() {
+        XCTAssertEqual(tokens(#"  "name" : "Flyder", "size": -1.5e3, "on": true, "x": null // note"#, .json),
+                       [#""name":key"#, #""Flyder":string"#, #""size":key"#, "1.5e3:number", #""on":key"#, "true:keyword", #""x":key"#, "null:keyword", "// note:comment"])
+        XCTAssertEqual(tokens(#"["a:b", "c\":d", 1]"#, .json), [#""a:b":string"#, #""c\":d":string"#, "1:number"], "a \":\" inside a value isn't a key")
+        XCTAssertEqual(tokens("const if", .json), [], "only true, false and null are keywords")
+    }
+
     func testShell() {
         XCTAssertEqual(tokens(#"if [ "$#" -gt 0 ]; then echo 'a\' # note"#, .shell),
                        ["if:keyword", #""$#":string"#, "0:number", "then:keyword", "echo:keyword", #"'a\':string"#, "# note:comment"])
@@ -42,6 +49,7 @@ final class CodeSyntaxTests: XCTestCase {
 
     func testLanguageTags() {
         XCTAssertEqual(CodeSyntax.Language(tag: "TSX"), .javascript)
+        XCTAssertEqual(CodeSyntax.Language(tag: "jsonc"), .json)
         XCTAssertEqual(CodeSyntax.Language(tag: "zsh"), .shell)
         XCTAssertEqual(CodeSyntax.Language(tag: "yaml"), .hashComments)
         XCTAssertEqual(CodeSyntax.Language(tag: "kotlin"), .generic)
