@@ -11,6 +11,9 @@ public protocol EditorEngine: AnyObject {
     var textLength: Int { get }
     /// Starts a new undo step, so typing before and after this point undoes separately.
     func breakUndoCoalescing()
+    /// Replaces the whole text as one edit (unlike setting `text`): undo brings the old text
+    /// back, and `onTextChange` is called.
+    func replaceAll(with text: String)
     /// Called after the user changes the text (not when `text` is set).
     var onTextChange: (() -> Void)? { get set }
     /// Cursor position (UTF-16 offset), saved in the session.

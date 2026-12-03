@@ -23,6 +23,20 @@ final class EditingTests: XCTestCase {
         XCTAssertEqual(editor.text, "foo(bar) ")
     }
 
+    func testReplacingAllTheTextIsOneUndoStep() {
+        let editor = EditorDriver("old |text")
+        editor.type("er")
+        var changes = 0
+        editor.engine.onTextChange = { changes += 1 }
+
+        editor.engine.replaceAll(with: "restored\nversion")
+        XCTAssertEqual(editor.state, "|restored\nversion")
+        XCTAssertEqual(changes, 1)
+
+        editor.undo()
+        XCTAssertEqual(editor.text, "old ertext", "typing before it stays")
+    }
+
     // MARK: Indentation
 
     func testTabIndentsSelectedLinesAndShiftTabOutdentsThem() {

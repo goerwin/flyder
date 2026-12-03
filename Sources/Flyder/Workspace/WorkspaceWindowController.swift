@@ -36,6 +36,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     private var folderTracker: FolderTracker?
     private let fileActions: FileActions
     private let fileSystem: FileSystem
+    private let history: HistoryWriter
     private let searcher: ContentSearcher
     /// Created on first use, so it costs nothing at launch.
     private var folderSearch: FolderSearch?
@@ -66,6 +67,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         id = session.id
         self.config = config
         self.fileSystem = fileSystem
+        self.history = history
         self.searcher = searcher
         palette = Palette(fileMatcher: fileMatcher)
         let fileActions = FileActions(fileSystem: fileSystem, dialogs: dialogs)
@@ -410,6 +412,8 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         case #selector(revealActiveFileInFinder(_:)), #selector(copyActivePath(_:)), #selector(copyActiveRelativePath(_:)),
              #selector(renameActiveFile(_:)), #selector(moveActiveFile(_:)), #selector(trashActiveFile(_:)):
             return actionPath != nil
+        case #selector(showFileHistory(_:)):
+            return activeDocument?.url != nil
         case #selector(toggleFolderSidebar(_:)):
             menuItem.title = fileTree?.state.isVisible == true ? "Hide Sidebar" : "Show Sidebar"
             return fileTree != nil
@@ -601,6 +605,45 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             goToLine: activeDocument == nil ? nil : { [weak self] line in self?.reveal(line: line) },
             didClose: { [weak self] in self?.activeDocument?.engine.focus() }
         )
+    }
+
+    // MARK: File history
+
+    /// The active file's versions from the last week. Choosing one puts its text in the editor
+    /// as an unsaved change: Cmd+Z goes back, Cmd+S keeps it.
+    @objc func showFileHistory(_ sender: Any?) {
+        guard let document = activeDocument, let path = document.url?.path else { return }
+        var rows = HistoryRows.versions(of: path, current: document.engine.text, history: history) { [weak document] text in
+            document?.engine.replaceAll(with: text)
+        }
+        if rows.isEmpty { rows = [PaletteView.Row(title: "No other versions from the last 7 days") {}] }
+        palette.choose(
+            rows, searchable: rows, placeholder: "Restore a version of \(document.title) (Cmd+Z undoes it)", over: workspaceView,
+            didClose: { [weak self] in self?.focusEditor(nil) }
+        )
+    }
+
+    /// Files Flyder saved in the last week that are gone (deleted, or moved outside Flyder).
+    /// Choosing one writes its last version back where it was and opens it.
+    @objc func restoreDeletedFile(_ sender: Any?) {
+        var rows = HistoryRows.deletedFiles(history: history, exists: { [fileSystem] in fileSystem.stamp(of: $0) != nil }) { [weak self] path, text in
+            self?.restoreDeleted(path, text: text)
+        }
+        if rows.isEmpty { rows = [PaletteView.Row(title: "No deleted files saved in the last 7 days") {}] }
+        palette.choose(
+            rows, searchable: rows, placeholder: "Restore a deleted file (its last version)", over: workspaceView,
+            didClose: { [weak self] in self?.focusEditor(nil) }
+        )
+    }
+
+    private func restoreDeleted(_ path: String, text: String) {
+        do {
+            try FileManager.default.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: URL(fileURLWithPath: path), options: .withoutOverwriting)
+            try open(path: path)
+        } catch {
+            dialogs.show(error)
+        }
     }
 
     // MARK: Tab actions

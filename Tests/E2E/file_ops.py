@@ -97,9 +97,23 @@ check("F26 ...and Cancel leaves both files", lambda: open(f"{F}/notes/taken.md")
 move_to("taken.md"); keys("r", "command down"); time.sleep(0.6)  # Cmd+R presses Replace
 check("F26 ...and Replace puts the file in its place", lambda: open(f"{F}/notes/taken.md").read() == C_TEXT and not os.path.exists(f"{F}/notes/c3.md") and title() == "notes/taken.md - ops", lambda: (os.listdir(f"{F}/notes"), title()))
 
+def editor_text():
+    for i in (1, 2, 3):
+        value = ui(f"get value of text area 1 of scroll area {i} of front window")
+        if value: return value
+    return ""
+file_menu("Show File History...")
+key_code(36)  # Return picks the newest version that differs: the file before Flyder first saved it
+check("Show File History restores a version into the editor, unsaved", lambda: editor_text() == "# c" and open(f"{F}/notes/taken.md").read() == C_TEXT, editor_text)
+keys("z", "command down")
+check("...and Cmd+Z undoes the restore", lambda: editor_text() == C_TEXT, editor_text)
+
 file_menu("Delete File")
 check("File > Delete File asks first", lambda: 'Move "taken.md" to the Trash?' in sheet_text(), sheet_text)
 keys("d", "command down"); time.sleep(0.6)
 check("File > Delete File trashes the active file and closes its tab", lambda: not os.path.exists(f"{F}/notes/taken.md") and "taken.md" not in tabs(), lambda: tabs())
+file_menu("Restore Deleted File...")
+key_code(36)  # the most recently saved deleted file comes first
+check("Restore Deleted File writes its last version back and opens it", lambda: os.path.exists(f"{F}/notes/taken.md") and open(f"{F}/notes/taken.md").read() == C_TEXT and "taken.md" in tabs(), lambda: (os.listdir(f"{F}/notes"), tabs()))
 
 finish()

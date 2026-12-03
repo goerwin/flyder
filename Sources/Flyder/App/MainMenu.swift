@@ -46,7 +46,10 @@ enum MainMenu {
             .separator(),
             item("Rename File...", #selector(WorkspaceWindowController.renameActiveFile(_:)), String(UnicodeScalar(NSF2FunctionKey)!), []),
             item("Move File...", #selector(WorkspaceWindowController.moveActiveFile(_:))),
-            item("Delete File", #selector(WorkspaceWindowController.trashActiveFile(_:)))
+            item("Delete File", #selector(WorkspaceWindowController.trashActiveFile(_:))),
+            .separator(),
+            item("Show File History...", #selector(WorkspaceWindowController.showFileHistory(_:))),
+            item("Restore Deleted File...", #selector(WorkspaceWindowController.restoreDeletedFile(_:)))
         ])
         menu.addSubmenu("Edit", [
             keysOnly(item("Undo", Selector(("undo:")), "z")),

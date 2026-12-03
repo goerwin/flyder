@@ -46,6 +46,11 @@ final class HistoryWriter: Sendable {
         queue.sync { history.text(of: version, of: path) }
     }
 
+    /// Every file with history, including files that no longer exist.
+    func files() -> [String] {
+        queue.sync { history.files() }
+    }
+
     /// Waits until everything recorded so far is on disk.
     func flush() {
         queue.sync {}

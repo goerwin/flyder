@@ -48,6 +48,16 @@ public final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
 
     public func breakUndoCoalescing() { textView.breakUndoCoalescing() }
 
+    public func replaceAll(with text: String) {
+        let range = NSRange(location: 0, length: textLength)
+        textView.breakUndoCoalescing()
+        guard textView.shouldChangeText(in: range, replacementString: text) else { return }
+        textView.replaceCharacters(in: range, with: text)
+        textView.didChangeText()
+        textView.breakUndoCoalescing()
+        textView.setSelectedRange(NSRange(location: 0, length: 0))
+    }
+
     public var selection: Int {
         get { textView.selectedRange().location }
         set {

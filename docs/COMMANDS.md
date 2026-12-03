@@ -43,6 +43,8 @@ Commands marked "not in palette" are only in the menus (and their shortcuts).
 | File: Rename File | `f2` |  |
 | File: Move File |  |  |
 | File: Delete File |  |  |
+| File: Show File History |  |  |
+| File: Restore Deleted File |  |  |
 
 ## Edit
 
