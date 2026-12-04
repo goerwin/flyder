@@ -26,6 +26,9 @@ final class WorkspaceView: NSVisualEffectView {
     private let sidebarSlot = CardView()
     private var sidebarLeading: NSLayoutConstraint!
     /// Hairlines of the flush layout: under the title bar, above the status bar, right of the sidebar.
+    /// The horizontal ones are drawn inside the title and status bars, whose background is the
+    /// same across the window: the separator color is translucent, so over the sidebar and the
+    /// editor it would come out as two shades.
     private let titleLine = HairlineView()
     private let statusLine = HairlineView()
     private let sidebarLine = HairlineView()
@@ -93,10 +96,10 @@ final class WorkspaceView: NSVisualEffectView {
             frameBackground.bottomAnchor.constraint(equalTo: bottomAnchor),
             frameBackground.leadingAnchor.constraint(equalTo: leadingAnchor),
             frameBackground.trailingAnchor.constraint(equalTo: trailingAnchor),
-            titleLine.topAnchor.constraint(equalTo: titleBar.bottomAnchor),
+            titleLine.bottomAnchor.constraint(equalTo: titleBar.bottomAnchor),
             titleLine.leadingAnchor.constraint(equalTo: leadingAnchor),
             titleLine.trailingAnchor.constraint(equalTo: trailingAnchor),
-            statusLine.bottomAnchor.constraint(equalTo: statusBar.topAnchor),
+            statusLine.topAnchor.constraint(equalTo: statusBar.topAnchor),
             statusLine.leadingAnchor.constraint(equalTo: leadingAnchor),
             statusLine.trailingAnchor.constraint(equalTo: trailingAnchor),
             sidebarLine.topAnchor.constraint(equalTo: titleBar.bottomAnchor),
