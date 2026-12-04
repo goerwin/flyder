@@ -45,22 +45,23 @@ Packages/FlyderEditor/
   Sources/FlyderText/         # NEW: pure, cross-platform: Markdown, CodeSyntax, Highlighting,
                               #   Editing/*, SyntaxStyler, EditorTheme (moved here, made cross-platform)
   Sources/FlyderEditor/       # AppKit editor (Mac), depends on FlyderText
-iOS/
-  FlyderMobile.xcodeproj      # Xcode 26 project with folder-synchronized groups (no file lists to edit)
-  FlyderMobile/               # the app, by feature:
+ios/
+  FlyderMobile.xcodeproj      # Xcode project with folder-synchronized groups (no file lists to edit)
+  Sources/                    # the app, by feature:
     App/                      #   entry point, scene, dependency wiring, launch/restore
     Folder/                   #   picking a folder, bookmark, listing, file access (coordination, iCloud)
     Editor/                   #   UITextView (TextKit 2) editor, keyboard bar, auto-save
     Drawer/                   #   drawer container + edge pan, tree, Recent, filter, bottom row
     History/                  #   History sheet, Revert, Recently Deleted
     UI/                       #   shared presentational views (glass buttons, action sheet, toast)
-  FlyderMobileTests/          # unit tests (mirror the feature folders)
-  FlyderMobileUITests/        # XCUITest, finds elements by accessibility label
+  Tests/                      # unit tests (mirror the feature folders; fakes in Support/)
+  UITests/                    # XCUITest, finds elements by accessibility label
+  scripts/                    # install, dev-app and Simulator scripts, like Daylier's
 ```
 
 UI framework: UIKit for the container (drawer with `UIScreenEdgePanGestureRecognizer` following the finger) and the editor (`UITextView`, TextKit 2). SwiftUI is fine for list screens (drawer contents, History, Recently Deleted) hosted in `UIHostingController`. Don't fight `UITextView`'s scrolling with SwiftUI gestures.
 
-Add `make ios-build` and `make ios-test` (xcodebuild on an iPhone simulator, e.g. `-destination 'platform=iOS Simulator,name=iPhone 17'`).
+`make ios-build`, `make ios-test`, `make ios-dev` (Simulator) and `make ios-install` (iPhone, through dotfiles' `lib/install-ios.zsh`, like Financer and Daylier). See [ios/README.md](../ios/README.md).
 
 ## Phases
 
@@ -81,7 +82,7 @@ Each phase ends with the Mac suite still green (`make test`, and `make e2e` when
 7. Gate: the shared targets build for iOS (`xcodebuild -scheme FlyderCore -destination 'generic/platform=iOS'`, same for `FlyderText`).
 
 ### Phase 1 - App skeleton and folder access
-1. Create the Xcode project in `iOS/` (bundle id above, iOS 26, iPhone only, automatic signing with the user's Apple Development team).
+1. Create the Xcode project in `ios/` (bundle id above, iOS 26, iPhone only, automatic signing with the user's Apple Development team).
 2. First launch (see mockup "Reset" → onboarding): "Open Folder" opens `UIDocumentPickerViewController(forOpeningContentTypes: [.folder])`.
 3. Keep access across launches:
    - Save a bookmark of the folder (`url.bookmarkData()`), and resolve it on launch with `startAccessingSecurityScopedResource()`.
