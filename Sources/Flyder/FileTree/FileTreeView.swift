@@ -57,8 +57,11 @@ final class FileTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate
     /// Selected after the next listing: a file just renamed.
     private var selectAfterReload: String?
 
-    /// The window's folder (absolute), for the rows' full-path tooltips.
-    private let folder: String
+    /// The window's folder (absolute): its name heads the tree, and the header's and rows'
+    /// tooltips show full paths.
+    var folder: String {
+        didSet { showFolderName() }
+    }
 
     /// - Parameter folder: the root folder; its name is shown above the tree (not clickable).
     init(folder: String, expanded: Set<String>) {
@@ -69,7 +72,7 @@ final class FileTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate
         header.textColor = Colors.secondaryText
         header.lineBreakMode = .byTruncatingMiddle
         header.setAccessibilityRole(.staticText)
-        title = (folder as NSString).lastPathComponent
+        showFolderName()
         message.font = .systemFont(ofSize: Zoom.text(12))
         message.textColor = Colors.secondaryText
         message.isHidden = true
@@ -173,12 +176,11 @@ final class FileTreeView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate
         CATransaction.commit()
     }
 
-    var title: String {
-        get { header.stringValue }
-        set {
-            header.stringValue = newValue
-            header.setAccessibilityLabel("Folder \(newValue)")
-        }
+    private func showFolderName() {
+        let name = (folder as NSString).lastPathComponent
+        header.stringValue = name
+        header.toolTip = DisplayPath.string(for: folder, folder: nil)
+        header.setAccessibilityLabel("Folder \(name)")
     }
 
     /// Shows `text` instead of the tree (e.g. the folder is gone), or the tree again when nil.

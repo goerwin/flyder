@@ -104,7 +104,7 @@ final class FileTreeController {
     /// The window's folder was renamed or moved outside Flyder (F23).
     func folderDidMove(to folder: String) {
         index.folder = folder
-        view.title = (folder as NSString).lastPathComponent
+        view.folder = folder
         reload()
     }
 
