@@ -14,6 +14,17 @@ public struct FileVersion: Codable, Equatable, Sendable, Identifiable {
         case beforeRestore
         /// The file's text when it was deleted in Flyder.
         case deleted
+
+        /// How the History list describes it.
+        public var label: String {
+            switch self {
+            case .original: "Before Flyder saved over it"
+            case .saved: "Saved"
+            case .discarded: "Unsaved text thrown away"
+            case .beforeRestore: "Before a restore"
+            case .deleted: "When it was deleted"
+            }
+        }
     }
 
     public let id: UUID

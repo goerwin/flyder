@@ -65,6 +65,7 @@ final class FolderModel {
     private let bookmarks: FolderBookmarks
     private let memory: StateMemory
     private let connect: (URL) -> FolderAccess
+    private let history: HistoryWriter
     private let autosavePause: () async throws -> Void
     private let finder = FileFinder()
     private(set) var folder: URL?
@@ -72,12 +73,13 @@ final class FolderModel {
 
     /// - Parameter autosavePause: how long an edited file waits after the last edit to save.
     init(
-        bookmarks: FolderBookmarks, memory: StateMemory, connect: @escaping (URL) -> FolderAccess,
+        bookmarks: FolderBookmarks, memory: StateMemory, connect: @escaping (URL) -> FolderAccess, history: HistoryWriter,
         autosavePause: @escaping () async throws -> Void = { try await Task.sleep(for: .seconds(1)) }
     ) {
         self.bookmarks = bookmarks
         self.memory = memory
         self.connect = connect
+        self.history = history
         self.autosavePause = autosavePause
         state = memory.load()
     }
@@ -192,9 +194,20 @@ final class FolderModel {
         save()
     }
 
+    /// Every save keeps versions (F36): the file as it was before Flyder first wrote over it
+    /// (later saves find it already kept), then the saved text.
     private func session(_ path: String, _ file: TextFile) -> DocumentSession {
-        let access = access
-        return DocumentSession(path: path, file: file, save: { try await access?.write($0, to: path) }, pause: autosavePause)
+        let (access, history, key) = (access, history, historyKey(path))
+        return DocumentSession(path: path, file: file, save: { file, previous in
+            try await access?.write(file, to: path)
+            if !previous.isEmpty { history.record(previous, of: key, reason: .original) }
+            history.record(file.text, of: key, reason: .saved)
+        }, pause: autosavePause)
+    }
+
+    /// History is kept by the file's full path, like on the Mac.
+    private func historyKey(_ path: String) -> String {
+        (folder?.path ?? "") + "/" + path
     }
 
     /// A new empty note next to the open file (or at the top), named "Untitled.md", "Untitled 2.md"...
@@ -222,6 +235,7 @@ final class FolderModel {
         guard newPath != current.path else { return }
         await flush()
         try await access.move(current.path, to: newPath)
+        history.moved(historyKey(current.path), to: historyKey(newPath))
         state.recent = RecentItems(paths: state.recent.paths.map { $0 == current.path ? newPath : $0 })
         await refresh()
         let result = await Self.read(newPath, from: access)
@@ -229,6 +243,100 @@ final class FolderModel {
     }
 
     func url(of path: String) -> URL? { access?.url(of: path) }
+
+    // MARK: History
+
+    struct Version: Identifiable {
+        let version: FileVersion
+        let text: String
+        /// Compared with the current text: what restoring it brings back and takes away.
+        let changes: LineChanges
+        var id: UUID { version.id }
+    }
+
+    /// The open file's versions that differ from its current text, newest first.
+    func versions() -> [Version] {
+        guard let path = file?.path, let current = file?.document?.text else { return [] }
+        let key = historyKey(path)
+        return history.versions(of: key).compactMap { version in
+            guard let text = history.text(of: version, of: key), text != current else { return nil }
+            return Version(version: version, text: text, changes: LineChanges(from: current, to: text))
+        }
+    }
+
+    /// The open file's edits since it was opened.
+    var canRevert: Bool {
+        guard let document = file?.document else { return false }
+        return document.text != document.openedText
+    }
+
+    /// Back to the text from when the file was opened.
+    func revert() async {
+        guard let opened = file?.document?.openedText else { return }
+        await restore(opened)
+    }
+
+    /// Replaces the open file's text, keeping the current text as a version first, so it can
+    /// be restored in turn.
+    func restore(_ text: String) async {
+        guard let path = file?.path, let document = file?.document, document.text != text else { return }
+        history.record(document.text, of: historyKey(path), reason: .beforeRestore)
+        await document.replace(with: text)
+    }
+
+    /// Deletes the open file, keeping its text for Recently Deleted, then opens the most
+    /// recent other file.
+    func delete() async throws {
+        guard let access, let current = file else { return }
+        current.document?.stop()
+        if let text = current.document?.text { history.record(text, of: historyKey(current.path), reason: .deleted) }
+        try await access.delete(current.path)
+        file = nil
+        state.file = nil
+        state.recent = RecentItems(paths: state.recent.paths.filter { $0 != current.path })
+        await refresh()
+        if let next = recent.first { await openFile(next) } else { save() }
+    }
+
+    struct DeletedFile: Identifiable, Equatable {
+        let path: String
+        let date: Date
+        let text: String
+        var id: String { path }
+    }
+
+    /// Files of this folder with history that no longer exist, most recently changed first.
+    func deletedFiles() -> [DeletedFile] {
+        guard let folder else { return [] }
+        let prefix = folder.path + "/"
+        let existing = Set(files)
+        return history.files().compactMap { key -> DeletedFile? in
+            guard key.hasPrefix(prefix) else { return nil }
+            let path = String(key.dropFirst(prefix.count))
+            guard !existing.contains(path), let newest = history.versions(of: key).first,
+                  let text = history.text(of: newest, of: key) else { return nil }
+            return DeletedFile(path: path, date: newest.date, text: text)
+        }
+        .sorted { $0.date > $1.date }
+    }
+
+    /// Brings a deleted file back where it was ("name (restored).md" if that name is taken
+    /// now), and opens it.
+    func restoreDeleted(_ deleted: DeletedFile) async throws {
+        guard let access else { return }
+        let taken = Set(files)
+        var path = deleted.path
+        if taken.contains(path) {
+            let folder = (path as NSString).deletingLastPathComponent
+            let name = (path as NSString).lastPathComponent
+            let ext = (name as NSString).pathExtension
+            let restored = (name as NSString).deletingPathExtension + " (restored)" + (ext.isEmpty ? "" : "." + ext)
+            path = Self.join(folder, FileNaming.freeName(restored) { taken.contains(Self.join(folder, $0)) })
+        }
+        try await access.write(TextFile(text: deleted.text), to: path)
+        await refresh()
+        await openFile(path)
+    }
 
     // MARK: Drawer
 

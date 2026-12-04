@@ -1,3 +1,4 @@
+import FlyderCore
 import Foundation
 
 /// How the app was started. UI tests pass arguments so they never touch real files or state:
@@ -8,6 +9,8 @@ import Foundation
 /// - `-FlyderTestReset`: start from empty test state (first launch).
 struct LaunchOptions {
     let stateURL: URL
+    /// Where file versions are kept (F36): the app's own storage, never the synced folder.
+    let history: FileHistoryStore
     /// A folder to open as if it was just picked.
     let testFolder: URL?
 
@@ -16,11 +19,13 @@ struct LaunchOptions {
         let isTest = !arguments.isDisjoint(with: ["-FlyderTestFolder", "-FlyderTestRelaunch", "-FlyderTestReset"])
         guard isTest else {
             stateURL = URL.applicationSupportDirectory.appending(path: "state.json")
+            history = FileHistoryStore.applicationSupport()
             testFolder = nil
             return
         }
         let root = FileManager.default.temporaryDirectory.appending(path: "FlyderUITest")
         stateURL = root.appending(path: "state.json")
+        history = FileHistoryStore(root: root.appending(path: "History"))
         if arguments.contains("-FlyderTestRelaunch") {
             testFolder = nil
             return

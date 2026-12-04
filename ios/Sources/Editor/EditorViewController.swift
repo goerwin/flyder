@@ -8,6 +8,7 @@ final class EditorViewController: UIViewController, UITextViewDelegate {
     /// Where to start; see `FolderModel.OpenFile`.
     private let start: (caret: Int, scroll: Double, startsTyping: Bool)
     private var hasRestored = false
+    private var shownReplacements = 0
     /// The caret or scroll moved.
     var onMove: ((_ caret: Int, _ scroll: Double) -> Void)?
     private let textView = EditorTextView(usingTextLayoutManager: true)
@@ -91,10 +92,20 @@ final class EditorViewController: UIViewController, UITextViewDelegate {
         textView.textContainerInset = UIEdgeInsets(top: 12, left: 12, bottom: 80, right: 12)
         textView.inputAccessoryView = KeyboardBar { [weak self] in self?.perform($0) }
 
+        shownReplacements = document.replacements
+        trackChanges { [weak self] in self?.showReplacement() }
         if highlighting != .plain {
             styler = SyntaxStyler(storage: textView.textStorage, highlighting: highlighting, base: base, theme: EditorTheme())
             styler?.styleAll()
         }
+    }
+
+    /// The document's text was replaced (a restored version): shown as one undoable change.
+    private func showReplacement() {
+        guard document.replacements != shownReplacements else { return }
+        shownReplacements = document.replacements
+        let caret = min(textView.selectedRange.location, (document.text as NSString).length)
+        apply(TextEdit(range: NSRange(location: 0, length: textView.textStorage.length), text: document.text, selection: NSRange(location: caret, length: 0)))
     }
 
     // MARK: Typing

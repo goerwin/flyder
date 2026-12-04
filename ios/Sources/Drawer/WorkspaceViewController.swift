@@ -49,7 +49,10 @@ final class WorkspaceViewController: UIViewController, UIGestureRecognizerDelega
         dim.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(closeDrawer)))
         view.addSubview(dim)
 
-        drawer = UIHostingController(rootView: DrawerView(model: model) { [weak self] in self?.closeDrawer() })
+        drawer = UIHostingController(rootView: DrawerView(model: model, close: { [weak self] in self?.closeDrawer() }, showDeleted: { [weak self] in
+            self?.closeDrawer()
+            self?.presentSheet(RecentlyDeletedView(model: self!.model) { [weak self] in self?.dismiss(animated: true) })
+        }))
         drawer.view.accessibilityIdentifier = "Drawer"
         drawer.view.accessibilityElementsHidden = true
         addChild(drawer)
@@ -192,11 +195,47 @@ final class WorkspaceViewController: UIViewController, UIGestureRecognizerDelega
 
     private func showFileActions() {
         guard let path = model.file?.path else { return }
-        let sheet = UIAlertController(title: (path as NSString).lastPathComponent, message: nil, preferredStyle: .actionSheet)
+        let name = (path as NSString).lastPathComponent
+        let sheet = UIAlertController(title: name, message: nil, preferredStyle: .actionSheet)
+        sheet.addAction(UIAlertAction(title: "History", style: .default) { [weak self] _ in
+            guard let self else { return }
+            presentSheet(HistoryView(model: model) { [weak self] in self?.dismiss(animated: true) })
+        })
+        let revert = UIAlertAction(title: "Revert to Opened Version", style: .default) { [weak self] _ in
+            Task { await self?.model.revert() }
+        }
+        revert.isEnabled = model.canRevert
+        sheet.addAction(revert)
         sheet.addAction(UIAlertAction(title: "Rename", style: .default) { [weak self] _ in self?.askNewName(for: path) })
         sheet.addAction(UIAlertAction(title: "Share", style: .default) { [weak self] _ in self?.share(path) })
+        sheet.addAction(UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in self?.confirmDelete(name) })
         sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         sheet.popoverPresentationController?.sourceView = moreButton
+        present(sheet, animated: true)
+    }
+
+    private func confirmDelete(_ name: String) {
+        let sheet = UIAlertController(title: "Delete “\(name)”?", message: "You can restore it from Recently Deleted for 7 days.", preferredStyle: .actionSheet)
+        sheet.addAction(UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
+            guard let self else { return }
+            Task {
+                do {
+                    try await self.model.delete()
+                } catch {
+                    self.showError("Can't Delete", error)
+                }
+            }
+        })
+        sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        sheet.popoverPresentationController?.sourceView = moreButton
+        present(sheet, animated: true)
+    }
+
+    /// A SwiftUI sheet that opens halfway and pulls up to full height.
+    private func presentSheet(_ content: some View) {
+        let sheet = UIHostingController(rootView: content)
+        sheet.sheetPresentationController?.detents = [.medium(), .large()]
+        sheet.sheetPresentationController?.prefersGrabberVisible = true
         present(sheet, animated: true)
     }
 

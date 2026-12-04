@@ -12,7 +12,7 @@ enum HistoryRows {
             let changes = LineChanges(from: current, to: text)
             return PaletteView.Row(
                 title: dates.string(from: version.date),
-                detail: "\(description(of: version.reason)) · +\(changes.added) −\(changes.removed)",
+                detail: "\(version.reason.label) · +\(changes.added) −\(changes.removed)",
                 toolTip: "Restoring adds \(changes.added) lines and removes \(changes.removed)"
             ) { restore(text) }
         }
@@ -31,16 +31,6 @@ enum HistoryRows {
                 title: (path as NSString).lastPathComponent, detail: "\(folder) · \(dates.string(from: newest.date))",
                 toolTip: DisplayPath.string(for: path, folder: nil)
             ) { restore(path, text) }
-        }
-    }
-
-    private static func description(of reason: FileVersion.Reason) -> String {
-        switch reason {
-        case .original: "Before Flyder saved over it"
-        case .saved: "Saved"
-        case .discarded: "Unsaved text thrown away"
-        case .beforeRestore: "Before a restore"
-        case .deleted: "When it was deleted"
         }
     }
 

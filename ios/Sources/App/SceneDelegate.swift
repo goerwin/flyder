@@ -1,3 +1,4 @@
+import FlyderCore
 import SwiftUI
 import UIKit
 
@@ -8,10 +9,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
         guard let scene = scene as? UIWindowScene else { return }
         let launch = LaunchOptions(ProcessInfo.processInfo)
+        let history = HistoryWriter(store: launch.history)
+        history.pruneSoon()
         let model = FolderModel(
             bookmarks: SecurityScopedBookmarks(),
             memory: AppStateStore(url: launch.stateURL),
-            connect: { CoordinatedFolder(url: $0) }
+            connect: { CoordinatedFolder(url: $0) },
+            history: history
         )
         let window = UIWindow(windowScene: scene)
         window.rootViewController = UIHostingController(rootView: RootView(model: model))
