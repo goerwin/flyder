@@ -56,6 +56,11 @@ final class EditorViewController: UIViewController, UITextViewDelegate {
         if start.startsTyping { textView.becomeFirstResponder() }
     }
 
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        LaunchTiming.textShown()
+    }
+
     func textViewDidChangeSelection(_ textView: UITextView) {
         reportMove()
     }
