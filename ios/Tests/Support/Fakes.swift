@@ -2,13 +2,13 @@ import FlyderCore
 import Foundation
 @testable import FlyderMobile
 
-final class InMemoryFolderMemory: FolderMemory {
-    var bookmark: Data?
+final class InMemoryStateMemory: StateMemory {
+    var state: SavedState
 
-    init(bookmark: Data? = nil) { self.bookmark = bookmark }
+    init(_ state: SavedState = SavedState()) { self.state = state }
 
-    func savedBookmark() -> Data? { bookmark }
-    func saveBookmark(_ bookmark: Data?) { self.bookmark = bookmark }
+    func load() -> SavedState { state }
+    func save(_ state: SavedState) { self.state = state }
 }
 
 /// A bookmark is the folder's path; one starting with "stale:" resolves but is stale.
@@ -69,6 +69,19 @@ final class InMemoryFolder: FolderAccess, @unchecked Sendable {
     func write(_ file: TextFile, to path: String) async throws {
         files[path] = file.encoded()
     }
+
+    func create(_ path: String) async throws {
+        guard files[path] == nil else { throw CocoaError(.fileWriteFileExists) }
+        files[path] = Data()
+    }
+
+    func move(_ path: String, to newPath: String) async throws {
+        guard files[newPath] == nil else { throw CocoaError(.fileWriteFileExists) }
+        guard let data = files.removeValue(forKey: path) else { throw CocoaError(.fileNoSuchFile) }
+        files[newPath] = data
+    }
+
+    func url(of path: String) -> URL { URL(fileURLWithPath: "/folder").appending(path: path) }
 }
 
 /// Stands in for the auto-save pause: each pause waits until `endAll()`.

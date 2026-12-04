@@ -1,10 +1,23 @@
 import FlyderCore
 import Foundation
 
-/// Where the open folder's bookmark is kept between launches (port).
-protocol FolderMemory {
-    func savedBookmark() -> Data?
-    func saveBookmark(_ bookmark: Data?)
+/// What the app gets back on launch: the folder, the file, and where you were in it.
+struct SavedState: Codable, Equatable {
+    var folderBookmark: Data?
+    /// The open file, relative to the folder.
+    var file: String?
+    /// The caret in the open file (UTF-16 offset), and how far it was scrolled.
+    var caret = 0
+    var scroll = 0.0
+    /// Folders open in the drawer's tree.
+    var expanded: Set<String> = []
+    var recent = RecentItems()
+}
+
+/// Where `SavedState` is kept between launches (port).
+protocol StateMemory {
+    func load() -> SavedState
+    func save(_ state: SavedState)
 }
 
 /// Turns a picked folder into data that outlives the app, and back (port).
@@ -24,4 +37,10 @@ protocol FolderAccess: Sendable {
     func needsDownload(_ path: String) -> Bool
     func read(_ path: String) async throws -> TextFile
     func write(_ file: TextFile, to path: String) async throws
+    /// A new empty file. Fails if something is already there.
+    func create(_ path: String) async throws
+    /// Fails if something is already at `newPath`.
+    func move(_ path: String, to newPath: String) async throws
+    /// Where the file is, to hand it to other apps (Share).
+    func url(of path: String) -> URL
 }

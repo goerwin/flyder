@@ -2,7 +2,8 @@ import FlyderCore
 import Foundation
 import Observation
 
-/// The open folder: choosing it, getting it back on launch, its files, and the open file.
+/// The open folder: choosing it, getting it back on launch with the file you were on, its
+/// files, Recent, and the open file.
 @MainActor
 @Observable
 final class FolderModel {
@@ -36,6 +37,11 @@ final class FolderModel {
 
         let path: String
         var content: Content
+        /// Where the editor starts: the caret and scroll saved for this file, if any.
+        var caret = 0
+        var scroll = 0.0
+        /// A new note: the editor takes the keyboard.
+        var startsTyping = false
 
         var document: DocumentSession? {
             if case .document(let document) = content { document } else { nil }
@@ -45,28 +51,42 @@ final class FolderModel {
     private(set) var screen = Screen.launching
     private(set) var tree: [FileNode] = []
     private(set) var file: OpenFile?
+    /// The folder's files, for the filter.
+    private(set) var files: [String] = []
+    var expanded: Set<String> { state.expanded }
 
+    /// The last opened files, but the open one, that still exist.
+    var recent: [String] {
+        let existing = Set(files)
+        return Array(state.recent.paths.filter { $0 != file?.path && existing.contains($0) }.prefix(3))
+    }
+
+    private var state: SavedState
     private let bookmarks: FolderBookmarks
-    private let memory: FolderMemory
+    private let memory: StateMemory
     private let connect: (URL) -> FolderAccess
     private let autosavePause: () async throws -> Void
-    private var folder: URL?
+    private let finder = FileFinder()
+    private(set) var folder: URL?
     private var access: FolderAccess?
 
     /// - Parameter autosavePause: how long an edited file waits after the last edit to save.
     init(
-        bookmarks: FolderBookmarks, memory: FolderMemory, connect: @escaping (URL) -> FolderAccess,
+        bookmarks: FolderBookmarks, memory: StateMemory, connect: @escaping (URL) -> FolderAccess,
         autosavePause: @escaping () async throws -> Void = { try await Task.sleep(for: .seconds(1)) }
     ) {
         self.bookmarks = bookmarks
         self.memory = memory
         self.connect = connect
         self.autosavePause = autosavePause
+        state = memory.load()
     }
 
-    /// Opens the folder from the last launch, or shows onboarding.
+    // MARK: Folder
+
+    /// Opens the folder and file from the last launch, or shows onboarding.
     func launch() async {
-        guard let saved = memory.savedBookmark() else {
+        guard let saved = state.folderBookmark else {
             screen = .onboarding(message: nil)
             return
         }
@@ -75,67 +95,172 @@ final class FolderModel {
             return
         }
         bookmarks.startAccess(to: folder)
-        if isStale, let fresh = try? bookmarks.bookmark(for: folder) { memory.saveBookmark(fresh) }
-        await open(folder)
+        if isStale, let fresh = try? bookmarks.bookmark(for: folder) { state.folderBookmark = fresh }
+        await open(folder, restoring: true)
     }
 
     /// A folder picked by the user.
     func choose(_ folder: URL) async {
         bookmarks.startAccess(to: folder)
+        let bookmark: Data
         do {
-            memory.saveBookmark(try bookmarks.bookmark(for: folder))
+            bookmark = try bookmarks.bookmark(for: folder)
         } catch {
             bookmarks.stopAccess(to: folder)
             screen = .onboarding(message: "Flyder can't open “\(folder.lastPathComponent)”. Try another folder.")
             return
         }
-        await open(folder)
-    }
-
-    func openFile(_ path: String) async {
-        guard let access else { return }
         await flush()
-        file = OpenFile(path: path, content: access.needsDownload(path) ? .downloading : .loading)
-        let content: OpenFile.Content
-        do {
-            let read = try await access.read(path)
-            content = .document(DocumentSession(path: path, file: read, save: { try await access.write($0, to: path) }, pause: autosavePause))
-        } catch is TextFileError {
-            content = .unsupported
-        } catch {
-            content = .failed(error.localizedDescription)
-        }
-        // Another file may have been opened meanwhile.
-        if file?.path == path { file?.content = content }
+        // Another folder: nothing of the old one applies.
+        state = SavedState(folderBookmark: bookmark)
+        await open(folder, restoring: false)
     }
 
-    func closeFile() async {
-        await flush()
-        file = nil
-    }
-
-    /// Saves the open file's edits now (the app is leaving the screen).
-    func flush() async {
-        await file?.document?.flush()
-    }
-
-    private func open(_ newFolder: URL) async {
+    /// Lists `newFolder` and, when `restoring`, reads the saved file at the same time, so its
+    /// text shows as early as possible.
+    private func open(_ newFolder: URL, restoring: Bool) async {
         let newAccess = connect(newFolder)
+        let saved = restoring ? state.file : nil
+        async let listed = newAccess.list()
+        async let restored = Self.read(saved, from: newAccess)
         let listing: FolderListing
         do {
-            listing = try await newAccess.list()
+            listing = try await listed
         } catch {
+            _ = await restored
             // The bookmark stays: the folder may come back (an iCloud folder still syncing).
             bookmarks.stopAccess(to: newFolder)
             screen = .onboarding(message: "“\(newFolder.lastPathComponent)” can't be found. Open it again.")
             return
         }
-        await flush()
         if let folder, folder != newFolder { bookmarks.stopAccess(to: folder) }
         folder = newFolder
         access = newAccess
-        file = nil
-        tree = FileTree.build(files: listing.files, folders: listing.folders)
+        show(listing)
         screen = .folder(name: newFolder.lastPathComponent)
+        if let saved, listing.files.contains(saved) {
+            show(saved, content: await restored, caret: state.caret, scroll: state.scroll, reveal: false)
+        } else {
+            file = nil
+            _ = await restored
+            if let last = recent.first { await openFile(last) } else { save() }
+        }
+    }
+
+    private nonisolated static func read(_ path: String?, from access: FolderAccess) async -> Result<TextFile, Error>? {
+        guard let path else { return nil }
+        do { return .success(try await access.read(path)) } catch { return .failure(error) }
+    }
+
+    private func show(_ listing: FolderListing) {
+        files = listing.files.sorted()
+        tree = FileTree.build(files: listing.files, folders: listing.folders)
+    }
+
+    func refresh() async {
+        guard let access, let listing = try? await access.list() else { return }
+        show(listing)
+    }
+
+    // MARK: Files
+
+    func openFile(_ path: String) async {
+        guard let access, path != file?.path else { return }
+        await flush()
+        file = OpenFile(path: path, content: access.needsDownload(path) ? .downloading : .loading)
+        let result = await Self.read(path, from: access)
+        // Another file may have been opened meanwhile.
+        guard file?.path == path else { return }
+        show(path, content: result, caret: 0, scroll: 0)
+    }
+
+    /// - Parameter reveal: opens the file's folders in the tree (not when restoring: folders
+    ///   closed by hand stay closed).
+    private func show(_ path: String, content result: Result<TextFile, Error>?, caret: Int, scroll: Double, startsTyping: Bool = false, reveal: Bool = true) {
+        let content: OpenFile.Content = switch result {
+        case .success(let read): .document(session(path, read))
+        case .failure(is TextFileError): .unsupported
+        case .failure(let error): .failed(error.localizedDescription)
+        case nil: .failed("The file couldn't be read.")
+        }
+        file = OpenFile(path: path, content: content, caret: caret, scroll: scroll, startsTyping: startsTyping)
+        state.file = path
+        state.caret = caret
+        state.scroll = scroll
+        state.recent.add(path)
+        if reveal { state.expanded.formUnion(FileTree.ancestors(of: path)) }
+        save()
+    }
+
+    private func session(_ path: String, _ file: TextFile) -> DocumentSession {
+        let access = access
+        return DocumentSession(path: path, file: file, save: { try await access?.write($0, to: path) }, pause: autosavePause)
+    }
+
+    /// A new empty note next to the open file (or at the top), named "Untitled.md", "Untitled 2.md"...
+    func newNote() async {
+        guard let access else { return }
+        let folder = file.map { ($0.path as NSString).deletingLastPathComponent } ?? ""
+        let taken = Set(files)
+        let name = FileNaming.freeName("Untitled.md") { taken.contains(Self.join(folder, $0)) }
+        let path = Self.join(folder, name)
+        do {
+            try await access.create(path)
+        } catch {
+            return
+        }
+        await flush()
+        await refresh()
+        show(path, content: .success(TextFile()), caret: 0, scroll: 0, startsTyping: true)
+    }
+
+    /// Renames the open file in its folder.
+    func rename(to name: String) async throws {
+        guard let access, let current = file else { return }
+        let newName = try FileNaming.validate(name)
+        let newPath = Self.join((current.path as NSString).deletingLastPathComponent, newName)
+        guard newPath != current.path else { return }
+        await flush()
+        try await access.move(current.path, to: newPath)
+        state.recent = RecentItems(paths: state.recent.paths.map { $0 == current.path ? newPath : $0 })
+        await refresh()
+        let result = await Self.read(newPath, from: access)
+        show(newPath, content: result, caret: state.caret, scroll: state.scroll)
+    }
+
+    func url(of path: String) -> URL? { access?.url(of: path) }
+
+    // MARK: Drawer
+
+    func toggle(_ folder: String) {
+        if state.expanded.contains(folder) { state.expanded.remove(folder) } else { state.expanded.insert(folder) }
+        save()
+    }
+
+    /// Files matching a fuzzy `query`, Recent first, with the matched letters.
+    func filter(_ query: String) -> [FileMatch] {
+        finder.search(query, in: files, pinned: state.recent.paths.filter(Set(files).contains), limit: 50)
+    }
+
+    // MARK: Saving
+
+    /// The editor's caret or scroll moved. Kept with the rest of the state on `flush()`.
+    func editorMoved(caret: Int, scroll: Double) {
+        state.caret = caret
+        state.scroll = scroll
+    }
+
+    /// Saves the open file's edits and the app state now (the app is leaving the screen).
+    func flush() async {
+        save()
+        await file?.document?.flush()
+    }
+
+    private func save() {
+        memory.save(state)
+    }
+
+    private static func join(_ folder: String, _ name: String) -> String {
+        folder.isEmpty ? name : folder + "/" + name
     }
 }
