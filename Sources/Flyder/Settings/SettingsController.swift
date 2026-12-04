@@ -1,13 +1,15 @@
 import AppKit
 import FlyderCore
 
-/// The settings (F32): the config file, read again whenever it changes, plus zoom and word
-/// wrap from the View menu (F24). A bad config file keeps the last good settings.
+/// The settings (F32): the config file, read again whenever it changes, plus font and window
+/// zoom and word wrap from the View menu (F24). A bad config file keeps the last good settings.
 @MainActor
 final class SettingsController {
     private(set) var config = Config()
     /// Zoom and the wrap toggle (F24), kept in the session.
-    var view = ViewState()
+    var view = ViewState() {
+        didSet { Zoom.factor = view.windowZoom(base: config.windowZoom) }
+    }
     /// The config file's settings with `view` applied: what the windows use.
     var windowConfig: Config {
         var config = config
@@ -53,10 +55,10 @@ final class SettingsController {
         case .success(let loaded):
             if !atLaunch { errorFixed?() }
             guard atLaunch || loaded != config else { return }
-            let zoomChanged = loaded.windowZoom != config.windowZoom
+            let zoomChanged = view.windowZoom(base: loaded.windowZoom) != view.windowZoom(base: config.windowZoom)
             let loginChanged = loaded.launchAtLogin != config.launchAtLogin
             config = loaded
-            Zoom.factor = loaded.windowZoom
+            Zoom.factor = view.windowZoom(base: loaded.windowZoom)
             Colors.appearance = loaded.appearance
             shortcuts.apply(loaded.shortcuts)
             if atLaunch { return }
@@ -80,6 +82,19 @@ final class SettingsController {
 
     func zoom(by step: Double) { changeView { $0.zoom(by: step, base: config.editor.fontSize) } }
     func resetZoom() { changeView { $0.fontZoom = 0 } }
+
+    /// The whole window (F32), on top of the config's `windowZoom`. Rebuilds the windows.
+    func zoomWindow(by step: Double) {
+        let before = Zoom.factor
+        view.zoomWindow(by: step, base: config.windowZoom)
+        onChange?(Zoom.factor != before)
+    }
+
+    func resetWindowZoom() {
+        let before = Zoom.factor
+        view.windowZoom = nil
+        onChange?(Zoom.factor != before)
+    }
 
     var wraps: Bool { windowConfig.editor.wrap }
 

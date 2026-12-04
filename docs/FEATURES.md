@@ -196,7 +196,7 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 - [ ] Line numbers are off by default (`"lineNumbers": true` shows them). They sit at the editor's left edge, a wrapped line gets one number, and the current line's number is brighter.
 - [ ] No minimap.
 - [ ] The full-width status bar at the bottom of the window shows "Ln 12, Col 5", the selection size ("(3 selected)") and an unsaved dot. Columns and selection count UTF-16 units, like VS Code (an emoji counts 2), so they're instant in any file. `"statusBar": false` hides it.
-- [ ] Cmd+= / Cmd+- / Cmd+0 zoom the font in all windows, and Option+Z toggles word wrap. Both are kept in the session, on top of the config file.
+- [ ] Cmd+= / Cmd+- / Cmd+0 zoom the font in all windows, Cmd+Option+= / Cmd+Option+- / Cmd+Option+0 zoom the whole window (10% steps, 50-300%), and Option+Z toggles word wrap. All are kept in the session, on top of the config file.
 - [ ] Spellcheck, autocorrect, smart quotes, smart dashes, other text substitutions and Writing Tools are off.
 
 ## Sidebar & search

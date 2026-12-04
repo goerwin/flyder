@@ -48,7 +48,7 @@ Cmd+, opens `~/.config/flyder/config.json`. Add only what you want to change; sa
 | `caretColor` | the accent | `"#7c83ff"`, or `{ "light": "#4f56d9", "dark": "#7c83ff" }` | The caret's color. |
 | `caretWidth` | `2` | 1-8 | The caret's width, in points. |
 | `statusBar` | `true` | `true`, `false` | Shows the line, column and selection size at the bottom of the window. |
-| `windowZoom` | `1` | 0.5-3 | Scales the whole window: text, rows, bars and spacing. |
+| `windowZoom` | `1` | 0.5-3 | Scales the whole window: text, rows, bars and spacing. Cmd+Option+= and Cmd+Option+- zoom on top of it. |
 | `includeIgnoredFiles` | `false` | `true`, `false` | Cmd+P and folder search also look in gitignored files. |
 | `launchAtLogin` | `false` | `true`, `false` | Starts Flyder when you log in. |
 | `layout` | `"cards"` | `"cards"`, `"flush"`, `"editorCard"`, `"glow"` | How the sidebar and editor sit in the window: two cards, flush like Cursor, only the editor as a card, or that over an accent glow. |

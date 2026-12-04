@@ -334,6 +334,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     @objc func zoomIn(_ sender: Any?) { settings.zoom(by: 1) }
     @objc func zoomOut(_ sender: Any?) { settings.zoom(by: -1) }
     @objc func resetZoom(_ sender: Any?) { settings.resetZoom() }
+    @objc func zoomWindowIn(_ sender: Any?) { settings.zoomWindow(by: 0.1) }
+    @objc func zoomWindowOut(_ sender: Any?) { settings.zoomWindow(by: -0.1) }
+    @objc func resetWindowZoom(_ sender: Any?) { settings.resetWindowZoom() }
     @objc func toggleWordWrap(_ sender: Any?) { settings.toggleWrap() }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {

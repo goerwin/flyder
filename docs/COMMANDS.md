@@ -92,6 +92,9 @@ Commands marked "not in palette" are only in the menus (and their shortcuts).
 | View: Zoom In | `cmd+=` |  |
 | View: Zoom Out | `cmd+-` |  |
 | View: Reset Zoom | `cmd+0` |  |
+| View: Zoom Window In | `cmd+alt+=` |  |
+| View: Zoom Window Out | `cmd+alt+-` |  |
+| View: Reset Window Zoom | `cmd+alt+0` |  |
 | View: Word Wrap | `alt+z` |  |
 
 ## Tab

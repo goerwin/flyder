@@ -93,6 +93,9 @@ enum MainMenu {
             item("Zoom In", #selector(AppDelegate.zoomIn(_:)), "="),
             item("Zoom Out", #selector(AppDelegate.zoomOut(_:)), "-"),
             item("Reset Zoom", #selector(AppDelegate.resetZoom(_:)), "0"),
+            item("Zoom Window In", #selector(AppDelegate.zoomWindowIn(_:)), "=", [.command, .option]),
+            item("Zoom Window Out", #selector(AppDelegate.zoomWindowOut(_:)), "-", [.command, .option]),
+            item("Reset Window Zoom", #selector(AppDelegate.resetWindowZoom(_:)), "0", [.command, .option]),
             item("Word Wrap", #selector(AppDelegate.toggleWordWrap(_:)), "z", [.option])
         ])
         menu.addSubmenu("Tab", [

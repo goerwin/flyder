@@ -32,16 +32,32 @@ public struct Session: Codable, Equatable, Sendable {
     }
 }
 
-/// Font zoom and the word wrap toggle (F24), for all windows, on top of the config file.
+/// Font and window zoom and the word wrap toggle (F24), for all windows, on top of the config file.
 public struct ViewState: Codable, Equatable, Sendable {
     /// Points added to the config's font size (Cmd+= / Cmd+-).
     public var fontZoom: Double
     /// Option+Z. Nil: the config's `wrap`.
     public var wrap: Bool?
+    /// Added to the config's `windowZoom` (Cmd+Option+= / Cmd+Option+-). Nil: nothing added.
+    public var windowZoom: Double?
 
-    public init(fontZoom: Double = 0, wrap: Bool? = nil) {
+    public init(fontZoom: Double = 0, wrap: Bool? = nil, windowZoom: Double? = nil) {
         self.fontZoom = fontZoom
         self.wrap = wrap
+        self.windowZoom = windowZoom
+    }
+
+    /// The window zoom to use with the config's `windowZoom`, within the allowed range.
+    public func windowZoom(base: Double) -> Double {
+        min(max(base + (windowZoom ?? 0), Config.windowZooms.lowerBound), Config.windowZooms.upperBound)
+    }
+
+    /// Zooms the window by `step` (0.1 is 10%), but not past the allowed range.
+    public mutating func zoomWindow(by step: Double, base: Double) {
+        // Rounded, so ten 0.1 steps add up to exactly 1.
+        let zoom = ((windowZoom(base: base) + step) * 100).rounded() / 100
+        let added = min(max(zoom, Config.windowZooms.lowerBound), Config.windowZooms.upperBound) - base
+        windowZoom = added == 0 ? nil : added
     }
 
     /// The editor settings with zoom and wrap applied. The font size stays within the allowed sizes.

@@ -16,6 +16,7 @@ public struct Setting: Sendable {
 
 extension Config {
     public static let fontSizes = 6.0...72.0
+    public static let windowZooms = 0.5...3.0
 
     /// Every setting, in the README's order.
     public static let settings: [Setting] = [
@@ -28,7 +29,7 @@ extension Config {
         .color("caretColor", \.editor.caretColor, default: "the accent", "The caret's color."),
         .number("caretWidth", \.editor.caretWidth, in: 1...8, "The caret's width, in points."),
         .bool("statusBar", \.statusBar, "Shows the line, column and selection size at the bottom of the window."),
-        .number("windowZoom", \.windowZoom, in: 0.5...3, hint: "1 is 100%", "Scales the whole window: text, rows, bars and spacing."),
+        .number("windowZoom", \.windowZoom, in: windowZooms, hint: "1 is 100%", "Scales the whole window: text, rows, bars and spacing. Cmd+Option+= and Cmd+Option+- zoom on top of it."),
         .bool("includeIgnoredFiles", \.includeIgnoredFiles, "Cmd+P and folder search also look in gitignored files."),
         .bool("launchAtLogin", \.launchAtLogin, "Starts Flyder when you log in."),
         .choice("layout", \.appearance.layout,

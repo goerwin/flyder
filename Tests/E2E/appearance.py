@@ -74,5 +74,13 @@ check("the caret is drawn in caretColor, caretWidth wide", lambda: caret_pixels(
 configure(caretColor="#ff0000", caretWidth=1)
 check("a thinner caretWidth draws a thinner caret", lambda: caret_pixels() == 2, caret_pixels)
 
+# Cmd+Option+= / Cmd+Option+0 zoom the whole window on top of windowZoom (F24, F32).
+def tab_bar_height(): return frame("tab group 1 of front window")[3]
+normal = tab_bar_height()
+keys("=", "command down, option down"); keys("=", "command down, option down"); time.sleep(1)
+check("Cmd+Option+= zooms the whole window", lambda: tab_bar_height() > normal, lambda: (tab_bar_height(), normal))
+keys("0", "command down, option down"); time.sleep(1)
+check("Cmd+Option+0 resets the window zoom", lambda: tab_bar_height() == normal, lambda: (tab_bar_height(), normal))
+
 open(CONFIG, "w").write("{}")
 finish()
