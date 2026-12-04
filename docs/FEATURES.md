@@ -257,6 +257,7 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 - [ ] The sidebar shows gitignored files and folders muted, like VS Code. An ignored folder is only read when expanded, so `node_modules` costs nothing.
 - [ ] Cmd+P and Cmd+Shift+F skip gitignored files. One setting includes them (F32).
 - [ ] Dotfiles that aren't ignored (`.gitignore`, `.env.example`) show and are searchable. `.git` and `.DS_Store` never show. Empty folders aren't muted: only ignored ones are.
+- [ ] Symbolic links are followed, like VS Code: they show, open and are searchable. Broken links show muted.
 
 ### F30 - Swappable search backends
 - [ ] File listing uses `fd` (bundled), with `rg --files` as an alternative.

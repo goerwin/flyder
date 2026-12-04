@@ -44,6 +44,15 @@ final class ContentSearchTests: XCTestCase {
         XCTAssertEqual(results.files.map(\.path), ["notes/todo.md"])
     }
 
+    func testSymbolicLinksAreSearchedAndBrokenOnesAreNoError() async throws {
+        try FileManager.default.createSymbolicLink(atPath: folder.appending(path: "link.md").path, withDestinationPath: "notes/todo.md")
+        try FileManager.default.createSymbolicLink(atPath: folder.appending(path: "broken.md").path, withDestinationPath: "nowhere.md")
+        let found = try await search(SearchOptions(text: "milk"))
+        XCTAssertEqual(Set(found.files.map(\.path)), ["notes/todo.md", "link.md"])
+        let nothing = try await search(SearchOptions(text: "no such text"))
+        XCTAssertEqual(nothing.matchCount, 0)
+    }
+
     func testUnsavedTextIsSearchedInsteadOfTheFileOnDisk() async throws {
         let results = try await search(SearchOptions(text: "milk"), unsaved: ["readme.md": "draft\nmore milk\n", "notes/todo.md": "no match now\n"])
         XCTAssertEqual(results.files.map(\.path), ["readme.md"], "todo.md's unsaved text has no match, so its disk copy isn't used")

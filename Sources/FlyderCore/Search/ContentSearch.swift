@@ -104,7 +104,7 @@ public struct RipgrepContentSearcher: ContentSearcher {
     ///   - excluding: paths relative to the folder to skip.
     ///   - path: "." for the folder, "-" for standard input.
     static func arguments(for options: SearchOptions, excluding: [String] = [], path: String = ".") -> [String] {
-        var arguments = ["--json", "--no-require-git", "--glob", "!.git", "--max-columns", "400", "--max-columns-preview"]
+        var arguments = ["--json", "--no-require-git", "--follow", "--no-messages", "--glob", "!.git", "--max-columns", "400", "--max-columns-preview"]
         arguments.append(options.caseSensitive ? "--case-sensitive" : "--ignore-case")
         if options.wholeWord { arguments.append("--word-regexp") }
         if !options.regex { arguments.append("--fixed-strings") }
@@ -154,9 +154,9 @@ public struct RipgrepContentSearcher: ContentSearcher {
             }
             return results
         }
-        // Status 2 with no matches means a real error, like an invalid regex.
-        // (rg also returns 2 when some files can't be read, alongside real matches.)
-        if !exit.wasStopped, exit.status == 2, results.files.isEmpty {
+        // Status 2 with a message means a real error, like an invalid regex. Files rg can't
+        // read (broken links, symlink loops) also give 2, but --no-messages keeps them quiet.
+        if !exit.wasStopped, exit.status == 2, !exit.errorOutput.isEmpty {
             throw SearchFailure(ripgrepError: exit.errorOutput)
         }
         return results

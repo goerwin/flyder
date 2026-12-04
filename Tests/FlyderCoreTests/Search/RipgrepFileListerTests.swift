@@ -38,6 +38,19 @@ final class RipgrepFileListerTests: XCTestCase {
         XCTAssertEqual(Set(files), ["notes/a.md", "notes/b.txt", "build/out.log", ".hidden.md", ".gitignore"])
     }
 
+    func testBothListSymbolicLinksAndSkipBrokenOnesAndLoops() async throws {
+        let links = FileManager.default
+        try links.createSymbolicLink(atPath: folder.appending(path: "link.md").path, withDestinationPath: "notes/a.md")
+        try links.createSymbolicLink(atPath: folder.appending(path: "linked").path, withDestinationPath: "notes")
+        try links.createSymbolicLink(atPath: folder.appending(path: "broken.md").path, withDestinationPath: "nowhere.md")
+        try links.createSymbolicLink(atPath: folder.appending(path: "notes/loop").path, withDestinationPath: "..")
+        let expected: Set = ["notes/a.md", "notes/b.txt", ".hidden.md", ".gitignore", "link.md", "linked/a.md", "linked/b.txt"]
+        let listedByRipgrep = try await lister.list(folder.path, includeIgnored: false).files
+        XCTAssertEqual(Set(listedByRipgrep), expected)
+        let listedByFd = try await FdFileLister(executable: try vendoredFd()).list(folder.path, includeIgnored: false).files
+        XCTAssertEqual(Set(listedByFd), expected)
+    }
+
     func testFdListsEmptyFoldersButNotIgnoredOnes() async throws {
         try FileManager.default.createDirectory(at: folder.appending(path: "empty/inner"), withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: folder.appending(path: "logs"), withIntermediateDirectories: true)

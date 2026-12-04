@@ -18,13 +18,14 @@ enum ProcessRunner {
     }
 
     /// Runs `executable` and returns its standard output's non-empty lines. Exit status 1 counts as
-    /// success, since `rg` and `fzf` use it for "nothing found".
+    /// success, since `rg` and `fzf` use it for "nothing found", and so does a silent status 2:
+    /// `rg --no-messages` uses it for files it couldn't read.
     /// - Parameter input: written to the command's standard input (otherwise it reads nothing).
     static func lines(_ executable: URL, arguments: [String], in folder: String, input: Data? = nil) async throws -> [String] {
         let (lines, exit) = try await run(executable, arguments: arguments, in: folder, input: input) { lines in
             lines.compactMap { $0.isEmpty ? nil : String(decoding: $0, as: UTF8.self) }
         }
-        guard exit.status <= 1 else { throw Failure(status: exit.status, message: exit.errorOutput) }
+        guard exit.status <= 1 || (exit.status == 2 && exit.errorOutput.isEmpty) else { throw Failure(status: exit.status, message: exit.errorOutput) }
         return lines
     }
 

@@ -14,7 +14,8 @@ public struct FolderListing: Equatable, Sendable {
 
 /// Lists the files and folders of a folder (port).
 public protocol FileLister: Sendable {
-    /// Lists dotfiles too, but never `.git` or `.DS_Store` (F29).
+    /// Lists dotfiles too, but never `.git` or `.DS_Store` (F29). Follows symbolic links,
+    /// like VS Code.
     /// - Parameter includeIgnored: also list gitignored files and folders.
     func list(_ folder: String, includeIgnored: Bool) async throws -> FolderListing
 }
@@ -30,7 +31,7 @@ public struct RipgrepFileLister: FileLister {
     }
 
     public func list(_ folder: String, includeIgnored: Bool) async throws -> FolderListing {
-        var arguments = ["--files", "--hidden", "--no-require-git"] + FileTree.alwaysHidden.flatMap { ["--glob", "!\($0)"] }
+        var arguments = ["--files", "--hidden", "--no-require-git", "--follow", "--no-messages"] + FileTree.alwaysHidden.flatMap { ["--glob", "!\($0)"] }
         if includeIgnored { arguments.append("--no-ignore") }
         let lines = try await ProcessRunner.lines(executable, arguments: arguments, in: folder)
         let files = lines.map { $0.hasPrefix("./") ? String($0.dropFirst(2)) : $0 }
@@ -47,7 +48,7 @@ public struct FdFileLister: FileLister {
     }
 
     public func list(_ folder: String, includeIgnored: Bool) async throws -> FolderListing {
-        var arguments = ["--type", "file", "--type", "directory", "--hidden", "--no-require-git", "--color", "never", "--strip-cwd-prefix=always"]
+        var arguments = ["--type", "file", "--type", "directory", "--hidden", "--no-require-git", "--follow", "--color", "never", "--strip-cwd-prefix=always"]
         arguments += FileTree.alwaysHidden.flatMap { ["--exclude", $0] }
         if includeIgnored { arguments.append("--no-ignore") }
         var listing = FolderListing(files: [], folders: [])
@@ -73,7 +74,7 @@ public enum ExternalTool {
 
 /// Lists a folder with `FileManager`, for where `rg` and `fd` can't run (iOS). It doesn't
 /// know git's ignore rules, so it lists everything but `.git` and `.DS_Store`, and
-/// `includeIgnored` changes nothing. Symbolic links are skipped, like `rg` does.
+/// `includeIgnored` changes nothing. Symbolic links are skipped.
 public struct FileManagerFileLister: FileLister {
     public init() {}
 
