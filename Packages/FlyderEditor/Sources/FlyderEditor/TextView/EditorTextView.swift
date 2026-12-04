@@ -24,14 +24,26 @@ final class EditorTextView: NSTextView, EditorActions {
         // A screenful of lines, less one so the last line stays in view.
         let lines = max(Int(clipView.bounds.height / lineHeight) - 1, 1)
         let origin = scrollDestination
+        // Where the caret sits in the view, kept within it.
+        let before = caretRect(at: cursor.head, upstream: cursor.upstream)?.minY ?? origin.y
+        let onScreen = min(max(before - origin.y, 0), max(clipView.bounds.height - lineHeight, 0))
         withoutScrolling {
             for _ in 0..<lines { perform(down ? .down : .up, extend: select) }
         }
+        // The view follows the caret to the same place on screen. It's aimed at the caret, again on
+        // every frame: TextKit 2 moves the view while it lays out the text that comes into view,
+        // and a target worked out once would then leave the caret off its place.
+        guard let y = scrollY(caretAt: onScreen) else { return }
+        scrollSmoothly(to: NSPoint(x: origin.x, y: y), caretAt: onScreen)
+    }
+
+    /// Where the view's top goes for the caret to be `onScreen` points below it, within the text.
+    private func scrollY(caretAt onScreen: CGFloat) -> CGFloat? {
+        guard let clipView = enclosingScrollView?.contentView, let caret = caretRect(at: cursor.head, upstream: cursor.upstream) else { return nil }
         // The find bar, when shown, covers the top: the text can scroll down from under it.
         let minY = -clipView.contentInsets.top
         let maxY = max(frame.height - clipView.bounds.height, minY)
-        let y = min(max(origin.y + CGFloat(down ? lines : -lines) * lineHeight, minY), maxY)
-        scrollSmoothly(to: NSPoint(x: origin.x, y: y))
+        return min(max(caret.minY - onScreen, minY), maxY)
     }
 
     // MARK: Smooth keyboard scrolling, like VS Code
@@ -43,6 +55,11 @@ final class EditorTextView: NSTextView, EditorActions {
         var from: NSPoint, to: NSPoint, start: CFTimeInterval
         /// Where the last frame left the view: anything else means something else scrolled it.
         var current: NSPoint
+        /// Paging: the caret is kept this far below the view's top, re-aimed every frame, and
+        /// TextKit 2's own moves of the view (while it lays out text) don't stop the animation.
+        var caretAt: CGFloat?
+        /// A held key: the view goes straight to the target, still re-aimed until the animation ends.
+        var isImmediate = false
     }
     private var scrollAnimation: ScrollAnimation?
     private var scrollLink: CADisplayLink?
@@ -111,11 +128,19 @@ final class EditorTextView: NSTextView, EditorActions {
         return rect.map { $0.offsetBy(dx: origin.x, dy: origin.y) }
     }
 
-    private func scrollSmoothly(to target: NSPoint) {
+    private func scrollSmoothly(to target: NSPoint, caretAt: CGFloat? = nil) {
         guard let clipView = enclosingScrollView?.contentView else { return }
         let origin = clipView.bounds.origin
-        guard target != scrollDestination || scrollAnimation == nil && target != origin else { return }
-        scrollAnimation = ScrollAnimation(from: origin, to: target, start: CACurrentMediaTime(), current: origin)
+        // A held key repeats faster than the animation: each repeat would restart it, and the view
+        // would fall behind the caret. Repeats go straight there.
+        let isRepeat = NSApp.currentEvent.map { $0.type == .keyDown && $0.isARepeat } ?? false
+        guard caretAt != nil || target != scrollDestination || scrollAnimation == nil && target != origin else { return }
+        scrollAnimation = ScrollAnimation(from: origin, to: target, start: CACurrentMediaTime(), current: origin, caretAt: caretAt, isImmediate: isRepeat)
+        if isRepeat {
+            clipView.scroll(to: target)
+            enclosingScrollView?.reflectScrolledClipView(clipView)
+            scrollAnimation?.current = clipView.bounds.origin
+        }
         if scrollLink == nil {
             let link = displayLink(target: self, selector: #selector(stepScrollAnimation(_:)))
             link.add(to: .main, forMode: .common)
@@ -124,11 +149,17 @@ final class EditorTextView: NSTextView, EditorActions {
     }
 
     @objc private func stepScrollAnimation(_ link: CADisplayLink) {
-        guard let clipView = enclosingScrollView?.contentView, var animation = scrollAnimation,
-              clipView.bounds.origin == animation.current else { return stopScrollAnimation() }
+        guard let clipView = enclosingScrollView?.contentView, var animation = scrollAnimation else { return stopScrollAnimation() }
+        if clipView.bounds.origin != animation.current {
+            // Paging: TextKit 2 moved the view while laying out text. Carry on from there.
+            guard animation.caretAt != nil else { return stopScrollAnimation() }
+            animation.from.y += clipView.bounds.origin.y - animation.current.y
+            animation.current = clipView.bounds.origin
+        }
+        if let caretAt = animation.caretAt, let y = scrollY(caretAt: caretAt) { animation.to.y = y }
         let progress = (link.targetTimestamp - animation.start) / CaretScroll.duration
         let size = clipView.bounds.size
-        let point = NSPoint(
+        let point = animation.isImmediate ? animation.to : NSPoint(
             x: CaretScroll.position(from: animation.from.x, to: animation.to.x, viewport: size.width, progress: progress),
             y: CaretScroll.position(from: animation.from.y, to: animation.to.y, viewport: size.height, progress: progress)
         )
@@ -178,8 +209,16 @@ final class EditorTextView: NSTextView, EditorActions {
     }
 
     override func doCommand(by selector: Selector) {
+        // Page Up/Down scroll the view themselves, keeping the caret's place on screen; the
+        // caret-in-view scroll would then move it again, to its own margin.
+        if Self.pageCommands.contains(selector) { return super.doCommand(by: selector) }
         scrollingSmoothly { run(selector) }
     }
+
+    private static let pageCommands: Set<Selector> = [
+        #selector(scrollPageDown(_:)), #selector(scrollPageUp(_:)), #selector(pageDown(_:)), #selector(pageUp(_:)),
+        #selector(pageDownAndModifySelection(_:)), #selector(pageUpAndModifySelection(_:))
+    ]
 
     private func run(_ selector: Selector) {
         if let (move, extend) = Self.moves[selector] { return perform(move, extend: extend) }

@@ -41,6 +41,9 @@ def keys(k, mods=""):
     front(); osa(f'tell application "System Events" to keystroke "{k}"' + (f" using {{{mods}}}" if mods else "")); time.sleep(SETTLE)
 def key_code(c, mods=""):
     front(); osa(f'tell application "System Events" to key code {c}' + (f" using {{{mods}}}" if mods else "")); time.sleep(SETTLE)
+def hold_key(c, repeats, shift=False):
+    """Holds key code `c` like a person (Support/hold.swift): it repeats `repeats` times, ~30 a second."""
+    front(); subprocess.run([f"{E}/hold", str(c), str(repeats)] + (["shift"] if shift else [])); time.sleep(SETTLE)
 
 def title(): return ui("get name of front window")
 def tabs(): return ui("get description of every radio button of tab group 1 of front window").split(", ")
