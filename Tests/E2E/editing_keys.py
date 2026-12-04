@@ -120,4 +120,19 @@ def first_line_shown():
 check("The find bar pushes the text down instead of covering the first line", first_line_shown)
 code(53); keys("w", "command down")
 
+# After pasting a long block into Markdown, Cmd+Up and Cmd+Down reach the very top and end:
+# TextKit 2 moves the view while it lays out the pasted text, and the scroll used to stop short.
+open(f"{E}/pasted.md", "w").write("# Pasted\n")
+sh(CLI, f"{E}/pasted.md"); wait_until(lambda: "pasted.md" in title())
+saved_clipboard = clipboard()
+subprocess.run(["pbcopy"], input="".join(f"line {i:04} " + ("long words that wrap across the editor's width " * 6 if i % 5 == 0 else "short") + "\n" for i in range(3000)), text=True)
+keys("v", "command down"); time.sleep(1); code(126, "command down"); time.sleep(1); code(125, "command down"); time.sleep(1)
+keys("v", "command down"); time.sleep(1)
+code(126, "command down")
+check("After a long paste, Cmd+Up scrolls all the way to the top", lambda: selection() == (0, 0) and -place(0)[2] < place(0)[0] < 0, lambda: place(0))
+code(125, "command down")
+check("...and Cmd+Down all the way to the end", lambda: place(selection()[0])[1] >= 0, lambda: place(selection()[0]))
+subprocess.run(["pbcopy"], input=saved_clipboard, text=True)
+keys("z", "command down"); keys("z", "command down"); keys("w", "command down")
+
 finish()

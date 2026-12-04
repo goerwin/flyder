@@ -30,11 +30,9 @@ final class EditorTextView: NSTextView, EditorActions {
         withoutScrolling {
             for _ in 0..<lines { perform(down ? .down : .up, extend: select) }
         }
-        // The view follows the caret to the same place on screen. It's aimed at the caret, again on
-        // every frame: TextKit 2 moves the view while it lays out the text that comes into view,
-        // and a target worked out once would then leave the caret off its place.
+        // The view follows the caret to the same place on screen.
         guard let y = scrollY(caretAt: onScreen) else { return }
-        scrollSmoothly(to: NSPoint(x: origin.x, y: y), caretAt: onScreen)
+        scrollSmoothly(to: NSPoint(x: origin.x, y: y), caretAt: onScreen, restart: true)
     }
 
     /// Where the view's top goes for the caret to be `onScreen` points below it, within the text.
@@ -53,11 +51,12 @@ final class EditorTextView: NSTextView, EditorActions {
 
     private struct ScrollAnimation {
         var from: NSPoint, to: NSPoint, start: CFTimeInterval
-        /// Where the last frame left the view: anything else means something else scrolled it.
+        /// Where the last frame left the view: anything else means TextKit 2 moved it.
         var current: NSPoint
-        /// Paging: the caret is kept this far below the view's top, re-aimed every frame, and
-        /// TextKit 2's own moves of the view (while it lays out text) don't stop the animation.
-        var caretAt: CGFloat?
+        /// The caret is kept this far below the view's top, re-aimed every frame: TextKit 2 moves
+        /// the view and the text while it lays out the text coming into view (estimated line
+        /// heights become real ones), and a target worked out once would then stop short.
+        var caretAt: CGFloat
         /// A held key: the view goes straight to the target, still re-aimed until the animation ends.
         var isImmediate = false
     }
@@ -99,7 +98,7 @@ final class EditorTextView: NSTextView, EditorActions {
             caret: caret.minY...caret.maxY, top: scrollDestination.y + covered, height: clipView.bounds.height - covered,
             contentHeight: frame.height, margin: Self.caretMargin * lineHeight
         ) - covered
-        scrollSmoothly(to: NSPoint(x: jumped.x, y: y))
+        scrollSmoothly(to: NSPoint(x: jumped.x, y: y), caretAt: caret.minY - y)
     }
 
     /// The caret's line rectangle at `offset`, in view coordinates. `upstream`: at a wrap, at the
@@ -128,13 +127,14 @@ final class EditorTextView: NSTextView, EditorActions {
         return rect.map { $0.offsetBy(dx: origin.x, dy: origin.y) }
     }
 
-    private func scrollSmoothly(to target: NSPoint, caretAt: CGFloat? = nil) {
+    /// - Parameter restart: start again even when already headed to `target` (paging re-aims it).
+    private func scrollSmoothly(to target: NSPoint, caretAt: CGFloat, restart: Bool = false) {
         guard let clipView = enclosingScrollView?.contentView else { return }
         let origin = clipView.bounds.origin
         // A held key repeats faster than the animation: each repeat would restart it, and the view
         // would fall behind the caret. Repeats go straight there.
         let isRepeat = NSApp.currentEvent.map { $0.type == .keyDown && $0.isARepeat } ?? false
-        guard caretAt != nil || target != scrollDestination || scrollAnimation == nil && target != origin else { return }
+        guard restart || target != scrollDestination || scrollAnimation == nil && target != origin else { return }
         scrollAnimation = ScrollAnimation(from: origin, to: target, start: CACurrentMediaTime(), current: origin, caretAt: caretAt, isImmediate: isRepeat)
         if isRepeat {
             clipView.scroll(to: target)
@@ -151,12 +151,11 @@ final class EditorTextView: NSTextView, EditorActions {
     @objc private func stepScrollAnimation(_ link: CADisplayLink) {
         guard let clipView = enclosingScrollView?.contentView, var animation = scrollAnimation else { return stopScrollAnimation() }
         if clipView.bounds.origin != animation.current {
-            // Paging: TextKit 2 moved the view while laying out text. Carry on from there.
-            guard animation.caretAt != nil else { return stopScrollAnimation() }
+            // TextKit 2 moved the view while laying out text. Carry on from there.
             animation.from.y += clipView.bounds.origin.y - animation.current.y
             animation.current = clipView.bounds.origin
         }
-        if let caretAt = animation.caretAt, let y = scrollY(caretAt: caretAt) { animation.to.y = y }
+        if let y = scrollY(caretAt: animation.caretAt) { animation.to.y = y }
         let progress = (link.targetTimestamp - animation.start) / CaretScroll.duration
         let size = clipView.bounds.size
         let point = animation.isImmediate ? animation.to : NSPoint(
@@ -168,6 +167,12 @@ final class EditorTextView: NSTextView, EditorActions {
         animation.current = clipView.bounds.origin
         scrollAnimation = animation
         if progress >= 1 { stopScrollAnimation() }
+    }
+
+    /// Scrolling with the mouse or trackpad takes over from a keyboard scroll.
+    override func scrollWheel(with event: NSEvent) {
+        stopScrollAnimation()
+        super.scrollWheel(with: event)
     }
 
     private func stopScrollAnimation() {
