@@ -7,7 +7,7 @@ PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 PROJECT_PATH="$PROJECT_DIR/$APP_NAME.xcodeproj"
 SCHEME="${SCHEME:-FlyderMobile}"
 CONFIGURATION="${CONFIGURATION:-Debug}"
-BUNDLE_ID="${BUNDLE_ID:-com.goerwin.FlyderMobile}"
+BUNDLE_ID="${BUNDLE_ID:-com.goerwin.flyder}"
 DERIVED_DATA_PATH="${DERIVED_DATA_PATH:-$PROJECT_DIR/.build/DerivedData}"
 SIMULATOR_ID="${SIMULATOR_ID:-}"
 

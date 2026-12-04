@@ -10,7 +10,7 @@ Handoff for the agent building the iPhone app. Read [AGENTS.md](../AGENTS.md) fi
 
 | Topic | Decision |
 |---|---|
-| App | A new iOS app with a new bundle id (`com.goerwin.FlyderMobile`; the name on the home screen is "Flyder"). Not Mac Catalyst. Not an update of the older notes app. Ideas from it may be borrowed. |
+| App | A new iOS app with a new bundle id (`com.goerwin.flyder`, which the Mac app would share if both ship as one App Store product; the name on the home screen is "Flyder"). Not Mac Catalyst. Not an update of the older notes app. Ideas from it may be borrowed. |
 | Devices | iPhone only, iOS 26+, portrait first. |
 | Editing | Full editing, not a viewer. |
 | Navigation | Editor first. A drawer from the left holds the folder tree, Recent files and a filter. Dragging from the left edge opens it, following the finger. No search button at the top right. |
