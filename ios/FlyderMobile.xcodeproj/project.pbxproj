@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		F10000000000000000000041 /* FlyderCore in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000040 /* FlyderCore */; };
+		F10000000000000000000062 /* FlyderText in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000061 /* FlyderText */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -46,6 +47,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F10000000000000000000041 /* FlyderCore in Frameworks */,
+				F10000000000000000000062 /* FlyderText in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -109,6 +111,7 @@
 			name = FlyderMobile;
 			packageProductDependencies = (
 				F10000000000000000000040 /* FlyderCore */,
+				F10000000000000000000061 /* FlyderText */,
 			);
 			productName = FlyderMobile;
 			productReference = F10000000000000000000004;
@@ -194,6 +197,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				F10000000000000000000039 /* XCLocalSwiftPackageReference ".." */,
+				F10000000000000000000060 /* XCLocalSwiftPackageReference "../Packages/FlyderEditor" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = F10000000000000000000003 /* Products */;
@@ -484,12 +488,20 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ..;
 		};
+		F10000000000000000000060 /* XCLocalSwiftPackageReference "../Packages/FlyderEditor" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/FlyderEditor;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
 		F10000000000000000000040 /* FlyderCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = FlyderCore;
+		};
+		F10000000000000000000061 /* FlyderText */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = FlyderText;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

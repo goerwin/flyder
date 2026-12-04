@@ -3,6 +3,7 @@ import UIKit
 
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
+    private var model: FolderModel?
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
         guard let scene = scene as? UIWindowScene else { return }
@@ -16,8 +17,20 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.rootViewController = UIHostingController(rootView: RootView(model: model))
         window.makeKeyAndVisible()
         self.window = window
+        self.model = model
         Task {
             if let folder = launch.testFolder { await model.choose(folder) } else { await model.launch() }
+        }
+    }
+
+    /// Leaving the app (home, app switcher, a call) saves edits right away, so killing it
+    /// next can't lose them. It starts here, the first moment the app knows it's leaving.
+    func sceneWillResignActive(_ scene: UIScene) {
+        guard let model else { return }
+        let task = UIApplication.shared.beginBackgroundTask(withName: "Save edits")
+        Task {
+            await model.flush()
+            UIApplication.shared.endBackgroundTask(task)
         }
     }
 }

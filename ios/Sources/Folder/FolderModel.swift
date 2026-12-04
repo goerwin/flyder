@@ -16,10 +16,19 @@ final class FolderModel {
 
     struct OpenFile: Equatable {
         enum Content: Equatable {
+            static func == (a: Content, b: Content) -> Bool {
+                switch (a, b) {
+                case (.loading, .loading), (.downloading, .downloading), (.unsupported, .unsupported): true
+                case let (.document(a), .document(b)): a === b
+                case let (.failed(a), .failed(b)): a == b
+                default: false
+                }
+            }
+
             case loading
             /// Only in iCloud, being downloaded.
             case downloading
-            case text(String)
+            case document(DocumentSession)
             /// Binary, or not UTF-8.
             case unsupported
             case failed(String)
@@ -27,6 +36,10 @@ final class FolderModel {
 
         let path: String
         var content: Content
+
+        var document: DocumentSession? {
+            if case .document(let document) = content { document } else { nil }
+        }
     }
 
     private(set) var screen = Screen.launching
@@ -36,13 +49,19 @@ final class FolderModel {
     private let bookmarks: FolderBookmarks
     private let memory: FolderMemory
     private let connect: (URL) -> FolderAccess
+    private let autosavePause: () async throws -> Void
     private var folder: URL?
     private var access: FolderAccess?
 
-    init(bookmarks: FolderBookmarks, memory: FolderMemory, connect: @escaping (URL) -> FolderAccess) {
+    /// - Parameter autosavePause: how long an edited file waits after the last edit to save.
+    init(
+        bookmarks: FolderBookmarks, memory: FolderMemory, connect: @escaping (URL) -> FolderAccess,
+        autosavePause: @escaping () async throws -> Void = { try await Task.sleep(for: .seconds(1)) }
+    ) {
         self.bookmarks = bookmarks
         self.memory = memory
         self.connect = connect
+        self.autosavePause = autosavePause
     }
 
     /// Opens the folder from the last launch, or shows onboarding.
@@ -75,10 +94,12 @@ final class FolderModel {
 
     func openFile(_ path: String) async {
         guard let access else { return }
+        await flush()
         file = OpenFile(path: path, content: access.needsDownload(path) ? .downloading : .loading)
         let content: OpenFile.Content
         do {
-            content = .text(try await access.read(path).text)
+            let read = try await access.read(path)
+            content = .document(DocumentSession(path: path, file: read, save: { try await access.write($0, to: path) }, pause: autosavePause))
         } catch is TextFileError {
             content = .unsupported
         } catch {
@@ -88,8 +109,14 @@ final class FolderModel {
         if file?.path == path { file?.content = content }
     }
 
-    func closeFile() {
+    func closeFile() async {
+        await flush()
         file = nil
+    }
+
+    /// Saves the open file's edits now (the app is leaving the screen).
+    func flush() async {
+        await file?.document?.flush()
     }
 
     private func open(_ newFolder: URL) async {
@@ -103,6 +130,7 @@ final class FolderModel {
             screen = .onboarding(message: "“\(newFolder.lastPathComponent)” can't be found. Open it again.")
             return
         }
+        await flush()
         if let folder, folder != newFolder { bookmarks.stopAccess(to: folder) }
         folder = newFolder
         access = newAccess

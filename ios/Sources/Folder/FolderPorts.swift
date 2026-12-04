@@ -23,4 +23,5 @@ protocol FolderAccess: Sendable {
     /// The file is only in iCloud: reading it waits for the download.
     func needsDownload(_ path: String) -> Bool
     func read(_ path: String) async throws -> TextFile
+    func write(_ file: TextFile, to path: String) async throws
 }

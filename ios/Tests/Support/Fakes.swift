@@ -33,20 +33,29 @@ final class FakeBookmarks: FolderBookmarks {
 }
 
 /// A folder of text files in memory. A missing one fails to list.
-struct InMemoryFolder: FolderAccess {
-    var files: [String: Data] = [:]
+final class InMemoryFolder: FolderAccess, @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage: [String: Data]
     var isMissing = false
     /// Files only in iCloud: reading one waits until `downloads` lets it through.
     var inCloud: Set<String> = []
-    var downloads = Gate()
+    let downloads = Gate()
 
     init(_ texts: [String: String] = [:]) {
-        files = texts.mapValues { Data($0.utf8) }
+        storage = texts.mapValues { Data($0.utf8) }
     }
+
+    var files: [String: Data] {
+        get { lock.withLock { storage } }
+        set { lock.withLock { storage = newValue } }
+    }
+
+    func text(_ path: String) -> String? { files[path].map { String(decoding: $0, as: UTF8.self) } }
 
     func list() async throws -> FolderListing {
         guard !isMissing else { throw CocoaError(.fileReadNoSuchFile) }
-        return FolderListing(files: Array(files.keys), folders: Array(Set(files.keys.flatMap(FileTree.ancestors(of:)))))
+        let paths = Array(files.keys)
+        return FolderListing(files: paths, folders: Array(Set(paths.flatMap(FileTree.ancestors(of:)))))
     }
 
     func needsDownload(_ path: String) -> Bool { inCloud.contains(path) }
@@ -56,6 +65,34 @@ struct InMemoryFolder: FolderAccess {
         guard let data = files[path] else { throw CocoaError(.fileReadNoSuchFile) }
         return try TextFile(decoding: data)
     }
+
+    func write(_ file: TextFile, to path: String) async throws {
+        files[path] = file.encoded()
+    }
+}
+
+/// Stands in for the auto-save pause: each pause waits until `endAll()`.
+@MainActor
+final class Pauses {
+    private var gates: [Gate] = []
+    var waiting: Int { gates.count }
+
+    func pause() async {
+        let gate = Gate()
+        gates.append(gate)
+        await gate.wait()
+    }
+
+    func endAll() {
+        gates.forEach { $0.open() }
+        gates = []
+    }
+}
+
+/// Lets queued main-actor tasks run.
+@MainActor
+func settle() async {
+    for _ in 0..<50 { await Task.yield() }
 }
 
 /// Holds whoever waits on it until `open()`.

@@ -16,7 +16,9 @@ final class FolderModelTests: XCTestCase {
     }
 
     private func makeModel() -> FolderModel {
-        FolderModel(bookmarks: bookmarks, memory: memory) { [folders] in folders[$0] ?? InMemoryFolder() }
+        FolderModel(bookmarks: bookmarks, memory: memory, connect: { [folders] in folders[$0] ?? InMemoryFolder() }, autosavePause: {
+            try await Task.sleep(for: .seconds(60))
+        })
     }
 
     func testFirstLaunchShowsOnboarding() async {
@@ -76,7 +78,8 @@ final class FolderModelTests: XCTestCase {
         await model.choose(notes)
 
         await model.openFile("work/plan.md")
-        XCTAssertEqual(model.file, .init(path: "work/plan.md", content: .text("# Plan")))
+        XCTAssertEqual(model.file?.path, "work/plan.md")
+        XCTAssertEqual(model.file?.document?.text, "# Plan")
         await model.openFile("photo.png")
         XCTAssertEqual(model.file?.content, .unsupported)
         await model.openFile("gone.md")
@@ -94,6 +97,19 @@ final class FolderModelTests: XCTestCase {
         XCTAssertEqual(model.file?.content, .downloading)
         download.open()
         await opening.value
-        XCTAssertEqual(model.file?.content, .text("- [ ] milk"))
+        XCTAssertEqual(model.file?.document?.text, "- [ ] milk")
+    }
+
+    func testEditsAreSavedBeforeAnotherFileOpensAndWhenFlushed() async {
+        let model = makeModel()
+        await model.choose(notes)
+        await model.openFile("todo.md")
+        model.file?.document?.edit("- [x] milk")
+        await model.openFile("work/plan.md")
+        XCTAssertEqual(folders[notes]?.text("todo.md"), "- [x] milk")
+
+        model.file?.document?.edit("# Plans")
+        await model.flush()
+        XCTAssertEqual(folders[notes]?.text("work/plan.md"), "# Plans")
     }
 }

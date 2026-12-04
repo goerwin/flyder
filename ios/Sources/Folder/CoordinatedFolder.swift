@@ -1,9 +1,9 @@
 import FlyderCore
 import Foundation
 
-/// A folder on disk or in iCloud Drive. Reads go through `NSFileCoordinator`, so another app
-/// or iCloud never hands over a half-written file, and a file only in iCloud is downloaded
-/// first. All of it runs off the main thread.
+/// A folder on disk or in iCloud Drive. Reads and writes go through `NSFileCoordinator`, so
+/// neither side sees a half-written file from another app or iCloud, and a file only in
+/// iCloud is downloaded first. All of it runs off the main thread.
 struct CoordinatedFolder: FolderAccess {
     let url: URL
 
@@ -25,6 +25,20 @@ struct CoordinatedFolder: FolderAccess {
             }
             if let coordinationError { throw coordinationError }
             return try TextFile(decoding: result.get())
+        }.value
+    }
+
+    func write(_ file: TextFile, to path: String) async throws {
+        let url = url.appending(path: path)
+        let data = file.encoded()
+        try await Task.detached(priority: .userInitiated) {
+            var coordinationError: NSError?
+            var result: Result<Void, Error> = .success(())
+            NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: &coordinationError) { url in
+                result = Result { try data.write(to: url, options: .atomic) }
+            }
+            if let coordinationError { throw coordinationError }
+            try result.get()
         }.value
     }
 }
