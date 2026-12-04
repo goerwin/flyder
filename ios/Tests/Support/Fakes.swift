@@ -86,6 +86,31 @@ final class InMemoryFolder: FolderAccess, @unchecked Sendable {
     }
 
     func url(of path: String) -> URL { URL(fileURLWithPath: "/folder").appending(path: path) }
+
+    private var watchers: [String: @Sendable (FileEvent) -> Void] = [:]
+
+    func watch(_ path: String, onEvent: @escaping @Sendable (FileEvent) -> Void) -> FileWatching {
+        lock.withLock { watchers[path] = onEvent }
+        return Watching { [weak self] in _ = self?.lock.withLock { self?.watchers.removeValue(forKey: path) } }
+    }
+
+    /// Another device changes the file (`text`), moves it, or deletes it.
+    func changeElsewhere(_ path: String, text: String) {
+        files[path] = Data(text.utf8)
+        lock.withLock { watchers[path] }?(.changed)
+    }
+
+    func moveElsewhere(_ path: String, to newPath: String?) {
+        let data = files.removeValue(forKey: path)
+        if let newPath { files[newPath] = data }
+        lock.withLock { watchers[path] }?(.moved(to: newPath))
+    }
+
+    private final class Watching: FileWatching {
+        let onStop: () -> Void
+        init(_ onStop: @escaping () -> Void) { self.onStop = onStop }
+        func stop() { onStop() }
+    }
 }
 
 /// Stands in for the auto-save pause: each pause waits until `endAll()`.

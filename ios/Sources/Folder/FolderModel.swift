@@ -49,6 +49,9 @@ final class FolderModel {
     }
 
     private(set) var screen = Screen.launching
+    /// The open file changed elsewhere while it had unsaved edits: its new contents, until
+    /// `keepMine()` or `useTheirs()`.
+    private(set) var conflict: TextFile?
     private(set) var tree: [FileNode] = []
     private(set) var file: OpenFile?
     /// The folder's files, for the filter.
@@ -70,6 +73,7 @@ final class FolderModel {
     private let finder = FileFinder()
     private(set) var folder: URL?
     private var access: FolderAccess?
+    private var watch: FileWatching?
 
     /// - Parameter autosavePause: how long an edited file waits after the last edit to save.
     init(
@@ -143,6 +147,7 @@ final class FolderModel {
         if let saved, listing.files.contains(saved) {
             show(saved, content: await restored, caret: state.caret, scroll: state.scroll, reveal: false)
         } else {
+            watch?.stop()
             file = nil
             _ = await restored
             if let last = recent.first { await openFile(last) } else { save() }
@@ -186,6 +191,11 @@ final class FolderModel {
         case nil: .failed("The file couldn't be read.")
         }
         file = OpenFile(path: path, content: content, caret: caret, scroll: scroll, startsTyping: startsTyping)
+        conflict = nil
+        watch?.stop()
+        watch = access?.watch(path) { event in
+            Task { @MainActor [weak self] in await self?.handle(event, of: path) }
+        }
         state.file = path
         state.caret = caret
         state.scroll = scroll
@@ -244,6 +254,73 @@ final class FolderModel {
 
     func url(of path: String) -> URL? { access?.url(of: path) }
 
+    // MARK: Changes from elsewhere
+
+    private func handle(_ event: FileEvent, of path: String) async {
+        guard file?.path == path else { return }
+        switch event {
+        case .changed:
+            await checkOpenFile()
+        case .moved(let newPath?):
+            guard newPath != path, let access else { return }
+            history.moved(historyKey(path), to: historyKey(newPath))
+            state.recent = RecentItems(paths: state.recent.paths.map { $0 == path ? newPath : $0 })
+            let text = file?.document?.text
+            await refresh()
+            let result = await Self.read(newPath, from: access)
+            show(newPath, content: result, caret: state.caret, scroll: state.scroll)
+            // Unsaved edits come along.
+            if let text { file?.document?.edit(text) }
+        case .moved(nil), .deleted:
+            await closeGoneFile()
+        }
+    }
+
+    /// The open file was deleted, or moved out of the folder, elsewhere. Its text goes to
+    /// Recently Deleted, and the most recent other file opens.
+    private func closeGoneFile() async {
+        guard let current = file else { return }
+        current.document?.stop()
+        if let text = current.document?.text { history.record(text, of: historyKey(current.path), reason: .deleted) }
+        watch?.stop()
+        file = nil
+        state.file = nil
+        await refresh()
+        if let next = recent.first { await openFile(next) } else { save() }
+    }
+
+    /// Looks for changes made elsewhere (also when the app comes back to the foreground). With
+    /// no unsaved edits, the new text just shows; with some, `conflict` asks which to keep.
+    func checkOpenFile() async {
+        guard let access, let path = file?.path, let document = file?.document, conflict == nil else { return }
+        guard let disk = try? await access.read(path), file?.document === document else { return }
+        guard disk.text != document.text, disk.text != document.savedText else { return }
+        if document.status == .saved {
+            document.reload(disk)
+        } else {
+            document.isHeld = true
+            conflict = disk
+        }
+    }
+
+    /// Keeps the text here and saves it over the other one, which is kept as a version.
+    func keepMine() async {
+        guard let theirs = conflict, let path = file?.path, let document = file?.document else { return }
+        history.record(theirs.text, of: historyKey(path), reason: .discarded)
+        conflict = nil
+        document.isHeld = false
+        await document.flush()
+    }
+
+    /// Shows the other text; the unsaved text here is kept as a version.
+    func useTheirs() {
+        guard let theirs = conflict, let path = file?.path, let document = file?.document else { return }
+        history.record(document.text, of: historyKey(path), reason: .discarded)
+        conflict = nil
+        document.isHeld = false
+        document.reload(theirs)
+    }
+
     // MARK: History
 
     struct Version: Identifiable {
@@ -289,6 +366,7 @@ final class FolderModel {
     func delete() async throws {
         guard let access, let current = file else { return }
         current.document?.stop()
+        watch?.stop()
         if let text = current.document?.text { history.record(text, of: historyKey(current.path), reason: .deleted) }
         try await access.delete(current.path)
         file = nil

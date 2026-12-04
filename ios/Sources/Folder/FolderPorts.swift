@@ -30,6 +30,18 @@ protocol FolderBookmarks {
     func stopAccess(to folder: URL)
 }
 
+/// Something another app or device did to a watched file.
+enum FileEvent: Equatable, Sendable {
+    case changed
+    /// The new path, relative to the folder; nil when it left the folder.
+    case moved(to: String?)
+    case deleted
+}
+
+protocol FileWatching: AnyObject {
+    func stop()
+}
+
 /// The files of the open folder (port). Paths are relative to the folder.
 protocol FolderAccess: Sendable {
     func list() async throws -> FolderListing
@@ -43,6 +55,9 @@ protocol FolderAccess: Sendable {
     func delete(_ path: String) async throws
     /// Fails if something is already at `newPath`.
     func move(_ path: String, to newPath: String) async throws
+    /// Calls `onEvent` when another app or device changes, moves or deletes the file, until
+    /// `stop()`. The app's own reads and writes don't count.
+    func watch(_ path: String, onEvent: @escaping @Sendable (FileEvent) -> Void) -> FileWatching
     /// Where the file is, to hand it to other apps (Share).
     func url(of path: String) -> URL
 }

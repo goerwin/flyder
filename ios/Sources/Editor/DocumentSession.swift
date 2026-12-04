@@ -65,6 +65,21 @@ final class DocumentSession {
         await flush()
     }
 
+    /// The text on disk as last read or saved.
+    var savedText: String { file.text }
+
+    /// While true, nothing is saved (the file changed elsewhere and the choice is pending).
+    var isHeld = false
+
+    /// The file changed elsewhere: shows its new text, with no save.
+    func reload(_ newFile: TextFile) {
+        pending?.cancel()
+        file = newFile
+        text = newFile.text
+        status = .saved
+        replacements += 1
+    }
+
     /// No more saves, pending or new (the file is being deleted).
     func stop() {
         pending?.cancel()
@@ -88,7 +103,7 @@ final class DocumentSession {
     }
 
     private func write() async {
-        guard !isStopped else { return }
+        guard !isStopped, !isHeld else { return }
         guard text != file.text else {
             status = .saved
             return
