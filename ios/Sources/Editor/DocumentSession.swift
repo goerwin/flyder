@@ -19,20 +19,30 @@ final class DocumentSession {
     private(set) var status = Status.saved
     /// The text the editor shows.
     private(set) var text: String
+    /// The text when the file was opened ("Revert to opened version").
+    let openedText: String
+    /// Goes up when `replace(with:)` changes the text, so the editor shows it.
+    private(set) var replacements = 0
 
     /// The file as last read or saved.
     private var file: TextFile
-    private let save: (TextFile) async throws -> Void
+    /// Writes the file; also gets the text it replaces (the file as last read or saved).
+    private let save: (_ file: TextFile, _ previous: String) async throws -> Void
     /// The pause after the last edit before saving.
     private let pause: () async throws -> Void
     private var pending: Task<Void, Never>?
     /// The save being written; saves run one after the other.
     private var writing: Task<Void, Never>?
+    private var isStopped = false
 
-    init(path: String, file: TextFile, save: @escaping (TextFile) async throws -> Void, pause: @escaping () async throws -> Void) {
+    init(
+        path: String, file: TextFile, openedText: String? = nil,
+        save: @escaping (_ file: TextFile, _ previous: String) async throws -> Void, pause: @escaping () async throws -> Void
+    ) {
         self.path = path
         self.file = file
         text = file.text
+        self.openedText = openedText ?? file.text
         self.save = save
         self.pause = pause
     }
@@ -46,6 +56,19 @@ final class DocumentSession {
             guard (try? await pause()) != nil, !Task.isCancelled else { return }
             await self?.writeIfChanged()
         }
+    }
+
+    /// Replaces the whole text (a restored version) and saves it now.
+    func replace(with newText: String) async {
+        edit(newText)
+        replacements += 1
+        await flush()
+    }
+
+    /// No more saves, pending or new (the file is being deleted).
+    func stop() {
+        pending?.cancel()
+        isStopped = true
     }
 
     /// Saves now, if there's anything to save.
@@ -65,6 +88,7 @@ final class DocumentSession {
     }
 
     private func write() async {
+        guard !isStopped else { return }
         guard text != file.text else {
             status = .saved
             return
@@ -72,7 +96,7 @@ final class DocumentSession {
         var next = file
         next.text = text
         do {
-            try await save(next)
+            try await save(next, file.text)
             file = next
             status = text == next.text ? .saved : .editing
         } catch {

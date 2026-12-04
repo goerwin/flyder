@@ -75,6 +75,10 @@ final class InMemoryFolder: FolderAccess, @unchecked Sendable {
         files[path] = Data()
     }
 
+    func delete(_ path: String) async throws {
+        guard files.removeValue(forKey: path) != nil else { throw CocoaError(.fileNoSuchFile) }
+    }
+
     func move(_ path: String, to newPath: String) async throws {
         guard files[newPath] == nil else { throw CocoaError(.fileWriteFileExists) }
         guard let data = files.removeValue(forKey: path) else { throw CocoaError(.fileNoSuchFile) }

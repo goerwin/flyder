@@ -35,7 +35,10 @@ struct CoordinatedFolder: FolderAccess {
             var coordinationError: NSError?
             var result: Result<Void, Error> = .success(())
             NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: &coordinationError) { url in
-                result = Result { try data.write(to: url, options: .atomic) }
+                result = Result {
+                    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    try data.write(to: url, options: .atomic)
+                }
             }
             if let coordinationError { throw coordinationError }
             try result.get()
@@ -49,6 +52,19 @@ struct CoordinatedFolder: FolderAccess {
             var result: Result<Void, Error> = .success(())
             NSFileCoordinator().coordinate(writingItemAt: url, options: [], error: &error) { url in
                 result = Result { try Data().write(to: url, options: .withoutOverwriting) }
+            }
+            if let error { throw error }
+            try result.get()
+        }
+    }
+
+    func delete(_ path: String) async throws {
+        let url = url.appending(path: path)
+        try await coordinate {
+            var error: NSError?
+            var result: Result<Void, Error> = .success(())
+            NSFileCoordinator().coordinate(writingItemAt: url, options: .forDeleting, error: &error) { url in
+                result = Result { try FileManager.default.removeItem(at: url) }
             }
             if let error { throw error }
             try result.get()

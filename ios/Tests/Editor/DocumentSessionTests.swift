@@ -16,9 +16,9 @@ final class DocumentSessionTests: XCTestCase {
     }
 
     private func makeSession(_ file: TextFile = TextFile(text: "a")) -> DocumentSession {
-        DocumentSession(path: "todo.md", file: file, save: { [unowned self] in
+        DocumentSession(path: "todo.md", file: file, save: { [unowned self] file, _ in
             if let failure { throw failure }
-            saved.append($0)
+            saved.append(file)
         }, pause: { [pauses] in await pauses!.pause() })
     }
 

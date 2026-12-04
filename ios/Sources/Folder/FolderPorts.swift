@@ -36,9 +36,11 @@ protocol FolderAccess: Sendable {
     /// The file is only in iCloud: reading it waits for the download.
     func needsDownload(_ path: String) -> Bool
     func read(_ path: String) async throws -> TextFile
+    /// Creates the file, and its folders, if missing.
     func write(_ file: TextFile, to path: String) async throws
     /// A new empty file. Fails if something is already there.
     func create(_ path: String) async throws
+    func delete(_ path: String) async throws
     /// Fails if something is already at `newPath`.
     func move(_ path: String, to newPath: String) async throws
     /// Where the file is, to hand it to other apps (Share).

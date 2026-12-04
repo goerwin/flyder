@@ -6,6 +6,7 @@ import SwiftUI
 struct DrawerView: View {
     let model: FolderModel
     let close: () -> Void
+    let showDeleted: () -> Void
     @State private var query = ""
     @State private var isPicking = false
 
@@ -73,6 +74,15 @@ struct DrawerView: View {
                 DrawerRow(name: (path as NSString).lastPathComponent, detail: (path as NSString).deletingLastPathComponent, symbol: "clock") { open(path) }
                     .accessibilityIdentifier("recent:" + path)
             }
+        }
+        // Closest to the thumb, only when there's something to restore.
+        let deleted = model.deletedFiles().count
+        if deleted > 0 {
+            let detail = "\(deleted) file\(deleted == 1 ? "" : "s") · 7 days"
+            DrawerRow(name: "Recently Deleted", detail: detail, symbol: "trash", action: showDeleted)
+                .accessibilityLabel("Recently Deleted")
+                .accessibilityValue(detail)
+                .padding(.top, 8)
         }
     }
 

@@ -9,15 +9,23 @@ final class FolderModelTests: XCTestCase {
     private var memory: InMemoryStateMemory!
     private var folders: [URL: InMemoryFolder] = [:]
     private var folder: InMemoryFolder { folders[notes]! }
+    private var historyRoot: URL!
+    private var history: HistoryWriter!
 
     override func setUp() {
+        historyRoot = FileManager.default.temporaryDirectory.appending(path: "history-\(UUID())")
+        history = HistoryWriter(store: FileHistoryStore(root: historyRoot))
         bookmarks = FakeBookmarks()
         memory = InMemoryStateMemory()
         folders = [notes: InMemoryFolder(["todo.md": "- [ ] milk", "work/plan.md": "# Plan", "work/log.md": "log", "ideas.md": "x"])]
     }
 
+    override func tearDown() {
+        try? FileManager.default.removeItem(at: historyRoot)
+    }
+
     private func makeModel() -> FolderModel {
-        FolderModel(bookmarks: bookmarks, memory: memory, connect: { [folders] in folders[$0] ?? InMemoryFolder() }, autosavePause: {
+        FolderModel(bookmarks: bookmarks, memory: memory, connect: { [folders] in folders[$0] ?? InMemoryFolder() }, history: history, autosavePause: {
             try await Task.sleep(for: .seconds(60))
         })
     }
@@ -204,5 +212,85 @@ final class FolderModelTests: XCTestCase {
         } catch {
             XCTAssertEqual(model.file?.path, "shopping.md")
         }
+    }
+
+    // MARK: History
+
+    /// A model on todo.md ("- [ ] milk"), edited to `text` and saved.
+    private func editedTodo(_ text: String = "- [x] milk") async -> FolderModel {
+        let model = makeModel()
+        await model.choose(notes)
+        await model.openFile("todo.md")
+        model.file?.document?.edit(text)
+        await model.flush()
+        return model
+    }
+
+    func testTheFirstSaveKeepsTheFileAsItWas() async {
+        let model = await editedTodo()
+        model.file?.document?.edit("- [x] milk\n- [ ] eggs")
+        await model.flush()
+        // The two saves are minutes apart at most, so they're one version: the current text,
+        // which isn't listed.
+        XCTAssertEqual(model.versions().map(\.text), ["- [ ] milk"])
+        XCTAssertEqual(model.versions().map(\.version.reason), [.original])
+        XCTAssertEqual(model.versions().first.map { [$0.changes.added, $0.changes.removed] }, [1, 2], "restoring it: +1 line, −2")
+    }
+
+    func testRestoringKeepsTheReplacedTextAsAVersion() async {
+        let model = await editedTodo()
+        model.file?.document?.edit("- [x] milk!") // unsaved: kept as "Before a restore"
+        let original = model.versions().first { $0.version.reason == .original }!
+        await model.restore(original.text)
+        XCTAssertTrue(model.versions().contains { $0.version.reason == .beforeRestore && $0.text == "- [x] milk!" })
+        XCTAssertEqual(folder.text("todo.md"), "- [ ] milk")
+        XCTAssertEqual(model.file?.document?.text, "- [ ] milk")
+        XCTAssertTrue(model.versions().contains { $0.text == "- [x] milk" }, "the replaced text can be restored in turn")
+    }
+
+    func testRevertGoesBackToTheOpenedText() async {
+        let model = await editedTodo()
+        XCTAssertTrue(model.canRevert)
+        await model.revert()
+        XCTAssertEqual(folder.text("todo.md"), "- [ ] milk")
+        XCTAssertFalse(model.canRevert)
+    }
+
+    func testRenamedFilesKeepTheirHistory() async throws {
+        let model = await editedTodo()
+        try await model.rename(to: "shopping.md")
+        XCTAssertEqual(model.versions().map(\.text), ["- [ ] milk"])
+    }
+
+    func testDeletedFilesCanBeRestoredWithTheirLastText() async throws {
+        let model = await editedTodo()
+        await model.openFile("ideas.md")
+        await model.openFile("todo.md")
+        model.file?.document?.edit("- [x] milk\n- [ ] bread") // not saved yet
+        try await model.delete()
+        XCTAssertNil(folder.files["todo.md"])
+        XCTAssertEqual(model.file?.path, "ideas.md", "the most recent other file")
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertNil(folder.files["todo.md"], "the pending save doesn't bring it back")
+
+        let deleted = model.deletedFiles()
+        XCTAssertEqual(deleted.map(\.path), ["todo.md"])
+        XCTAssertEqual(deleted.first?.text, "- [x] milk\n- [ ] bread", "unsaved edits included")
+        try await model.restoreDeleted(deleted[0])
+        XCTAssertEqual(folder.text("todo.md"), "- [x] milk\n- [ ] bread")
+        XCTAssertEqual(model.file?.path, "todo.md")
+        XCTAssertEqual(model.deletedFiles(), [])
+    }
+
+    func testARestoredFileWhoseNameIsTakenGetsRestoredInItsName() async throws {
+        let model = await editedTodo()
+        try await model.delete()
+        let deleted = try XCTUnwrap(model.deletedFiles().first)
+        // Meanwhile, a file with its name arrives (another device, through iCloud).
+        folder.files["todo.md"] = Data("new".utf8)
+        await model.refresh()
+        try await model.restoreDeleted(deleted)
+        XCTAssertEqual(model.file?.path, "todo (restored).md")
+        XCTAssertEqual(folder.text("todo.md"), "new")
     }
 }

@@ -142,4 +142,40 @@ final class FolderUITests: XCTestCase {
         XCTAssertTrue(text.waitForExistence(timeout: 5), "reopened on the file")
         XCTAssertEqual(text.value as? String, "- [ ] milk\n- [x] eggs!")
     }
+
+    func testHistoryRevertAndRecentlyDeleted() throws {
+        try launch(files: ["todo.md": "- [ ] milk", "ideas.md": "x"])
+        openFromDrawer("ideas.md")
+        openFromDrawer("todo.md")
+        text.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).tap()
+        text.typeText("\neggs")
+        XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 5))
+        app.buttons["Hide Keyboard"].tap()
+
+        // History shows the file as it was before the first save; restoring brings it back.
+        app.buttons["More"].tap()
+        app.buttons["History"].tap()
+        XCTAssertTrue(app.staticTexts["Today"].waitForExistence(timeout: 5))
+        app.staticTexts["Before Flyder saved over it"].tap()
+        XCTAssertTrue(app.staticTexts["- [ ] eggs"].exists, "the line restoring takes away")
+        app.buttons["Restore This Version"].tap()
+        XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 5))
+        XCTAssertEqual(text.value as? String, "- [ ] milk")
+
+        // Revert goes back to the text from when the file was opened: the same here, so it's off.
+        app.buttons["More"].tap()
+        XCTAssertFalse(app.buttons["Revert to Opened Version"].isEnabled)
+        app.buttons["Delete"].tap()
+        let confirm = app.staticTexts["You can restore it from Recently Deleted for 7 days."]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        app.buttons["Delete"].tap()
+        XCTAssertTrue(title("ideas.md").waitForExistence(timeout: 5), "the most recent other file opens")
+
+        app.buttons["Files"].tap()
+        app.buttons["Recently Deleted"].tap()
+        app.staticTexts["todo.md"].tap()
+        app.buttons["Restore"].tap()
+        XCTAssertTrue(title("todo.md").waitForExistence(timeout: 5))
+        XCTAssertEqual(text.value as? String, "- [ ] milk")
+    }
 }
