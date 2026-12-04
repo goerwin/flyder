@@ -160,3 +160,17 @@ Same rules as the Mac app (`docs/FEATURES.md` F36), through `VersionHistory` wit
 - Search inside file contents (the Mac's Cmd+Shift+F).
 - Share sheet / "Open in Flyder" from other apps.
 - Syncing history between devices.
+
+## Next features (roadmap)
+
+### Dictation button (next)
+- A floating mic button above the ••• button. Tap it and talk: the words are added to the open file, at its top or bottom (a setting, bottom by default). Tap again to stop.
+- Speech engine: Apple's `SpeechAnalyzer` + `SpeechTranscriber` (iOS 26). On device, offline once its language model is downloaded, free, and made for long dictation. Apple Intelligence's Foundation Models work on text, not speech, so they don't do this part. If accuracy isn't good enough, WhisperKit (Whisper on device) is the fallback to try; cloud services are out (privacy, cost).
+- Behind a port (`Transcriber`), so tests use a fake that "hears" fixed text.
+- The appended text goes through the editor (undoable, saved like typing, kept in History).
+- Asks for microphone and speech permission the first time.
+
+### Control Center button (later)
+- A Control Center control (WidgetKit `ControlWidget` + an App Intent) that opens Flyder and starts dictating into a chosen default file.
+- Needs a setting for that file; without it, the control opens the app and asks for one.
+- Check first: what a free developer account allows for the widget extension it needs.
