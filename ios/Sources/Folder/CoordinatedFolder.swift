@@ -6,6 +6,11 @@ import Foundation
 /// iCloud is downloaded first. All of it runs off the main thread.
 struct CoordinatedFolder: FolderAccess {
     let url: URL
+    private let watches = FileWatches()
+
+    init(url: URL) {
+        self.url = url
+    }
 
     func list() async throws -> FolderListing {
         try await FileManagerFileLister().list(url.path, includeIgnored: true)
@@ -17,10 +22,11 @@ struct CoordinatedFolder: FolderAccess {
 
     func read(_ path: String) async throws -> TextFile {
         let file = url.appending(path: path)
+        let watches = watches
         return try await Task.detached(priority: .userInitiated) {
             var coordinationError: NSError?
             var result: Result<Data, Error> = .failure(CocoaError(.fileReadUnknown))
-            NSFileCoordinator().coordinate(readingItemAt: file, options: [], error: &coordinationError) { url in
+            watches.coordinator(for: file).coordinate(readingItemAt: file, options: [], error: &coordinationError) { url in
                 result = Result { try Data(contentsOf: url) }
             }
             if let coordinationError { throw coordinationError }
@@ -31,10 +37,11 @@ struct CoordinatedFolder: FolderAccess {
     func write(_ file: TextFile, to path: String) async throws {
         let url = url.appending(path: path)
         let data = file.encoded()
+        let watches = watches
         try await Task.detached(priority: .userInitiated) {
             var coordinationError: NSError?
             var result: Result<Void, Error> = .success(())
-            NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: &coordinationError) { url in
+            watches.coordinator(for: url).coordinate(writingItemAt: url, options: .forReplacing, error: &coordinationError) { url in
                 result = Result {
                     try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
                     try data.write(to: url, options: .atomic)
@@ -60,10 +67,11 @@ struct CoordinatedFolder: FolderAccess {
 
     func delete(_ path: String) async throws {
         let url = url.appending(path: path)
+        let watches = watches
         try await coordinate {
             var error: NSError?
             var result: Result<Void, Error> = .success(())
-            NSFileCoordinator().coordinate(writingItemAt: url, options: .forDeleting, error: &error) { url in
+            watches.coordinator(for: url).coordinate(writingItemAt: url, options: .forDeleting, error: &error) { url in
                 result = Result { try FileManager.default.removeItem(at: url) }
             }
             if let error { throw error }
@@ -73,10 +81,11 @@ struct CoordinatedFolder: FolderAccess {
 
     func move(_ path: String, to newPath: String) async throws {
         let (source, destination) = (url.appending(path: path), url.appending(path: newPath))
+        let watches = watches
         try await coordinate {
             var error: NSError?
             var result: Result<Void, Error> = .success(())
-            let coordinator = NSFileCoordinator()
+            let coordinator = watches.coordinator(for: source)
             coordinator.coordinate(writingItemAt: source, options: .forMoving, writingItemAt: destination, options: .forReplacing, error: &error) { from, to in
                 result = Result {
                     // Only the case changes ("a.md" to "A.md"): it's the same file, so no "already exists".
@@ -92,6 +101,13 @@ struct CoordinatedFolder: FolderAccess {
     }
 
     func url(of path: String) -> URL { url.appending(path: path) }
+
+    func watch(_ path: String, onEvent: @escaping @Sendable (FileEvent) -> Void) -> FileWatching {
+        let file = url.appending(path: path)
+        let watch = FileWatch(file, in: url, onEvent: onEvent)
+        watches.add(watch, for: file)
+        return watch
+    }
 
     /// File coordination blocks its thread, so it never runs on the main one.
     private func coordinate(_ work: @escaping @Sendable () throws -> Void) async throws {

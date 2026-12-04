@@ -293,4 +293,73 @@ final class FolderModelTests: XCTestCase {
         XCTAssertEqual(model.file?.path, "todo (restored).md")
         XCTAssertEqual(folder.text("todo.md"), "new")
     }
+
+    // MARK: Changes from elsewhere
+
+    /// Lets the main actor handle a change reported by the folder, until `done`.
+    private func waitUntil(_ done: () -> Bool) async {
+        for _ in 0..<200 where !done() { await Task.yield() }
+        XCTAssertTrue(done())
+    }
+
+    func testAChangeElsewhereShowsQuietlyWithoutUnsavedEdits() async {
+        let model = makeModel()
+        await model.choose(notes)
+        await model.openFile("todo.md")
+        let document = model.file?.document
+        folder.changeElsewhere("todo.md", text: "- [x] milk")
+        await waitUntil { document?.text == "- [x] milk" }
+        XCTAssertNil(model.conflict)
+        XCTAssertEqual(document?.status, .saved)
+    }
+
+    func testAChangeElsewhereWithUnsavedEditsAsksAndHoldsSaves() async {
+        let model = makeModel()
+        await model.choose(notes)
+        await model.openFile("todo.md")
+        model.file?.document?.edit("mine")
+        folder.changeElsewhere("todo.md", text: "theirs")
+        await waitUntil { model.conflict != nil }
+        await model.flush()
+        XCTAssertEqual(folder.text("todo.md"), "theirs", "nothing saved over it until the choice")
+
+        model.useTheirs()
+        XCTAssertEqual(model.file?.document?.text, "theirs")
+        XCTAssertTrue(model.versions().contains { $0.version.reason == .discarded && $0.text == "mine" })
+    }
+
+    func testKeepingMineSavesItAndKeepsTheirsAsAVersion() async {
+        let model = makeModel()
+        await model.choose(notes)
+        await model.openFile("todo.md")
+        model.file?.document?.edit("mine")
+        folder.changeElsewhere("todo.md", text: "theirs")
+        await waitUntil { model.conflict != nil }
+        await model.keepMine()
+        XCTAssertNil(model.conflict)
+        XCTAssertEqual(folder.text("todo.md"), "mine")
+        XCTAssertTrue(model.versions().contains { $0.text == "theirs" })
+    }
+
+    func testTheOpenFileIsFollowedWhenMovedElsewhereWithItsUnsavedEdits() async {
+        let model = makeModel()
+        await model.choose(notes)
+        await model.openFile("todo.md")
+        model.file?.document?.edit("- [x] milk")
+        folder.moveElsewhere("todo.md", to: "work/todo.md")
+        await waitUntil { model.file?.path == "work/todo.md" }
+        XCTAssertEqual(model.file?.document?.text, "- [x] milk")
+        await model.flush()
+        XCTAssertEqual(folder.text("work/todo.md"), "- [x] milk")
+    }
+
+    func testAFileDeletedElsewhereGoesToRecentlyDeleted() async {
+        let model = makeModel()
+        await model.choose(notes)
+        await model.openFile("ideas.md")
+        await model.openFile("todo.md")
+        folder.moveElsewhere("todo.md", to: nil)
+        await waitUntil { model.file?.path == "ideas.md" }
+        XCTAssertEqual(model.deletedFiles().map(\.path), ["todo.md"])
+    }
 }

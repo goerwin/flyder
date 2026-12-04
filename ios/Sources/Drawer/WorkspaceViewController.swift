@@ -71,6 +71,7 @@ final class WorkspaceViewController: UIViewController, UIGestureRecognizerDelega
         NotificationCenter.default.addObserver(self, selector: #selector(typingChanged), name: UITextView.textDidEndEditingNotification, object: nil)
 
         trackChanges { [weak self] in self?.showFile() }
+        trackChanges { [weak self] in self?.askAboutConflict() }
     }
 
     override func viewDidLayoutSubviews() {
@@ -87,6 +88,19 @@ final class WorkspaceViewController: UIViewController, UIGestureRecognizerDelega
         shownFile = file
         navigation.setViewControllers([FileScreen(file: file) { [weak self] in self?.model.editorMoved(caret: $0, scroll: $1) }], animated: false)
         moreButton.isEnabled = file != nil
+    }
+
+    /// The open file changed elsewhere while it had unsaved edits here.
+    private func askAboutConflict() {
+        guard model.conflict != nil, let path = model.file?.path, presentedViewController == nil || !(presentedViewController is UIAlertController) else { return }
+        let alert = UIAlertController(
+            title: "“\((path as NSString).lastPathComponent)” Changed Elsewhere",
+            message: "It was changed on another device or app while you were editing it here. The text you don't keep stays in History.",
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: "Keep Mine", style: .default) { [weak self] _ in Task { await self?.model.keepMine() } })
+        alert.addAction(UIAlertAction(title: "Use Theirs", style: .default) { [weak self] _ in self?.model.useTheirs() })
+        present(alert, animated: true)
     }
 
     // MARK: Buttons
