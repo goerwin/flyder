@@ -207,8 +207,9 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         switch selector {
-        case #selector(NSResponder.moveDown(_:)): moveSelection(by: 1)
-        case #selector(NSResponder.moveUp(_:)): moveSelection(by: -1)
+        // Up/Down wrap around: Down on the last result goes to the first, and Up on the first to the last.
+        case #selector(NSResponder.moveDown(_:)): moveSelection(by: 1, wrapping: true)
+        case #selector(NSResponder.moveUp(_:)): moveSelection(by: -1, wrapping: true)
         // Page Down / Page Up (fn+arrows) move by a screenful, like VS Code.
         case #selector(NSResponder.scrollPageDown(_:)), #selector(NSResponder.pageDown(_:)): moveSelection(by: rowsPerPage)
         case #selector(NSResponder.scrollPageUp(_:)), #selector(NSResponder.pageUp(_:)): moveSelection(by: -rowsPerPage)
@@ -225,9 +226,10 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
         max(Int(scrollView.contentView.bounds.height / Self.rowHeight) - 1, 1)
     }
 
-    private func moveSelection(by offset: Int) {
+    private func moveSelection(by offset: Int, wrapping: Bool = false) {
         guard !results.isEmpty else { return }
-        let row = min(max(table.selectedRow + offset, 0), results.count - 1)
+        let next = table.selectedRow + offset
+        let row = wrapping ? (next % results.count + results.count) % results.count : min(max(next, 0), results.count - 1)
         table.selectRowIndexes([row], byExtendingSelection: false)
         table.scrollRowToVisible(row)
     }

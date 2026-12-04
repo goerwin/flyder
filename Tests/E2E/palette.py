@@ -122,6 +122,13 @@ key_code(121)  # Page Down
 check("Page Down moves the palette selection by a screenful", lambda: selected_row() > 3, selected_row)
 key_code(116)  # Page Up
 check("Page Up moves it back", lambda: selected_row() == 0, lambda: selected_row())
+def last_row(): return len(osa('tell application "System Events" to tell process "Flyder" to get selected of every row of table 1 of last scroll area of front window').split(", ")) - 1
+key_code(126)  # Up on the first
+check("Up on the first result goes to the last", lambda: selected_row() == last_row() > 0, lambda: (selected_row(), last_row()))
+key_code(125)  # Down on the last
+check("Down on the last result goes back to the first", lambda: selected_row() == 0, selected_row)
+key_code(116)  # Page Up on the first
+check("Page Up stops at the first result", lambda: selected_row() == 0, selected_row)
 def palette_row(i): return f"row {i} of table 1 of last scroll area of front window"
 check_row_hover(palette_row(3), palette_row(5), palette_row(1))
 def cursor(): return sh(f"{E}/cursor")

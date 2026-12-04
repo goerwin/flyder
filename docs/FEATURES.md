@@ -269,6 +269,7 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 - [ ] Every action is one command in a single list: Flyder's own menu items (items macOS adds aren't commands).
 - [ ] The palette and the menus show the same commands and shortcuts.
 - [ ] The palette fuzzy-filters commands, shows their shortcuts, and only lists commands available right now. The commands run last come first.
+- [ ] In the palette, Up/Down wrap around: Down on the last result goes to the first, Up on the first to the last. Page Up/Down stop at the ends.
 - [ ] Commands used only by their keys (Copy, Paste, Undo, Delete Line, Tab 1-9, Hide Others, Minimize...) stay in the menus but not in the palette.
 - [ ] Like VS Code, Cmd+P searches files, and typing ">" switches to commands. Removing the ">" goes back to files. Cmd+Shift+P opens it with ">" already typed.
 
