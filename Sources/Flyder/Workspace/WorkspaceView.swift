@@ -169,7 +169,8 @@ final class WorkspaceView: NSVisualEffectView {
             switch layout {
             case .cards: (margin, gap, trailing, sidebarRadius, editorRadius, hairlines) = (10, 10, 10, 9, 9, false)
             case .flush: (margin, gap, trailing, sidebarRadius, editorRadius, hairlines) = (0, 0, 0, nil, nil, true)
-            case .editorCard, .glow: (margin, gap, trailing, sidebarRadius, editorRadius, hairlines) = (0, 0, 6, nil, 8, false)
+            // The editor's card keeps the cards layout's space on its right.
+            case .editorCard, .glow: (margin, gap, trailing, sidebarRadius, editorRadius, hairlines) = (0, 0, 10, nil, 8, false)
             }
         }
     }

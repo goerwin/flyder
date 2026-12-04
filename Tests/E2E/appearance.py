@@ -31,7 +31,7 @@ def margins():
     side = frame("scroll area 1 of front window"); tabs = frame("tab group 1 of front window")
     return side[0] - WINDOW[0], WINDOW[0] + WINDOW[2] - (tabs[0] + tabs[2])
 cards = margins()
-for layout, sidebar_shift, right in [("flush", -10, 0), ("editorCard", -10, 6), ("glow", -10, 6), ("cards", 0, 10)]:
+for layout, sidebar_shift, right in [("flush", -10, 0), ("editorCard", -10, 10), ("glow", -10, 10), ("cards", 0, 10)]:
     configure(layout=layout)
     def placed(): left, measured_right = margins(); return (left - cards[0], measured_right)
     check(f"the {layout} layout puts the sidebar and editor in place", lambda: placed() == (sidebar_shift, right), placed)
