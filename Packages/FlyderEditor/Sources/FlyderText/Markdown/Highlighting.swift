@@ -8,6 +8,19 @@ public enum Highlighting: Equatable, Sendable {
     /// Keys, strings, numbers, `true`/`false`/`null` and comments.
     case json
 
+    /// What a file's extension says to color it as (F19).
+    public init(pathExtension: String) {
+        switch pathExtension.lowercased() {
+        case "md", "markdown", "mdown", "mkd": self = .markdown
+        case "json", "jsonc", "json5": self = .json
+        default: self = .plain
+        }
+    }
+
+    /// Highlighting costs ~0.7 s of background work and ~26 MB of memory per MB of text, so
+    /// it's off above this many UTF-16 units (F22). Real notes never get near it.
+    public static let sizeLimit = 5_000_000
+
     /// Styles one line (with or without its newline) that starts in `state`, the state the
     /// previous line ended in (nil for the first line).
     public func line(_ text: String, after state: Markdown.Fence?) -> Markdown.Line {

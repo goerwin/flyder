@@ -22,7 +22,7 @@ struct FolderView: View {
                 }
             }
             .navigationTitle(name)
-            .navigationDestination(isPresented: Binding(get: { model.file != nil }, set: { if !$0 { model.closeFile() } })) {
+            .navigationDestination(isPresented: Binding(get: { model.file != nil }, set: { isShown in if !isShown { Task { await model.closeFile() } } })) {
                 if let file = model.file { FileView(file: file) }
             }
             .toolbar {
@@ -35,7 +35,7 @@ struct FolderView: View {
     }
 }
 
-/// A file's text, read only for now; the editor replaces it.
+/// The open file: the editor, or why it can't be edited.
 private struct FileView: View {
     let file: FolderModel.OpenFile
 
@@ -44,14 +44,7 @@ private struct FileView: View {
             switch file.content {
             case .loading: Color.clear
             case .downloading: ProgressView("Loading...")
-            case .text(let text):
-                ScrollView {
-                    Text(text)
-                        .font(.system(size: 15, design: .monospaced))
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding()
-                }
+            case .document(let document): EditorView(document: document)
             case .unsupported: ContentUnavailableView("Not a Text File", systemImage: "doc", description: Text("Flyder opens UTF-8 text files."))
             case .failed(let message): ContentUnavailableView("Can't Open This File", systemImage: "exclamationmark.triangle", description: Text(message))
             }

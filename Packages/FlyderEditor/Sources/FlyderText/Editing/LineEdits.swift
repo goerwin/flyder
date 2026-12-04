@@ -130,7 +130,7 @@ public enum LineEdits {
     }
 
     /// Rewrites each touched line with `change`, keeping the selection on the same text.
-    private static func reindent(_ selection: NSRange, in text: String, change: (String) -> String) -> TextEdit {
+    static func reindent(_ selection: NSRange, in text: String, change: (String) -> String) -> TextEdit {
         let string = text as NSString
         let block = lines(of: selection, in: string)
         var result = ""
