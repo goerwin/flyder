@@ -13,7 +13,7 @@ VERSION ?= 0.0.0
 CODE_SIGNING_IDENTITY ?=
 DOTFILES_DIR ?= $(HOME)/Projects/dotfiles
 
-.PHONY: help build run install test test-release e2e bench docs release release-patch release-minor release-major clean
+.PHONY: help build run install test test-release e2e bench docs release release-patch release-minor release-major clean ios-build ios-test ios-dev ios-install
 
 help:
 	@printf '%s\n' \
@@ -26,7 +26,11 @@ help:
 		'make bench    Build (release) and measure launch and open speed (F1)' \
 		'make docs     Write docs/COMMANDS.md and the README settings table' \
 		'make release  Build dist/Flyder-$$VERSION.dmg' \
-		'make release-patch|minor|major  Push the next version tag, which publishes the release'
+		'make release-patch|minor|major  Push the next version tag, which publishes the release' \
+		'make ios-build    Build the iPhone app for the Simulator' \
+		'make ios-test     Run the iPhone app tests in the Simulator' \
+		'make ios-dev      Build (debug), install and launch the iPhone app in the Simulator' \
+		'make ios-install  Build (release) and install the iPhone app on IOS_DEVICE_UDID'
 
 build:
 	Scripts/build-app.sh release
@@ -52,6 +56,26 @@ test-release:
 
 e2e:
 	Scripts/e2e.sh
+
+# The iPhone app (ios/). SIMULATOR_ID picks a Simulator; by default the newest iPhone.
+IOS_DERIVED_DATA = $(CURDIR)/ios/.build/DerivedData
+IOS_XCODEBUILD = xcodebuild -project ios/FlyderMobile.xcodeproj -scheme FlyderMobile \
+	-derivedDataPath "$(IOS_DERIVED_DATA)" CODE_SIGNING_ALLOWED=NO
+
+ios-build:
+	$(IOS_XCODEBUILD) -destination 'generic/platform=iOS Simulator' build
+
+# One Simulator, no clones: clones boot extra devices and slow the run down.
+ios-test:
+	@simulator_id="$(SIMULATOR_ID)"; \
+	if [ -z "$$simulator_id" ]; then simulator_id="$$(zsh ios/scripts/simulator-id.zsh)" || exit $$?; fi; \
+	$(IOS_XCODEBUILD) -destination "platform=iOS Simulator,id=$$simulator_id" -parallel-testing-enabled NO test
+
+ios-dev:
+	@SIMULATOR_ID="$(SIMULATOR_ID)" DERIVED_DATA_PATH="$(IOS_DERIVED_DATA)" zsh ios/scripts/dev-app.zsh
+
+ios-install:
+	@IOS_DEVICE_UDID="$(IOS_DEVICE_UDID)" DERIVED_DATA_PATH="$(IOS_DERIVED_DATA)" zsh ios/scripts/install.zsh
 
 bench:
 	Scripts/bench.sh
