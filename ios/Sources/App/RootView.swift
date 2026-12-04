@@ -7,7 +7,7 @@ struct RootView: View {
         switch model.screen {
         case .launching: Color(.systemBackground)
         case .onboarding(let message): OnboardingView(message: message) { await model.choose($0) }
-        case .folder(let name): FolderView(model: model, name: name)
+        case .folder: WorkspaceView(model: model).ignoresSafeArea()
         }
     }
 }

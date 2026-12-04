@@ -52,6 +52,12 @@ final class FileSystemTests: XCTestCase {
         XCTAssertEqual(FileNaming.copyName(of: ".env") { _ in false }, ".env copy")
     }
 
+    func testFreeNamesAreNumbered() {
+        XCTAssertEqual(FileNaming.freeName("Untitled.md") { _ in false }, "Untitled.md")
+        XCTAssertEqual(FileNaming.freeName("Untitled.md") { ["Untitled.md", "Untitled 2.md"].contains($0) }, "Untitled 3.md")
+        XCTAssertEqual(FileNaming.freeName(".env") { $0 == ".env" }, ".env 2")
+    }
+
     func testRenamingOnlyTheCaseWorks() throws {
         try "a".write(toFile: "\(folder!)/note.md", atomically: true, encoding: .utf8)
         try fileSystem.move("\(folder!)/note.md", to: "\(folder!)/Note.md")

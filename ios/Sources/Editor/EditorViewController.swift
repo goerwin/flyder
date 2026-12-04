@@ -5,13 +5,19 @@ import UIKit
 final class EditorViewController: UIViewController, UITextViewDelegate {
     private let document: DocumentSession
     private let highlighting: Highlighting
+    /// Where to start; see `FolderModel.OpenFile`.
+    private let start: (caret: Int, scroll: Double, startsTyping: Bool)
+    private var hasRestored = false
+    /// The caret or scroll moved.
+    var onMove: ((_ caret: Int, _ scroll: Double) -> Void)?
     private let textView = EditorTextView(usingTextLayoutManager: true)
     private var styler: SyntaxStyler?
     /// While a `TextEdit` is applied, so its own changes aren't handled again.
     private var isApplyingEdit = false
 
-    init(document: DocumentSession) {
+    init(document: DocumentSession, caret: Int = 0, scroll: Double = 0, startsTyping: Bool = false) {
         self.document = document
+        start = (caret, scroll, startsTyping)
         let highlighting = Highlighting(pathExtension: (document.path as NSString).pathExtension)
         self.highlighting = document.text.utf16.count > Highlighting.sizeLimit ? .plain : highlighting
         super.init(nibName: nil, bundle: nil)
@@ -34,6 +40,34 @@ final class EditorViewController: UIViewController, UITextViewDelegate {
         ])
     }
 
+    /// Back where you were: once the text is laid out, the saved scroll and caret.
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        guard !hasRestored, textView.bounds.height > 0 else { return }
+        hasRestored = true
+        let length = textView.textStorage.length
+        textView.selectedRange = NSRange(location: min(start.caret, length), length: 0)
+        if start.scroll > 0, let layout = textView.textLayoutManager {
+            layout.ensureLayout(for: layout.documentRange)
+            let maxY = max(textView.contentSize.height + textView.adjustedContentInset.bottom - textView.bounds.height, -textView.adjustedContentInset.top)
+            textView.contentOffset.y = min(start.scroll, maxY)
+        }
+        if start.startsTyping { textView.becomeFirstResponder() }
+    }
+
+    func textViewDidChangeSelection(_ textView: UITextView) {
+        reportMove()
+    }
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        reportMove()
+    }
+
+    private func reportMove() {
+        guard hasRestored else { return }
+        onMove?(textView.selectedRange.location, textView.contentOffset.y)
+    }
+
     private func setUpTextView() {
         let font = UIFont.monospacedSystemFont(ofSize: 15, weight: .regular)
         let base: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.label]
@@ -53,7 +87,8 @@ final class EditorViewController: UIViewController, UITextViewDelegate {
         textView.inlinePredictionType = .no
         textView.keyboardDismissMode = .interactive
         textView.alwaysBounceVertical = true
-        textView.textContainerInset = UIEdgeInsets(top: 12, left: 12, bottom: 24, right: 12)
+        // The bottom leaves room for the workspace's buttons, so the last line can scroll above them.
+        textView.textContainerInset = UIEdgeInsets(top: 12, left: 12, bottom: 80, right: 12)
         textView.inputAccessoryView = KeyboardBar { [weak self] in self?.perform($0) }
 
         if highlighting != .plain {

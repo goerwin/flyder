@@ -114,6 +114,17 @@ public enum FileNaming {
         return name
     }
 
+    /// `name` if it's free, or the first free "name 2.md", "name 3.md"...
+    public static func freeName(_ name: String, isTaken: (String) -> Bool) -> String {
+        guard isTaken(name) else { return name }
+        let stem = (name as NSString).deletingPathExtension
+        // A dotfile like ".env" has no extension: its whole name is the stem.
+        let (base, ext) = stem.isEmpty || stem == name ? (name, "") : (stem, "." + (name as NSString).pathExtension)
+        var number = 2
+        while isTaken(base + " \(number)" + ext) { number += 1 }
+        return base + " \(number)" + ext
+    }
+
     /// A free name for a copy of `name`, like Finder: "notes copy.md", then "notes copy 2.md".
     public static func copyName(of name: String, isTaken: (String) -> Bool) -> String {
         let stem = (name as NSString).deletingPathExtension

@@ -41,4 +41,44 @@ struct CoordinatedFolder: FolderAccess {
             try result.get()
         }.value
     }
+
+    func create(_ path: String) async throws {
+        let url = url.appending(path: path)
+        try await coordinate {
+            var error: NSError?
+            var result: Result<Void, Error> = .success(())
+            NSFileCoordinator().coordinate(writingItemAt: url, options: [], error: &error) { url in
+                result = Result { try Data().write(to: url, options: .withoutOverwriting) }
+            }
+            if let error { throw error }
+            try result.get()
+        }
+    }
+
+    func move(_ path: String, to newPath: String) async throws {
+        let (source, destination) = (url.appending(path: path), url.appending(path: newPath))
+        try await coordinate {
+            var error: NSError?
+            var result: Result<Void, Error> = .success(())
+            let coordinator = NSFileCoordinator()
+            coordinator.coordinate(writingItemAt: source, options: .forMoving, writingItemAt: destination, options: .forReplacing, error: &error) { from, to in
+                result = Result {
+                    // Only the case changes ("a.md" to "A.md"): it's the same file, so no "already exists".
+                    let sameFile = from.path.lowercased() == to.path.lowercased()
+                    guard sameFile || !FileManager.default.fileExists(atPath: to.path) else { throw CocoaError(.fileWriteFileExists) }
+                    try FileManager.default.moveItem(at: from, to: to)
+                    coordinator.item(at: from, didMoveTo: to)
+                }
+            }
+            if let error { throw error }
+            try result.get()
+        }
+    }
+
+    func url(of path: String) -> URL { url.appending(path: path) }
+
+    /// File coordination blocks its thread, so it never runs on the main one.
+    private func coordinate(_ work: @escaping @Sendable () throws -> Void) async throws {
+        try await Task.detached(priority: .userInitiated, operation: work).value
+    }
 }

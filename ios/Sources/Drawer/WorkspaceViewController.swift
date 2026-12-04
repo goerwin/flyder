@@ -1,0 +1,272 @@
+import SwiftUI
+import UIKit
+
+/// The editor first, with the drawer on its left. Dragging from the left edge pulls the drawer
+/// out under the finger; dragging it back or tapping the dimmed editor closes it. The bottom
+/// buttons (drawer, file actions) sit in thumb reach and hide while typing or with the drawer out.
+final class WorkspaceViewController: UIViewController, UIGestureRecognizerDelegate {
+    private let model: FolderModel
+    private let navigation = UINavigationController()
+    private let dim = UIView()
+    private var drawer: UIHostingController<DrawerView>!
+    private let filesButton = UIButton(configuration: .glass())
+    private let moreButton = UIButton(configuration: .glass())
+    private let edgePan = UIScreenEdgePanGestureRecognizer()
+    private let closePan = UIPanGestureRecognizer()
+
+    /// How much of the drawer shows, 0...drawerWidth.
+    private var drawerPosition = 0.0 {
+        didSet { layoutDrawer() }
+    }
+    private var isDrawerOpen: Bool { drawerPosition > 0 }
+    private var drag: (base: Double, lastMove: Date)?
+    private var isTyping = false
+    private var shownFile: FolderModel.OpenFile?
+
+    init(model: FolderModel) {
+        self.model = model
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    private var drawerWidth: Double { view.bounds.width * 0.84 }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        addChild(navigation)
+        view.addSubview(navigation.view)
+        navigation.view.frame = view.bounds
+        navigation.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        navigation.didMove(toParent: self)
+
+        setUpButtons()
+
+        dim.backgroundColor = .black
+        dim.alpha = 0
+        dim.isUserInteractionEnabled = false
+        dim.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(closeDrawer)))
+        view.addSubview(dim)
+
+        drawer = UIHostingController(rootView: DrawerView(model: model) { [weak self] in self?.closeDrawer() })
+        drawer.view.accessibilityIdentifier = "Drawer"
+        drawer.view.accessibilityElementsHidden = true
+        addChild(drawer)
+        view.addSubview(drawer.view)
+        drawer.didMove(toParent: self)
+
+        edgePan.edges = .left
+        edgePan.addTarget(self, action: #selector(dragged))
+        edgePan.delegate = self
+        view.addGestureRecognizer(edgePan)
+        closePan.addTarget(self, action: #selector(dragged))
+        closePan.delegate = self
+        view.addGestureRecognizer(closePan)
+
+        NotificationCenter.default.addObserver(self, selector: #selector(typingChanged), name: UITextView.textDidBeginEditingNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(typingChanged), name: UITextView.textDidEndEditingNotification, object: nil)
+
+        trackChanges { [weak self] in self?.showFile() }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        dim.frame = view.bounds
+        layoutDrawer()
+    }
+
+    // MARK: File
+
+    private func showFile() {
+        let file = model.file
+        guard file != shownFile || navigation.viewControllers.isEmpty else { return }
+        shownFile = file
+        navigation.setViewControllers([FileScreen(file: file) { [weak self] in self?.model.editorMoved(caret: $0, scroll: $1) }], animated: false)
+        moreButton.isEnabled = file != nil
+    }
+
+    // MARK: Buttons
+
+    private func setUpButtons() {
+        for (button, symbol, label) in [(filesButton, "sidebar.leading", "Files"), (moreButton, "ellipsis", "More")] {
+            button.configuration?.image = UIImage(systemName: symbol)
+            button.accessibilityLabel = label
+            button.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(button)
+            NSLayoutConstraint.activate([
+                button.widthAnchor.constraint(equalToConstant: 50),
+                button.heightAnchor.constraint(equalToConstant: 50),
+                button.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -6),
+            ])
+        }
+        filesButton.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16).isActive = true
+        moreButton.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16).isActive = true
+        filesButton.addAction(UIAction { [weak self] _ in self?.openDrawer() }, for: .primaryActionTriggered)
+        moreButton.addAction(UIAction { [weak self] _ in self?.showFileActions() }, for: .primaryActionTriggered)
+    }
+
+    @objc private func typingChanged() {
+        isTyping = view.window.map { _ in navigation.view.containsFirstResponder } ?? false
+        updateButtons()
+    }
+
+    /// The buttons step aside while typing (the keyboard bar has the tools) or with the drawer out.
+    private func updateButtons() {
+        let hidden = isTyping || isDrawerOpen
+        UIView.animate(withDuration: 0.2) {
+            for button in [self.filesButton, self.moreButton] {
+                button.alpha = hidden ? 0 : 1
+                button.transform = hidden ? CGAffineTransform(translationX: 0, y: 20) : .identity
+            }
+        }
+        filesButton.isUserInteractionEnabled = !hidden
+        moreButton.isUserInteractionEnabled = !hidden
+    }
+
+    // MARK: Drawer
+
+    private func layoutDrawer() {
+        guard let drawer else { return }
+        let width = drawerWidth
+        drawer.view.frame = CGRect(x: drawerPosition - width, y: 0, width: width, height: view.bounds.height)
+        dim.alpha = width > 0 ? 0.3 * drawerPosition / width : 0
+        dim.isUserInteractionEnabled = drawerPosition > 0
+    }
+
+    private func openDrawer() {
+        view.endEditing(true)
+        settle(open: true)
+    }
+
+    @objc private func closeDrawer() {
+        drawer.view.endEditing(true)
+        settle(open: false)
+    }
+
+    private func settle(open: Bool) {
+        UIView.animate(withDuration: 0.32, delay: 0, usingSpringWithDamping: 1, initialSpringVelocity: 0) {
+            self.drawerPosition = open ? self.drawerWidth : 0
+        }
+        drawer.view.accessibilityElementsHidden = !open
+        updateButtons()
+    }
+
+    @objc private func dragged(_ pan: UIPanGestureRecognizer) {
+        let width = drawerWidth
+        switch pan.state {
+        case .began:
+            view.endEditing(true)
+            drag = (isDrawerOpen ? width : 0, Date())
+            drawer.view.accessibilityElementsHidden = false
+            updateButtons()
+        case .changed:
+            guard let drag else { return }
+            drawerPosition = min(max(drag.base + pan.translation(in: view).x, 0), width)
+            if pan.velocity(in: view).x != 0 { self.drag?.lastMove = Date() }
+        case .ended, .cancelled:
+            guard let drag else { return }
+            self.drag = nil
+            let opens = pan.state == .ended && DrawerSettle.opens(
+                position: drawerPosition, width: width, velocity: pan.velocity(in: view).x, stillFor: Date().timeIntervalSince(drag.lastMove)
+            )
+            settle(open: pan.state == .cancelled ? drag.base > 0 : opens)
+        default: break
+        }
+    }
+
+    func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+        if gesture === edgePan { return !isDrawerOpen }
+        guard gesture === closePan, isDrawerOpen else { return false }
+        // Only a sideways drag towards closing; a vertical one scrolls the drawer's list.
+        let velocity = closePan.velocity(in: view)
+        return velocity.x < 0 && abs(velocity.x) > abs(velocity.y)
+    }
+
+    /// The edge drag wins over the editor's own gestures (selecting text, scrolling).
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+        gesture === edgePan && other.view is UITextView
+    }
+
+    // MARK: File actions
+
+    private func showFileActions() {
+        guard let path = model.file?.path else { return }
+        let sheet = UIAlertController(title: (path as NSString).lastPathComponent, message: nil, preferredStyle: .actionSheet)
+        sheet.addAction(UIAlertAction(title: "Rename", style: .default) { [weak self] _ in self?.askNewName(for: path) })
+        sheet.addAction(UIAlertAction(title: "Share", style: .default) { [weak self] _ in self?.share(path) })
+        sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        sheet.popoverPresentationController?.sourceView = moreButton
+        present(sheet, animated: true)
+    }
+
+    private func askNewName(for path: String) {
+        let name = (path as NSString).lastPathComponent
+        let alert = UIAlertController(title: "Rename", message: nil, preferredStyle: .alert)
+        alert.addTextField { field in
+            field.text = name
+            field.autocapitalizationType = .none
+            field.autocorrectionType = .no
+            field.clearButtonMode = .whileEditing
+            field.accessibilityLabel = "Name"
+            field.delegate = self.selectsStem
+        }
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Rename", style: .default) { [weak self, weak alert] _ in
+            guard let self, let newName = alert?.textFields?.first?.text else { return }
+            Task {
+                do {
+                    try await self.model.rename(to: newName)
+                } catch {
+                    self.showError("Can't Rename", error)
+                }
+            }
+        })
+        present(alert, animated: true)
+    }
+
+    private let selectsStem = SelectsStem()
+
+    private func share(_ path: String) {
+        guard let url = model.url(of: path) else { return }
+        Task {
+            await model.flush()
+            let share = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+            share.popoverPresentationController?.sourceView = moreButton
+            present(share, animated: true)
+        }
+    }
+
+    private func showError(_ title: String, _ error: Error) {
+        let message = (error as? CocoaError)?.code == .fileWriteFileExists ? "A file with that name already exists." : error.localizedDescription
+        let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .default))
+        present(alert, animated: true)
+    }
+}
+
+/// Selects a file name without its extension when its field starts editing, ready to type over.
+private final class SelectsStem: NSObject, UITextFieldDelegate {
+    func textFieldDidBeginEditing(_ field: UITextField) {
+        let stem = ((field.text ?? "") as NSString).deletingPathExtension
+        // After the field's own caret placement.
+        DispatchQueue.main.async {
+            guard let end = field.position(from: field.beginningOfDocument, offset: (stem as NSString).length) else { return }
+            field.selectedTextRange = field.textRange(from: field.beginningOfDocument, to: end)
+        }
+    }
+}
+
+private extension UIView {
+    var containsFirstResponder: Bool {
+        isFirstResponder || subviews.contains { $0.containsFirstResponder }
+    }
+}
+
+/// The workspace in SwiftUI's root view.
+struct WorkspaceView: UIViewControllerRepresentable {
+    let model: FolderModel
+
+    func makeUIViewController(context: Context) -> WorkspaceViewController { WorkspaceViewController(model: model) }
+    func updateUIViewController(_ controller: WorkspaceViewController, context: Context) {}
+}
