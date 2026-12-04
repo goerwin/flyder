@@ -15,6 +15,7 @@ swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/cursor.swift" -o "$FLYDER_E2E_DIR/
 swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/caret_place.swift" -o "$FLYDER_E2E_DIR/caret_place"
 swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/driver.swift" -o "$FLYDER_E2E_DIR/driver"
 swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/hold.swift" -o "$FLYDER_E2E_DIR/hold"
+swiftc -O "$FLYDER_ROOT_DIR/Tests/E2E/Support/caps_lock.swift" -o "$FLYDER_E2E_DIR/caps_lock"
 /usr/bin/killall Flyder >/dev/null 2>&1 || true
 # The suites use their own session and config; a run must never change the real ones.
 real_files() {
@@ -39,6 +40,11 @@ run_suite() {
     return "$result"
 }
 for test in "$FLYDER_ROOT_DIR"/Tests/E2E/*.py; do
+    # Typed text would come out in capitals, and the suites would fail for no real reason.
+    if [ "$("$FLYDER_E2E_DIR/caps_lock")" = on ]; then
+        printf '\nStopped before %s: Caps Lock is on. Turn it off and run again.\n' "$(basename "$test")"
+        exit 1
+    fi
     printf '\n== %s\n' "$(basename "$test")"
     started=$SECONDS
     run_suite "$test" && { printf -- '-- %ss\n' "$((SECONDS - started))"; continue; }
