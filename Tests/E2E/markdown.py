@@ -20,6 +20,8 @@ BOLD = ("Bold", "Semibold")
 
 open(f"{E}/notes.md", "w").write("# Title\nplain\n*slanted* and `code`\n```ts\nconst zz = 'str' // remark\n```\n")
 open(f"{E}/notes.txt", "w").write("# Title\nplain\n")
+open(f"{E}/app.ts", "w").write("const value = 1\n")
+open(f"{E}/.zshrc", "w").write("export PATH\n")
 quit_app()
 if os.path.exists(SESSION): os.remove(SESSION)
 open_app(f"{E}/notes.md"); wait_launched()
@@ -31,5 +33,10 @@ check("F19 .md files highlight headings, emphasis and code",
 
 sh(CLI, f"{E}/notes.txt")
 check("F19 other files are plain text", lambda: style("Title") == style("plain") and style("Title")[1] == "Regular", lambda: (style("Title"), style("plain")))
+
+sh(CLI, f"{E}/app.ts")
+check("F19 .ts files color keywords", lambda: style("const")[0] != style("value")[0], lambda: (style("const"), style("value")))
+sh(CLI, f"{E}/.zshrc")
+check("F19 .zshrc is colored as shell", lambda: style("export")[0] != style("PATH")[0], lambda: (style("export"), style("PATH")))
 
 finish()

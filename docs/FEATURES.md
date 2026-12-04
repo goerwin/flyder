@@ -130,13 +130,14 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 - [ ] No code accesses `.layoutManager` (which would fall back to TextKit 1).
 - [ ] Tab text lives in Flyder's document model, not in the engine.
 
-### F19 - Markdown and JSON highlighting
+### F19 - Syntax highlighting
 - [ ] `.md` files highlight headings, emphasis, inline/fenced code, links, lists and quotes.
 - [ ] The Markdown stays visible but steps back: markup is dimmer than the words, headings and list markers are in the accent, code blocks sit on a band, and quotes have a bar.
 - [ ] Styling never changes the text's size or line height, so typing or deleting markup (like a `#`) never shifts the text around it.
 - [ ] Code blocks tagged with a language (```` ```ts ````, `bash`, `python`...) color keywords, strings, numbers and comments. Unknown languages get generic colors; untagged blocks stay plain.
 - [ ] Editing only re-colors the affected paragraphs.
 - [ ] `.json`, `.jsonc` and `.json5` files color keys, strings, numbers, `true`/`false`/`null` and comments, with keys in their own color. JSON code blocks in Markdown get the same colors.
+- [ ] JavaScript/TypeScript (`.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.mts`, `.cts`) and shell (`.sh`, `.bash`, `.zsh`, plus `.zshrc`, `.zprofile`, `.zshenv`, `.zlogin`, `.zlogout`, `.bashrc`, `.bash_profile`, `.profile`) files get the same basic colors as their code blocks.
 - [ ] Other files are plain monospaced text.
 
 ### F20 - Move line
@@ -166,7 +167,7 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 - [ ] Files are read and written as UTF-8.
 - [ ] Existing line endings (LF / CRLF) are kept on save.
 - [ ] Binary files are refused with a clear message.
-- [ ] Markdown and JSON files over 5 MB open with highlighting off, and the status bar says "Highlighting off (large file)". Highlighting costs ~0.7 s of background work and ~26 MB of memory per MB.
+- [ ] Highlighted files over 5 MB open with highlighting off, and the status bar says "Highlighting off (large file)". Highlighting costs ~0.7 s of background work and ~26 MB of memory per MB.
 - [ ] A file kept only in iCloud opens without freezing the window: its tab and sidebar row show right away, the editor says "Loading..." while it downloads, and the text shows when it's there. A line asked for (Cmd+P "name:12", folder search) is shown then.
 
 ### F23 - External changes

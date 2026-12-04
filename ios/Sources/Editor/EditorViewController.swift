@@ -19,7 +19,7 @@ final class EditorViewController: UIViewController, UITextViewDelegate {
     init(document: DocumentSession, caret: Int = 0, scroll: Double = 0, startsTyping: Bool = false) {
         self.document = document
         start = (caret, scroll, startsTyping)
-        let highlighting = Highlighting(pathExtension: (document.path as NSString).pathExtension)
+        let highlighting = Highlighting(fileName: (document.path as NSString).lastPathComponent)
         self.highlighting = document.text.utf16.count > Highlighting.sizeLimit ? .plain : highlighting
         super.init(nibName: nil, bundle: nil)
     }

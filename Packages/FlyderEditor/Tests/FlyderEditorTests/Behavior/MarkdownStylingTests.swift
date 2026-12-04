@@ -48,7 +48,7 @@ final class MarkdownStylingTests: XCTestCase {
 
     func testJSONColorsKeysValuesAndCommentsAsYouType() {
         let json = "{\n  \"title\": \"Notes\",\n  \"pinned\": true,\n  \"count\": 42\n}\n"
-        let editor = EditorDriver(text: json, head: 2, highlighting: .json)
+        let editor = EditorDriver(text: json, head: 2, highlighting: .code(.json))
         let brace = editor.style(of: "{").color
         XCTAssertTrue(editor.wait { editor.style(of: "\"title\"").color != brace })
         let colors = ["\"title\"", "\"Notes\"", "true", "42"].map { editor.style(of: $0).color }

@@ -5,17 +5,29 @@ public enum Highlighting: Equatable, Sendable {
     /// Plain monospaced text.
     case plain
     case markdown
-    /// Keys, strings, numbers, `true`/`false`/`null` and comments.
-    case json
+    /// Keywords, strings, numbers and comments (and keys in JSON).
+    case code(CodeSyntax.Language)
 
-    /// What a file's extension says to color it as (F19).
-    public init(pathExtension: String) {
-        switch pathExtension.lowercased() {
+    /// What a file's name says to color it as (F19): its extension, except for shell
+    /// startup files like `.zshrc`, which have none.
+    public init(fileName: String) {
+        let name = fileName.lowercased()
+        if Self.shellFiles.contains(name) {
+            self = .code(.shell)
+            return
+        }
+        switch (name as NSString).pathExtension {
         case "md", "markdown", "mdown", "mkd": self = .markdown
-        case "json", "jsonc", "json5": self = .json
+        case "json", "jsonc", "json5": self = .code(.json)
+        case "js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts": self = .code(.javascript)
+        case "sh", "bash", "zsh": self = .code(.shell)
         default: self = .plain
         }
     }
+
+    private static let shellFiles: Set = [
+        ".zshrc", ".zprofile", ".zshenv", ".zlogin", ".zlogout", ".bashrc", ".bash_profile", ".profile"
+    ]
 
     /// Highlighting costs ~0.7 s of background work and ~26 MB of memory per MB of text, so
     /// it's off above this many UTF-16 units (F22). Real notes never get near it.
@@ -27,7 +39,7 @@ public enum Highlighting: Equatable, Sendable {
         switch self {
         case .plain: Markdown.Line(spans: [], fence: nil)
         case .markdown: Markdown.line(text, fence: state)
-        case .json: Self.codeLine(text, language: .json, after: state)
+        case .code(let language): Self.codeLine(text, language: language, after: state)
         }
     }
 

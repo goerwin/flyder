@@ -59,13 +59,13 @@ final class Document {
     var savedText: String { file.text }
 
     private var highlighting: Highlighting {
-        url.map { Highlighting(pathExtension: $0.pathExtension) } ?? .plain
+        url.map { Highlighting(fileName: $0.lastPathComponent) } ?? .plain
     }
 
-    /// A Markdown or JSON file too big to highlight, as it was opened (it isn't rechecked while typing).
+    /// A highlighted file too big to highlight, as it was opened (it isn't rechecked while typing).
     private(set) var isTooLargeToHighlight = false
 
-    /// Markdown and JSON files are highlighted (F19), other files are plain text.
+    /// Markdown, JSON, JS/TS and shell files are highlighted (F19), other files are plain text.
     private func updateHighlighting(length: Int? = nil) {
         let highlighting = highlighting
         isTooLargeToHighlight = highlighting != .plain && (length ?? engine.textLength) > Highlighting.sizeLimit
