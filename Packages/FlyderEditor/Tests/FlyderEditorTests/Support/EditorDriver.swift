@@ -1,6 +1,7 @@
 import AppKit
 import OffscreenUI
 @testable import FlyderEditor
+import FlyderText
 
 /// The editor in an offscreen window, used like a person would: keys go through macOS's key
 /// bindings (as typed on a keyboard), clicks are mouse events, and checks read what it draws.

@@ -5,48 +5,48 @@ import Foundation
 /// one word); only spaces and tabs are whitespace. Moves stay on the caret's line, except at its
 /// edges. Like VS Code, it reads UTF-16 units: an emoji's two halves are word characters, so
 /// stops never split it.
-enum WordMove {
+public enum WordMove {
     /// VS Code's default `editor.wordSeparators`.
-    static let separators = Set("`~!@#$%^&*()-=+[{]}\\|;:'\",.<>/?".utf16)
+    public static let separators = Set("`~!@#$%^&*()-=+[{]}\\|;:'\",.<>/?".utf16)
 
     /// Option+Left: the start of the previous word, skipping a lone separator that follows a
     /// word ("foo.bar" goes to "foo"). From a line start, the start of the line above's last word.
-    static func left(from offset: Int, in text: NSString) -> Int { left(from: offset, in: text, to: .startPastLoneSeparator) }
+    public static func left(from offset: Int, in text: NSString) -> Int { left(from: offset, in: text, to: .startPastLoneSeparator) }
 
     /// Option+Right: the end of the next word, skipping a lone separator before a word. From a
     /// line end, the end of the line below's first word.
-    static func right(from offset: Int, in text: NSString) -> Int { right(from: offset, in: text, to: .endPastLoneSeparator) }
+    public static func right(from offset: Int, in text: NSString) -> Int { right(from: offset, in: text, to: .endPastLoneSeparator) }
 
     /// Ctrl+Option+Left: the nearest word start, word end or word part start (camelCase,
     /// snake_case, kebab-case).
-    static func partLeft(from offset: Int, in text: NSString) -> Int {
+    public static func partLeft(from offset: Int, in text: NSString) -> Int {
         max(left(from: offset, in: text, to: .start), left(from: offset, in: text, to: .end), partBoundaryLeft(from: offset, in: text))
     }
 
     /// Ctrl+Option+Right: the nearest word start, word end or word part boundary.
-    static func partRight(from offset: Int, in text: NSString) -> Int {
+    public static func partRight(from offset: Int, in text: NSString) -> Int {
         min(right(from: offset, in: text, to: .start), right(from: offset, in: text, to: .endPastLoneSeparator), partBoundaryRight(from: offset, in: text))
     }
 
     /// What Option+Delete (backward) removes from a caret at `offset`: two or more spaces or tabs
     /// before it alone, else back to the previous word's start, else to the line start; at a line
     /// start, the line break. Nil at the start of the text.
-    static func deleteLeft(from offset: Int, in text: NSString) -> NSRange? { deleteLeft(from: offset, in: text, to: .start) }
+    public static func deleteLeft(from offset: Int, in text: NSString) -> NSRange? { deleteLeft(from: offset, in: text, to: .start) }
 
     /// What Option+Fn+Delete (forward) removes: the spaces or tabs after the caret alone, else up
     /// to the next word's end, else to the line end; at a line end, the line break and the next
     /// line's indentation. Nil at the end of the text.
-    static func deleteRight(from offset: Int, in text: NSString) -> NSRange? { deleteRight(from: offset, in: text, to: .end) }
+    public static func deleteRight(from offset: Int, in text: NSString) -> NSRange? { deleteRight(from: offset, in: text, to: .end) }
 
     /// Ctrl+Option+Delete: the shortest of the word deletes and back to the word part's start.
-    static func deletePartLeft(from offset: Int, in text: NSString) -> NSRange? {
+    public static func deletePartLeft(from offset: Int, in text: NSString) -> NSRange? {
         guard let start = deleteLeft(from: offset, in: text, to: .start), let end = deleteLeft(from: offset, in: text, to: .end) else { return nil }
         let part = partBoundaryLeft(from: offset, in: text)
         return [start, end, NSRange(location: part, length: offset - part)].max { $0.location < $1.location }
     }
 
     /// Ctrl+Option+Fn+Delete: the shortest of the forward word deletes and up to the next word part.
-    static func deletePartRight(from offset: Int, in text: NSString) -> NSRange? {
+    public static func deletePartRight(from offset: Int, in text: NSString) -> NSRange? {
         guard let start = deleteRight(from: offset, in: text, to: .start), let end = deleteRight(from: offset, in: text, to: .end) else { return nil }
         let part = partBoundaryRight(from: offset, in: text)
         return [start, end, NSRange(location: offset, length: part - offset)].min { NSMaxRange($0) < NSMaxRange($1) }
@@ -54,7 +54,7 @@ enum WordMove {
 
     /// Double-click: the word or run of separators at `offset` (a word also when the click is
     /// just past its end), else the whitespace between words.
-    static func word(at offset: Int, in text: NSString) -> NSRange {
+    public static func word(at offset: Int, in text: NSString) -> NSRange {
         let line = Line(containing: offset, in: text)
         let index = line.index(of: offset)
         let previous = line.previousWord(before: index), next = line.nextWord(from: index)
@@ -71,7 +71,7 @@ enum WordMove {
 
     /// While dragging after a double-click: the word of word characters `offset` is inside (not
     /// at its edges), taken whole. Nil elsewhere, where the selection follows the mouse exactly.
-    static func word(inside offset: Int, in text: NSString) -> NSRange? {
+    public static func word(inside offset: Int, in text: NSString) -> NSRange? {
         let line = Line(containing: offset, in: text)
         let index = line.index(of: offset)
         let inside = [line.previousWord(before: index), line.nextWord(from: index)].compactMap { $0 }
@@ -199,27 +199,27 @@ enum WordMove {
 
     private struct Word {
         /// UTF-16 indexes in the line.
-        let start: Int, end: Int
-        let kind: Kind
+        public let start: Int, end: Int
+        public let kind: Kind
         /// The character just past the word, in the direction it was found (nil: the line's edge).
-        let beyond: Kind?
+        public let beyond: Kind?
 
-        var isLoneSeparator: Bool { kind == .separator && end - start == 1 && beyond == .word }
+        public var isLoneSeparator: Bool { kind == .separator && end - start == 1 && beyond == .word }
     }
 
     /// One line's text (without its line break), as VS Code's search sees it.
     private struct Line {
-        let start: Int
+        public let start: Int
         /// Where the text (before the line break) ends.
-        let end: Int
+        public let end: Int
         /// Where the next line starts, after the line break.
-        let next: Int
-        let units: [unichar]
+        public let next: Int
+        public let units: [unichar]
         /// Each unit's kind.
-        let kinds: [Kind]
-        var count: Int { kinds.count }
+        public let kinds: [Kind]
+        public var count: Int { kinds.count }
 
-        init(containing offset: Int, in text: NSString) {
+        public init(containing offset: Int, in text: NSString) {
             var start = 0, next = 0, end = 0
             text.getLineStart(&start, end: &next, contentsEnd: &end, for: NSRange(location: offset, length: 0))
             self.start = start
@@ -229,15 +229,15 @@ enum WordMove {
             kinds = units.map(Line.kind(of:))
         }
 
-        func above(in text: NSString) -> Line? { start > 0 ? Line(containing: start - 1, in: text) : nil }
-        func below(in text: NSString) -> Line? { next > end ? Line(containing: next, in: text) : nil }
+        public func above(in text: NSString) -> Line? { start > 0 ? Line(containing: start - 1, in: text) : nil }
+        public func below(in text: NSString) -> Line? { next > end ? Line(containing: next, in: text) : nil }
 
-        func offset(of index: Int) -> Int { start + index }
-        func index(of offset: Int) -> Int { min(max(offset - start, 0), count) }
+        public func offset(of index: Int) -> Int { start + index }
+        public func index(of offset: Int) -> Int { min(max(offset - start, 0), count) }
 
         /// The word ending at or before `index`, scanning left past whitespace. Its end is the
         /// whole word's, even past `index`.
-        func previousWord(before index: Int) -> Word? {
+        public func previousWord(before index: Int) -> Word? {
             var kind: Kind?
             var i = index - 1
             while i >= 0 {
@@ -251,7 +251,7 @@ enum WordMove {
 
         /// The word starting at or after `index`, scanning right past whitespace. Its start is the
         /// whole word's, even before `index`.
-        func nextWord(from index: Int) -> Word? {
+        public func nextWord(from index: Int) -> Word? {
             var kind: Kind?
             for i in index..<count {
                 let current = kinds[i]
@@ -270,7 +270,7 @@ enum WordMove {
         }
 
         /// VS Code's word part boundaries, between the units at `right - 1` and `right`.
-        func isPartBoundary(before right: Int, movingLeft: Bool) -> Bool {
+        public func isPartBoundary(before right: Int, movingLeft: Bool) -> Bool {
             func isLower(_ unit: unichar) -> Bool { (0x61...0x7A).contains(unit) }
             func isUpper(_ unit: unichar) -> Bool { (0x41...0x5A).contains(unit) }
             func isDigit(_ unit: unichar) -> Bool { (0x30...0x39).contains(unit) }

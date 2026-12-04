@@ -1,6 +1,7 @@
 import AppKit
 import FlyderCore
 import FlyderEditor
+import FlyderText
 
 /// One open file (or untitled buffer) and the engine editing it.
 @MainActor

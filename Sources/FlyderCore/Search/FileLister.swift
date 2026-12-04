@@ -19,6 +19,7 @@ public protocol FileLister: Sendable {
     func list(_ folder: String, includeIgnored: Bool) async throws -> FolderListing
 }
 
+#if os(macOS)
 /// Lists files with `rg --files`, which applies git's ignore rules exactly (F30). It can't
 /// list folders, so it only knows the ones holding files: empty folders look ignored.
 public struct RipgrepFileLister: FileLister {
@@ -57,6 +58,7 @@ public struct FdFileLister: FileLister {
         return listing
     }
 }
+#endif
 
 /// Finds command-line tools like `fd` or `fzf`. Apps opened from Finder or Alfred
 /// don't get the shell's PATH, so Homebrew's folders are checked too.
@@ -66,5 +68,32 @@ public enum ExternalTool {
         return folders.lazy
             .map { URL(fileURLWithPath: $0).appending(path: name) }
             .first { FileManager.default.isExecutableFile(atPath: $0.path) }
+    }
+}
+
+/// Lists a folder with `FileManager`, for where `rg` and `fd` can't run (iOS). It doesn't
+/// know git's ignore rules, so it lists everything but `.git` and `.DS_Store`, and
+/// `includeIgnored` changes nothing. Symbolic links are skipped, like `rg` does.
+public struct FileManagerFileLister: FileLister {
+    public init() {}
+
+    public func list(_ folder: String, includeIgnored: Bool) async throws -> FolderListing {
+        guard let entries = FileManager.default.enumerator(atPath: folder) else {
+            throw CocoaError(.fileReadNoSuchFile, userInfo: [NSFilePathErrorKey: folder])
+        }
+        var listing = FolderListing(files: [], folders: [])
+        while let path = entries.nextObject() as? String {
+            let type = entries.fileAttributes?[.type] as? FileAttributeType
+            if FileTree.alwaysHidden.contains((path as NSString).lastPathComponent) {
+                if type == .typeDirectory { entries.skipDescendants() }
+                continue
+            }
+            switch type {
+            case .typeDirectory: listing.folders.append(path)
+            case .typeRegular: listing.files.append(path)
+            default: break
+            }
+        }
+        return listing
     }
 }

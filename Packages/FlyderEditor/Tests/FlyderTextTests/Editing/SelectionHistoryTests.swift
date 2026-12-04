@@ -1,5 +1,5 @@
 import XCTest
-@testable import FlyderEditor
+@testable import FlyderText
 
 final class SelectionHistoryTests: XCTestCase {
     private func caret(_ offset: Int) -> NSRange { NSRange(location: offset, length: 0) }

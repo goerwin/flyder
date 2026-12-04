@@ -10,7 +10,7 @@ public enum Highlighting: Equatable, Sendable {
 
     /// Styles one line (with or without its newline) that starts in `state`, the state the
     /// previous line ended in (nil for the first line).
-    func line(_ text: String, after state: Markdown.Fence?) -> Markdown.Line {
+    public func line(_ text: String, after state: Markdown.Fence?) -> Markdown.Line {
         switch self {
         case .plain: Markdown.Line(spans: [], fence: nil)
         case .markdown: Markdown.line(text, fence: state)
@@ -20,7 +20,7 @@ public enum Highlighting: Equatable, Sendable {
 
     /// Styles a text from the line at `start`, which starts in `state`, to the end.
     /// Returns each line's range and styles, in order.
-    func document(_ text: String, from start: Int = 0, after state: Markdown.Fence? = nil) -> [(range: NSRange, line: Markdown.Line)] {
+    public func document(_ text: String, from start: Int = 0, after state: Markdown.Fence? = nil) -> [(range: NSRange, line: Markdown.Line)] {
         let string = text as NSString
         var result: [(NSRange, Markdown.Line)] = []
         var state = state

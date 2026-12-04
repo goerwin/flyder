@@ -1,4 +1,5 @@
 import AppKit
+import FlyderText
 
 /// The editor's own commands, for menu items and shortcuts. They reach the focused editor
 /// through the responder chain: `#selector(EditorActions.moveLineUp(_:))`.

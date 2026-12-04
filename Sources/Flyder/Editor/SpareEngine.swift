@@ -1,5 +1,6 @@
 import AppKit
 import FlyderEditor
+import FlyderText
 
 /// An editor made ahead of time, while the app is idle, so opening a file doesn't pay for
 /// creating its text view (about 1ms of the click).

@@ -2,22 +2,22 @@ import Foundation
 
 /// Where each line starts (UTF-16 offsets), to find line numbers fast (F24).
 /// Kept up to date with `update` after each edit, which only rescans the edited part.
-struct LineIndex: Sendable {
+public struct LineIndex: Sendable {
     /// The first line starts at 0.
     private(set) var starts: [Int]
 
-    init(_ text: String) {
+    public init(_ text: String) {
         self.init(text as NSString)
     }
 
-    init(_ text: NSString) {
+    public init(_ text: NSString) {
         starts = [0] + Self.lineStarts(in: text, range: NSRange(location: 0, length: text.length))
     }
 
-    var lineCount: Int { starts.count }
+    public var lineCount: Int { starts.count }
 
     /// Applies an edit, as `NSTextStorage` reports it: `editedRange` is in the new text.
-    mutating func update(editedRange: NSRange, changeInLength delta: Int, in text: NSString) {
+    public mutating func update(editedRange: NSRange, changeInLength delta: Int, in text: NSString) {
         let location = editedRange.location
         let oldEnd = NSMaxRange(editedRange) - delta
         // Starts inside the old edited text came from its newlines; later ones move by `delta`.
@@ -28,20 +28,20 @@ struct LineIndex: Sendable {
     }
 
     /// 1-based line containing the UTF-16 `offset`.
-    func line(at offset: Int) -> Int {
+    public func line(at offset: Int) -> Int {
         firstIndex(after: offset)
     }
 
     /// 1-based column of `offset` in UTF-16 units, like VS Code ("😀" counts 2). Instant,
     /// unlike counting characters, which would read the line on every cursor move.
-    func column(at offset: Int) -> Int {
+    public func column(at offset: Int) -> Int {
         offset - starts[line(at: offset) - 1] + 1
     }
 
     /// The range (UTF-16) of `characters` on 1-based `line` of `text`, the text this index
     /// describes. `characters` counts characters, like search matches ("ñ" or an emoji is one),
     /// and is clamped to the line. A line past the end is the last line; below 1, nil.
-    func range(line: Int, characters: Range<Int>, in text: NSString) -> NSRange? {
+    public func range(line: Int, characters: Range<Int>, in text: NSString) -> NSRange? {
         guard line >= 1 else { return nil }
         let index = min(line, starts.count) - 1
         let start = starts[index]

@@ -1,5 +1,6 @@
 import XCTest
 @testable import FlyderEditor
+import FlyderText
 
 /// Editing commands as a person uses them: keys, or the menu items the app gives shortcuts to
 /// (`choose`). Their edge cases are in Editing/ (LineEdits, LineMove, Newline...); these check

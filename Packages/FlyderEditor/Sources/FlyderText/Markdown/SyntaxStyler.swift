@@ -1,19 +1,23 @@
+#if canImport(AppKit)
 import AppKit
+#else
+import UIKit
+#endif
 
 extension NSAttributedString.Key {
     /// On every character of a line: the code fence still open after that line, so
     /// restyling can start at any line (F19).
-    static let flyderFence = NSAttributedString.Key("FlyderFence")
+    public static let flyderFence = NSAttributedString.Key("FlyderFence")
     /// On every character of a line in a code block or quote: its `Markdown.Block` raw
     /// value, drawn behind the text by the editor.
-    static let flyderBlock = NSAttributedString.Key("FlyderBlock")
+    public static let flyderBlock = NSAttributedString.Key("FlyderBlock")
 }
 
 /// Colors Markdown or JSON in a text storage (F19). Opening a file styles it all in the
 /// background; typing restyles only the edited lines, and the lines after them only
 /// while a code fence (or block comment) opened or closed by the edit changes them.
 @MainActor
-final class SyntaxStyler: NSObject, NSTextStorageDelegate {
+public final class SyntaxStyler: NSObject, NSTextStorageDelegate {
     private let storage: NSTextStorage
     private let highlighting: Highlighting
     private let base: [NSAttributedString.Key: Any]
@@ -24,15 +28,14 @@ final class SyntaxStyler: NSObject, NSTextStorageDelegate {
     /// While the whole text is being styled: where the unstyled part starts.
     private var unstyledFrom: Int?
     /// While true, edits aren't restyled (the whole text is being replaced).
-    var isPaused = false
+    public var isPaused = false
 
-    init(storage: NSTextStorage, highlighting: Highlighting, base: [NSAttributedString.Key: Any], theme: EditorTheme) {
+    public init(storage: NSTextStorage, highlighting: Highlighting, base: [NSAttributedString.Key: Any], theme: EditorTheme) {
         self.storage = storage
         self.highlighting = highlighting
         self.base = base
-        let font = base[.font] as? NSFont ?? .monospacedSystemFont(ofSize: 15, weight: .regular)
-        let bold = NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask)
-        let italic = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask)
+        let font = base[.font] as? PlatformFont ?? .monospacedSystemFont(ofSize: 15, weight: .regular)
+        let (bold, italic) = (font.bold, font.italic)
         styles = [
             .syntax: [.foregroundColor: EditorTheme.markup],
             .strong: [.font: bold, .foregroundColor: EditorTheme.strongText],
@@ -59,7 +62,7 @@ final class SyntaxStyler: NSObject, NSTextStorageDelegate {
     static let chunkSize = 1500
 
     /// Styles the whole text: parsed off the main thread, applied in chunks.
-    func styleAll() { style(from: 0) }
+    public func styleAll() { style(from: 0) }
 
     /// Styles from the line at `location` to the end. An edit meanwhile cancels this,
     /// and it resumes where it stopped (restyling styled text is much slower).
@@ -90,14 +93,14 @@ final class SyntaxStyler: NSObject, NSTextStorageDelegate {
     }
 
     /// Back to plain text.
-    func stop() {
+    public func stop() {
         task?.cancel()
         storage.delegate = nil
         storage.setAttributes(base, range: NSRange(location: 0, length: storage.length))
     }
 
-    nonisolated func textStorage(
-        _ textStorage: NSTextStorage, didProcessEditing editedMask: NSTextStorageEditActions,
+    public nonisolated func textStorage(
+        _ textStorage: NSTextStorage, didProcessEditing editedMask: TextStorageEditActions,
         range editedRange: NSRange, changeInLength delta: Int
     ) {
         guard editedMask.contains(.editedCharacters) else { return }

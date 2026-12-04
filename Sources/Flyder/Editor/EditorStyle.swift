@@ -1,6 +1,7 @@
 import AppKit
 import FlyderCore
 import FlyderEditor
+import FlyderText
 
 extension EditorTheme {
     /// The editor in Flyder's colors: its accent (which follows the config) and muted text.

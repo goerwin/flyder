@@ -1,6 +1,7 @@
 import XCTest
 import AppKit
 import FlyderEditor
+import FlyderText
 import FlyderCore
 @testable import Flyder
 

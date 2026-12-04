@@ -1,5 +1,5 @@
 import XCTest
-@testable import FlyderEditor
+@testable import FlyderText
 
 final class MarkdownTests: XCTestCase {
     /// The styled pieces of a line, as (text, style), in order of position.

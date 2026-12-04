@@ -1,5 +1,5 @@
 import XCTest
-@testable import FlyderEditor
+@testable import FlyderText
 
 final class CodeSyntaxTests: XCTestCase {
     /// The colored pieces of a line, as "text:token".

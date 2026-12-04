@@ -1,5 +1,5 @@
 import XCTest
-@testable import FlyderEditor
+@testable import FlyderText
 
 final class NewlineTests: XCTestCase {
     /// Presses Enter at `|` and returns the text with `|` at the new cursor.

@@ -1,4 +1,5 @@
 import AppKit
+import FlyderText
 
 /// Font, layout and caret settings, applied with `EditorEngine.apply(_:)`.
 public struct EditorSettings: Equatable {

@@ -1,4 +1,5 @@
 import AppKit
+import FlyderText
 
 /// The editor's text view. File drags go to the window (which opens them as tabs)
 /// instead of inserting the file's path as text. Text drags work as usual.

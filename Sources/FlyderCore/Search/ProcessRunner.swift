@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import Synchronization
 
@@ -148,3 +149,4 @@ private final class PipeDrain: Sendable {
         return data.withLock { $0 }
     }
 }
+#endif
