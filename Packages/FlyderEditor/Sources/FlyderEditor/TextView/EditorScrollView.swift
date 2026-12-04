@@ -1,4 +1,5 @@
 import AppKit
+import FlyderText
 
 /// The editor's scroll view. The find bar (Cmd+F) sits above the text: AppKit gives the text a
 /// top inset as tall as the bar, but in a window it doesn't move the text down, so the bar covered

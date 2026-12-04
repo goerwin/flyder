@@ -1,4 +1,5 @@
 import AppKit
+import FlyderText
 
 /// A text editor, as the host app sees it. Kept thin so another engine (e.g. STTextView)
 /// can be added by implementing only this protocol. `TextViewEngine` is the one in use.

@@ -1,5 +1,5 @@
 import XCTest
-@testable import FlyderEditor
+@testable import FlyderText
 
 final class LineMoveTests: XCTestCase {
     /// Applies the move. "|" marks the cursor, "[...]" a selection.

@@ -1,5 +1,5 @@
 import XCTest
-@testable import FlyderEditor
+@testable import FlyderText
 
 final class LineIndexTests: XCTestCase {
     func testLinesAndColumns() {

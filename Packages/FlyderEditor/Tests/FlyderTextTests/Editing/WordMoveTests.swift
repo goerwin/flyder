@@ -1,5 +1,5 @@
 import XCTest
-@testable import FlyderEditor
+@testable import FlyderText
 
 /// Cases VS Code's own tests (ported in Behavior/) don't cover. Expected values come from a
 /// transliteration of VS Code's cursorWordOperations.ts.

@@ -1,5 +1,5 @@
 import XCTest
-@testable import FlyderEditor
+@testable import FlyderText
 
 final class LineEditsTests: XCTestCase {
     /// Applies `edit` and returns the new text and selection.

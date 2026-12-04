@@ -12,6 +12,8 @@ public struct FileVersion: Codable, Equatable, Sendable, Identifiable {
         case discarded
         /// The text a restore replaced.
         case beforeRestore
+        /// The file's text when it was deleted in Flyder.
+        case deleted
     }
 
     public let id: UUID

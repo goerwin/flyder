@@ -91,6 +91,7 @@ public struct SearchFailure: Error, Equatable, LocalizedError {
     }
 }
 
+#if os(macOS)
 /// Searches with `rg --json`, which respects gitignore like the sidebar and Cmd+P.
 public struct RipgrepContentSearcher: ContentSearcher {
     public let executable: URL
@@ -161,6 +162,7 @@ public struct RipgrepContentSearcher: ContentSearcher {
         return results
     }
 }
+#endif
 
 /// Reads `rg --json` output lines.
 enum RipgrepJSON {

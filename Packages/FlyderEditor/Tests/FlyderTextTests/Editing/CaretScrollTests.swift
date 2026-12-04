@@ -1,5 +1,5 @@
 import XCTest
-@testable import FlyderEditor
+@testable import FlyderText
 
 final class CaretScrollTests: XCTestCase {
     /// Lines 20pt tall, a 200pt view (10 lines), a 2000pt document, 2 lines of room.

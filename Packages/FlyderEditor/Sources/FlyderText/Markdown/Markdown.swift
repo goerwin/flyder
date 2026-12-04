@@ -4,8 +4,8 @@ import Foundation
 /// touch. The only state carried between lines is the open code fence, if any.
 /// Code blocks tagged with a language are colored by `CodeSyntax`.
 /// Ranges are UTF-16, like AppKit text.
-enum Markdown {
-    enum Style: Equatable, Sendable {
+public enum Markdown {
+    public enum Style: Equatable, Sendable {
         /// Markup characters: "#", "**", "`", ">", fences, link brackets and URLs.
         case syntax
         /// Inline code (code blocks are a `Block`, their text is colored by `CodeSyntax`).
@@ -15,15 +15,15 @@ enum Markdown {
     }
 
     /// An open code fence.
-    struct Fence: Hashable, Sendable {
+    public struct Fence: Hashable, Sendable {
         /// "```" or "~~~~": a fence of the same kind and at least as long closes it.
-        var marker: String
+        public var marker: String
         /// From the fence's info string ("```ts"). nil: the code isn't colored.
-        var language: CodeSyntax.Language?
+        public var language: CodeSyntax.Language?
         /// The previous line ended inside a block comment.
-        var inComment: Bool
+        public var inComment: Bool
 
-        init(_ marker: String, language: CodeSyntax.Language? = nil, inComment: Bool = false) {
+        public init(_ marker: String, language: CodeSyntax.Language? = nil, inComment: Bool = false) {
             self.marker = marker
             self.language = language
             self.inComment = inComment
@@ -31,30 +31,30 @@ enum Markdown {
     }
 
     /// What a whole line is part of, drawn behind its text.
-    enum Block: String, Sendable {
+    public enum Block: String, Sendable {
         /// A fenced code block: its opening fence, a line inside it, its closing fence.
         case codeStart, code, codeEnd
         case quote
     }
 
-    struct Span: Equatable, Sendable {
-        var range: NSRange
-        var style: Style
+    public struct Span: Equatable, Sendable {
+        public var range: NSRange
+        public var style: Style
 
-        init(_ range: NSRange, _ style: Style) {
+        public init(_ range: NSRange, _ style: Style) {
             self.range = range
             self.style = style
         }
     }
 
-    struct Line: Equatable, Sendable {
+    public struct Line: Equatable, Sendable {
         /// Ranges are relative to the line.
-        var spans: [Span]
+        public var spans: [Span]
         /// The code fence still open after this line, or nil.
-        var fence: Fence?
-        var block: Block?
+        public var fence: Fence?
+        public var block: Block?
 
-        init(spans: [Span], fence: Fence?, block: Block? = nil) {
+        public init(spans: [Span], fence: Fence?, block: Block? = nil) {
             self.spans = spans
             self.fence = fence
             self.block = block
@@ -62,7 +62,7 @@ enum Markdown {
     }
 
     /// Styles one line (with or without its newline) that starts inside `fence`, if any.
-    static func line(_ text: String, fence: Fence?) -> Line {
+    public static func line(_ text: String, fence: Fence?) -> Line {
         let line = text as NSString
         let content = NSRange(location: 0, length: text.hasSuffix("\n") ? line.length - 1 : line.length)
         func match(_ regex: NSRegularExpression) -> NSTextCheckingResult? {
@@ -106,7 +106,7 @@ enum Markdown {
         return Line(spans: spans, fence: nil, block: block)
     }
 
-    static let codeStyles: [CodeSyntax.Token: Style] = [
+    public static let codeStyles: [CodeSyntax.Token: Style] = [
         .keyword: .codeKeyword, .string: .codeString, .number: .codeNumber, .comment: .codeComment, .key: .codeKey
     ]
 
@@ -141,20 +141,20 @@ enum Markdown {
 
     private enum Pattern {
         /// Group 2: the language tag of the info string, if any.
-        static let fenceOpen = regex(#"^ {0,3}(`{3,}(?=[^`]*$)|~{3,})[ \t]*([\w+#.-]*)"#)
-        static let fenceClose = regex(#"^ {0,3}(`{3,}|~{3,})[ \t]*$"#)
-        static let thematicBreak = regex(#"^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$"#)
-        static let heading = regex(#"^ {0,3}(#{1,6})(?=[ \t]|$)"#)
-        static let quote = regex(#"^ {0,3}(>)"#)
-        static let listMarker = regex(#"^[ \t]*([-*+]|\d{1,9}[.)])(?=[ \t]|$)"#)
-        static let code = regex(#"(`+)(.+?)(\1)(?!`)"#)
-        static let strong = regex(#"(\*\*|__)(?=\S)(.+?)(?<=\S)(\1)"#)
-        static let emphasisStar = regex(#"(?<![*\\])(\*)(?=[^\s*])(.+?)(?<=[^\s*])(\*)(?!\*)"#)
-        static let emphasisUnderscore = regex(#"(?<![\w_\\])(_)(?=[^\s_])(.+?)(?<=[^\s_])(_)(?![\w_])"#)
-        static let link = regex(#"!?\[([^\]\n]+)\]\([^)\s]*(?:\s+"[^"]*")?\)"#)
-        static let autolink = regex(#"<https?://[^>\s]+>"#)
+        public static let fenceOpen = regex(#"^ {0,3}(`{3,}(?=[^`]*$)|~{3,})[ \t]*([\w+#.-]*)"#)
+        public static let fenceClose = regex(#"^ {0,3}(`{3,}|~{3,})[ \t]*$"#)
+        public static let thematicBreak = regex(#"^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$"#)
+        public static let heading = regex(#"^ {0,3}(#{1,6})(?=[ \t]|$)"#)
+        public static let quote = regex(#"^ {0,3}(>)"#)
+        public static let listMarker = regex(#"^[ \t]*([-*+]|\d{1,9}[.)])(?=[ \t]|$)"#)
+        public static let code = regex(#"(`+)(.+?)(\1)(?!`)"#)
+        public static let strong = regex(#"(\*\*|__)(?=\S)(.+?)(?<=\S)(\1)"#)
+        public static let emphasisStar = regex(#"(?<![*\\])(\*)(?=[^\s*])(.+?)(?<=[^\s*])(\*)(?!\*)"#)
+        public static let emphasisUnderscore = regex(#"(?<![\w_\\])(_)(?=[^\s_])(.+?)(?<=[^\s_])(_)(?![\w_])"#)
+        public static let link = regex(#"!?\[([^\]\n]+)\]\([^)\s]*(?:\s+"[^"]*")?\)"#)
+        public static let autolink = regex(#"<https?://[^>\s]+>"#)
 
-        static func regex(_ pattern: String) -> NSRegularExpression {
+        public static func regex(_ pattern: String) -> NSRegularExpression {
             try! NSRegularExpression(pattern: pattern, options: [.anchorsMatchLines])
         }
     }

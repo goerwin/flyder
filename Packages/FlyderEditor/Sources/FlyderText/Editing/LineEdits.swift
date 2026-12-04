@@ -2,10 +2,10 @@ import Foundation
 
 /// Line commands like VS Code's (F35): indent, outdent, delete, copy, select and insert lines.
 /// They act on the current line, or every line a selection touches. Ranges are UTF-16.
-enum LineEdits {
+public enum LineEdits {
     /// The whole lines `selection` touches, with their newlines. A selection ending at the
     /// very start of a line doesn't include that line.
-    static func lines(of selection: NSRange, in text: NSString) -> NSRange {
+    public static func lines(of selection: NSRange, in text: NSString) -> NSRange {
         var covered = selection
         if covered.length > 0, text.character(at: NSMaxRange(covered) - 1) == 0x0A { covered.length -= 1 }
         return text.lineRange(for: covered)
@@ -15,7 +15,7 @@ enum LineEdits {
     /// start with a tab, else the most common step between the indents of neighboring lines.
     /// `defaultSize` is used when the file has no indented lines.
     /// Only the first `lineLimit` lines are read, so it's quick in any file.
-    static func indentation(in text: NSString, defaultSize: Int, lineLimit: Int = 10_000) -> Indentation {
+    public static func indentation(in text: NSString, defaultSize: Int, lineLimit: Int = 10_000) -> Indentation {
         var (tabLines, spaceLines, lines, location) = (0, 0, 0, 0)
         var steps: [Int: Int] = [:]
         var previous = 0
@@ -44,14 +44,14 @@ enum LineEdits {
     }
 
     /// Cmd+] or Tab over several lines: adds `unit` at the start of each non-empty line.
-    static func indent(_ selection: NSRange, in text: String, unit: String) -> TextEdit {
+    public static func indent(_ selection: NSRange, in text: String, unit: String) -> TextEdit {
         reindent(selection, in: text) { line in
             line.trimmingCharacters(in: .whitespaces).isEmpty && selection.length > 0 ? line : unit + line
         }
     }
 
     /// Cmd+[ or Shift+Tab: removes one level (a tab, or up to `tabWidth` spaces) from each line.
-    static func outdent(_ selection: NSRange, in text: String, tabWidth: Int) -> TextEdit? {
+    public static func outdent(_ selection: NSRange, in text: String, tabWidth: Int) -> TextEdit? {
         let edit = reindent(selection, in: text) { line in
             if line.hasPrefix("\t") { return String(line.dropFirst()) }
             return String(line.dropFirst(min(line.prefix { $0 == " " }.count, tabWidth)))
@@ -60,7 +60,7 @@ enum LineEdits {
     }
 
     /// Cmd+Shift+K: removes the lines, leaving the cursor at the start of the next one.
-    static func delete(_ selection: NSRange, in text: String) -> TextEdit {
+    public static func delete(_ selection: NSRange, in text: String) -> TextEdit {
         let string = text as NSString
         var block = lines(of: selection, in: string)
         // The last line has no newline: take the one before it instead.
@@ -72,7 +72,7 @@ enum LineEdits {
     }
 
     /// Option+Shift+Up/Down: copies the lines above or below; the copy gets the selection.
-    static func copy(_ selection: NSRange, in text: String, down: Bool) -> TextEdit {
+    public static func copy(_ selection: NSRange, in text: String, down: Bool) -> TextEdit {
         let string = text as NSString
         let block = lines(of: selection, in: string)
         var copied = string.substring(with: block)
@@ -87,7 +87,7 @@ enum LineEdits {
     }
 
     /// Cmd+C with nothing selected copies the caret's line, always ending in a newline.
-    static func copiedLine(at caret: Int, in text: String) -> String {
+    public static func copiedLine(at caret: Int, in text: String) -> String {
         let string = text as NSString
         let line = string.substring(with: string.lineRange(for: NSRange(location: caret, length: 0)))
         return line.hasSuffix("\n") ? line : line + "\n"
@@ -95,14 +95,14 @@ enum LineEdits {
 
     /// Cmd+V of a copied line with nothing selected: puts it above the caret's line, and the
     /// caret stays on the same text, like VS Code.
-    static func pasteLine(_ line: String, at caret: Int, in text: String) -> TextEdit {
+    public static func pasteLine(_ line: String, at caret: Int, in text: String) -> TextEdit {
         let start = (text as NSString).lineRange(for: NSRange(location: caret, length: 0)).location
         let length = (line as NSString).length
         return TextEdit(range: NSRange(location: start, length: 0), text: line, selection: NSRange(location: caret + length, length: 0))
     }
 
     /// Cmd+L: selects the whole lines; pressing it again adds the next line.
-    static func selectLine(_ selection: NSRange, in text: String) -> NSRange {
+    public static func selectLine(_ selection: NSRange, in text: String) -> NSRange {
         let string = text as NSString
         let block = lines(of: selection, in: string)
         guard selection == block, NSMaxRange(block) < string.length else { return block }
@@ -110,7 +110,7 @@ enum LineEdits {
     }
 
     /// Cmd+Enter / Cmd+Shift+Enter: a new line below or above, with the current indentation.
-    static func insertLine(_ selection: NSRange, in text: String, below: Bool) -> TextEdit {
+    public static func insertLine(_ selection: NSRange, in text: String, below: Bool) -> TextEdit {
         let string = text as NSString
         let line = string.lineRange(for: NSRange(location: selection.location, length: 0))
         let lineText = string.substring(with: line)
@@ -165,14 +165,14 @@ enum LineEdits {
 }
 
 /// How a file is indented: one level is a tab, or `size` spaces.
-struct Indentation: Equatable, Sendable {
-    var usesTabs: Bool
-    var size: Int
+public struct Indentation: Equatable, Sendable {
+    public var usesTabs: Bool
+    public var size: Int
 
-    init(usesTabs: Bool, size: Int) {
+    public init(usesTabs: Bool, size: Int) {
         self.usesTabs = usesTabs
         self.size = size
     }
 
-    var unit: String { usesTabs ? "\t" : String(repeating: " ", count: size) }
+    public var unit: String { usesTabs ? "\t" : String(repeating: " ", count: size) }
 }

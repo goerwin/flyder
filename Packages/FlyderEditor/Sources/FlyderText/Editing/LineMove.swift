@@ -1,14 +1,14 @@
 import Foundation
 
 /// A change to apply to the editor's text, as one undo step. Ranges are UTF-16.
-struct TextEdit: Equatable, Sendable {
+public struct TextEdit: Equatable, Sendable {
     /// Replace this range with `text`...
-    var range: NSRange
-    var text: String
+    public var range: NSRange
+    public var text: String
     /// ...then select this.
-    var selection: NSRange
+    public var selection: NSRange
 
-    init(range: NSRange, text: String, selection: NSRange) {
+    public init(range: NSRange, text: String, selection: NSRange) {
         self.range = range
         self.text = text
         self.selection = selection
@@ -17,11 +17,11 @@ struct TextEdit: Equatable, Sendable {
 
 /// Moving the current line, or the lines a selection touches, up or down (F20).
 /// Ranges are UTF-16, like AppKit text views.
-enum LineMove {
-    enum Direction: Sendable { case up, down }
+public enum LineMove {
+    public enum Direction: Sendable { case up, down }
 
     /// Nil when the lines are already at the top or bottom.
-    static func edit(moving direction: Direction, selection: NSRange, in text: String) -> TextEdit? {
+    public static func edit(moving direction: Direction, selection: NSRange, in text: String) -> TextEdit? {
         let string = text as NSString
         let block = LineEdits.lines(of: selection, in: string)
         let blockText = string.substring(with: block)

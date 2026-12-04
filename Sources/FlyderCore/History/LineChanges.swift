@@ -6,8 +6,7 @@ public struct LineChanges: Equatable, Sendable {
     public let removed: Int
 
     public init(from old: String, to new: String) {
-        let lines = { (text: String) in text.split(separator: "\n", omittingEmptySubsequences: false) }
-        let difference = lines(new).difference(from: lines(old))
+        let difference = LineDiff.lines(new).difference(from: LineDiff.lines(old))
         added = difference.insertions.count
         removed = difference.removals.count
     }

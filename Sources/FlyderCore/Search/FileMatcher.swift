@@ -28,6 +28,7 @@ extension FileFinder: FileMatcher {
     }
 }
 
+#if os(macOS)
 /// Matches with `fzf --filter` (F30). It costs a process start per query, so the
 /// built-in matcher stays the default. Highlights come from the built-in matcher.
 public struct FzfMatcher: FileMatcher {
@@ -53,3 +54,4 @@ public struct FzfMatcher: FileMatcher {
         }
     }
 }
+#endif

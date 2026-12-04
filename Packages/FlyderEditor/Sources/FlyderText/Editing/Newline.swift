@@ -3,13 +3,13 @@ import Foundation
 /// Enter (F35): the new line keeps the current line's indentation. In Markdown, lists, tasks
 /// and quotes continue ("- ", "2. ", "- [ ] ", "> "), and Enter on an empty item ends the list.
 /// Only the current line is read.
-enum Newline {
+public enum Newline {
     /// Indentation, then a list marker (with an optional task box) or a quote marker.
     private static let marker = try! NSRegularExpression(
         pattern: #"^([ \t]*)(?:([-*+]|(\d{1,9})([.)]))( \[[ xX]\])?[ \t]+|(>[ \t]?))"#
     )
 
-    static func edit(_ selection: NSRange, in text: NSString, markdown: Bool) -> TextEdit {
+    public static func edit(_ selection: NSRange, in text: NSString, markdown: Bool) -> TextEdit {
         let line = text.lineRange(for: NSRange(location: selection.location, length: 0))
         let beforeCursor = NSRange(location: line.location, length: selection.location - line.location)
         let head = text.substring(with: beforeCursor)

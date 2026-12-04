@@ -5,14 +5,14 @@ import Foundation
 /// One line at a time, like `Markdown`; the only state carried between lines is an open
 /// block comment. It's a scanner, not a parser, so it's fast and never fails, and a few
 /// rare cases (a string spanning lines) are colored as if they ended with the line.
-enum CodeSyntax {
-    enum Token: Equatable, Sendable {
+public enum CodeSyntax {
+    public enum Token: Equatable, Sendable {
         case keyword, string, number, comment
         /// A JSON object's key: a string followed by ":".
         case key
     }
 
-    enum Language: String, Equatable, Hashable, Sendable {
+    public enum Language: String, Equatable, Hashable, Sendable {
         /// JavaScript and TypeScript.
         case javascript
         /// JSON, with the comments JSONC and JSON5 allow.
@@ -25,7 +25,7 @@ enum CodeSyntax {
         case generic
 
         /// The language of a code fence's info string ("ts", "bash"...). nil: no tag, no colors.
-        init?(tag: String) {
+        public init?(tag: String) {
             let tag = tag.lowercased()
             guard !tag.isEmpty else { return nil }
             switch tag {
@@ -56,15 +56,15 @@ enum CodeSyntax {
         private static let slashes = Array("//".utf16)
     }
 
-    struct Span: Equatable, Sendable {
+    public struct Span: Equatable, Sendable {
         /// UTF-16, relative to the line.
-        var range: NSRange
-        var token: Token
+        public var range: NSRange
+        public var token: Token
     }
 
     /// The tokens of one line of code (without its newline). `inComment`: the line starts
     /// inside a block comment; on return, whether one is still open at its end.
-    static func line(_ text: String, language: Language, inComment: inout Bool) -> [Span] {
+    public static func line(_ text: String, language: Language, inComment: inout Bool) -> [Span] {
         let chars = Array(text.utf16)
         let end = chars.count
         var spans: [Span] = []
@@ -165,8 +165,8 @@ enum CodeSyntax {
     }
 
     private enum Keywords {
-        static let longest = 12
-        static let javascript: Set<String> = [
+        public static let longest = 12
+        public static let javascript: Set<String> = [
             "abstract", "any", "as", "async", "await", "boolean", "break", "case", "catch", "class", "const", "continue",
             "debugger", "declare", "default", "delete", "do", "else", "enum", "export", "extends", "false", "finally", "for",
             "from", "function", "get", "if", "implements", "import", "in", "instanceof", "interface", "keyof", "let", "namespace",
@@ -174,18 +174,18 @@ enum CodeSyntax {
             "static", "string", "super", "switch", "this", "throw", "true", "try", "type", "typeof", "undefined", "unknown",
             "var", "void", "while", "with", "yield"
         ]
-        static let json: Set<String> = ["true", "false", "null"]
-        static let shell: Set<String> = [
+        public static let json: Set<String> = ["true", "false", "null"]
+        public static let shell: Set<String> = [
             "alias", "case", "cd", "do", "done", "echo", "elif", "else", "esac", "eval", "exec", "exit", "export", "fi", "for",
             "function", "if", "in", "local", "printf", "read", "readonly", "return", "select", "set", "shift", "source", "then",
             "trap", "unset", "until", "while"
         ]
-        static let python: Set<String> = [
+        public static let python: Set<String> = [
             "and", "as", "assert", "async", "await", "break", "case", "class", "continue", "def", "del", "elif", "else",
             "except", "False", "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "match", "None",
             "nonlocal", "not", "or", "pass", "raise", "return", "self", "True", "try", "while", "with", "yield"
         ]
-        static let generic: Set<String> = [
+        public static let generic: Set<String> = [
             "abstract", "and", "as", "async", "await", "begin", "bool", "break", "case", "catch", "char", "class", "const",
             "continue", "def", "default", "defer", "do", "double", "elif", "else", "elsif", "end", "enum", "export", "extends",
             "extension", "false", "False", "final", "finally", "float", "fn", "for", "func", "function", "fun", "go", "guard",

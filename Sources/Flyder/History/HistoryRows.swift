@@ -40,6 +40,7 @@ enum HistoryRows {
         case .saved: "Saved"
         case .discarded: "Unsaved text thrown away"
         case .beforeRestore: "Before a restore"
+        case .deleted: "When it was deleted"
         }
     }
 

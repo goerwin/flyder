@@ -1,4 +1,5 @@
 import AppKit
+import FlyderText
 
 /// `NSTextView` (TextKit 2) engine.
 /// Never read `textView.layoutManager`: on macOS 26+ it silently switches the view to TextKit 1.
