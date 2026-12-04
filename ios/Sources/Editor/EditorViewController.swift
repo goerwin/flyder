@@ -71,12 +71,19 @@ final class EditorViewController: UIViewController, UITextViewDelegate {
 
     private func setUpTextView() {
         let font = UIFont.monospacedSystemFont(ofSize: 15, weight: .regular)
-        let base: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.label]
+        // Lines a whole number of pixels tall, so every line starts on a pixel: code block
+        // bands, drawn line by line, then meet without a faint seam.
+        let pixel = 1 / (view.window?.screen.scale ?? traitCollection.displayScale)
+        let lines = NSMutableParagraphStyle()
+        lines.minimumLineHeight = (font.lineHeight / pixel).rounded(.up) * pixel
+        lines.maximumLineHeight = lines.minimumLineHeight
+        let base: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.label, .paragraphStyle: lines]
         textView.font = font
         textView.textColor = .label
+        textView.attributedText = NSAttributedString(string: document.text, attributes: base)
         textView.typingAttributes = base
-        textView.text = document.text
         textView.delegate = self
+        textView.textLayoutManager?.delegate = self
         textView.accessibilityLabel = "Text"
         // Like the Mac app (F24): what you type is what's saved.
         textView.autocorrectionType = .no
@@ -156,6 +163,13 @@ final class EditorViewController: UIViewController, UITextViewDelegate {
     /// The file's own indentation (tabs, or the most common number of spaces); 2 spaces by default.
     private var indentation: Indentation {
         LineEdits.indentation(in: textView.textStorage.mutableString, defaultSize: 2)
+    }
+}
+
+/// Code blocks get a band behind them and quotes a bar beside them, like on the Mac (F19).
+extension EditorViewController: @MainActor NSTextLayoutManagerDelegate {
+    func textLayoutManager(_ textLayoutManager: NSTextLayoutManager, textLayoutFragmentFor location: NSTextLocation, in textElement: NSTextElement) -> NSTextLayoutFragment {
+        BlockLayoutFragment(for: textElement)
     }
 }
 
