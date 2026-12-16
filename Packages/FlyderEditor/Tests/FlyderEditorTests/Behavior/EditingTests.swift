@@ -14,6 +14,16 @@ final class EditingTests: XCTestCase {
         XCTAssertEqual(caretX("\t|x", highlighting: .plain), caretX("    |x", highlighting: .plain))
     }
 
+    /// Deleting the 100th line narrows the line numbers while the edit is still being processed.
+    func testDeletingALineThatNarrowsTheLineNumbers() {
+        let lines = (1...100).map { "line \($0)" }.joined(separator: "\n")
+        let lastLine = (lines as NSString).range(of: "line 100").location
+        // Tall enough to show every line, and so the caret.
+        let editor = EditorDriver(text: lines, head: lastLine, height: 2500, lineNumbers: true)
+        editor.press("backspace")
+        XCTAssertEqual(editor.state, lines.replacingOccurrences(of: "line 99\nline 100", with: "line 99|line 100"))
+    }
+
     // MARK: Undo
 
     func testEachWordDeleteIsItsOwnUndoStep() {

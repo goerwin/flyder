@@ -689,6 +689,10 @@ final class EditorTextView: NSTextView, EditorActions {
     /// Shows the caret at the selection's moving end while the editor has the keyboard, the full
     /// height of its line, like VS Code (so a selection shows which way it grows), and restarts its blink.
     private func updateCaret() {
+        // Mid-edit (e.g. the line numbers narrow while a deleted line is processed), TextKit
+        // hasn't caught up with the text: asking it for layout reads past the text's end. Every
+        // edit sets the selection once it's done, which places the caret.
+        guard textStorage?.editedMask.isEmpty != false else { return }
         guard isEditable, window?.isKeyWindow == true, window?.firstResponder === self,
               let line = caretRect(at: cursor.head, upstream: cursor.upstream) else {
             caretView.isHidden = true

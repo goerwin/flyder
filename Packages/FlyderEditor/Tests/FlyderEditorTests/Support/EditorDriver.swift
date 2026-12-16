@@ -20,17 +20,18 @@ final class EditorDriver {
     private static let caretColor = NSColor(srgbRed: 1, green: 0, blue: 1, alpha: 1)
 
     /// `wrapColumns`: makes the editor just wide enough for that many characters per line.
-    convenience init(_ marked: String, width: CGFloat = 600, height: CGFloat = 400, wrap: Bool = true, wrapColumns: Int? = nil, highlighting: Highlighting = .plain) {
+    convenience init(_ marked: String, width: CGFloat = 600, height: CGFloat = 400, wrap: Bool = true, wrapColumns: Int? = nil, highlighting: Highlighting = .plain, lineNumbers: Bool = false) {
         let (text, anchor, head) = Self.parse(marked)
-        self.init(text: text, anchor: anchor, head: head, width: width, height: height, wrap: wrap, wrapColumns: wrapColumns, highlighting: highlighting)
+        self.init(text: text, anchor: anchor, head: head, width: width, height: height, wrap: wrap, wrapColumns: wrapColumns, highlighting: highlighting, lineNumbers: lineNumbers)
     }
 
     /// For text that has the marker characters in it: the caret at `head` (and nil `anchor`: no selection).
-    init(text: String, anchor: Int? = nil, head: Int, width: CGFloat = 600, height: CGFloat = 400, wrap: Bool = true, wrapColumns: Int? = nil, highlighting: Highlighting = .plain) {
+    init(text: String, anchor: Int? = nil, head: Int, width: CGFloat = 600, height: CGFloat = 400, wrap: Bool = true, wrapColumns: Int? = nil, highlighting: Highlighting = .plain, lineNumbers: Bool = false) {
         host = OffscreenWindow(engine.view, width: width, height: height)
         var settings = EditorSettings()
         settings.wrap = wrap
         settings.caretColor = Self.caretColor
+        settings.lineNumbers = lineNumbers
         engine.apply(settings)
         engine.highlighting = highlighting
         if let wrapColumns { fit(columns: wrapColumns) }
