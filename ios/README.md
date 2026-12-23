@@ -19,4 +19,4 @@ UI tests start the app with `-FlyderTestFolder` (a folder of test files in the a
 temporary directory), `-FlyderTestRelaunch` or `-FlyderTestReset`, so they never touch real
 files or the saved state. See `Sources/App/LaunchOptions.swift`.
 
-After changing `Artwork/AppIcon.svg`, run `bash ios/scripts/generate-icons.sh`.
+After changing `Artwork/AppIcon.svg`, run `make icons`.

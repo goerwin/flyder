@@ -66,7 +66,9 @@ Cmd+, opens `~/.config/flyder/config.json`. Add only what you want to change; sa
 make run    # rebuild and launch
 make test   # unit tests (app and editor package)
 make e2e    # end-to-end tests (drives the real app)
+make ci     # build and unit tests, as CI does
 make bench  # launch and open speed
+make icons  # render the app icons from their SVGs
 make docs   # regenerate docs/COMMANDS.md and the settings table above
 ```
 

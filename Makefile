@@ -13,10 +13,11 @@ VERSION ?= 0.0.0
 CODE_SIGNING_IDENTITY ?=
 DOTFILES_DIR ?= $(HOME)/Projects/dotfiles
 
-.PHONY: help build run install test test-release e2e bench docs release release-patch release-minor release-major clean ios-build ios-test ios-dev ios-install
+.PHONY: help ci build run install icons test test-release e2e bench docs release release-patch release-minor release-major clean ios-build ios-test ios-dev ios-install
 
 help:
 	@printf '%s\n' \
+		'make ci       Build the app (debug) and run the tests, as CI does' \
 		'make build    Build .build/app/Flyder.app (release)' \
 		'make run      Quit, rebuild (debug), and launch the app' \
 		'make install  Install Flyder.app in /Applications and the flyder CLI' \
@@ -25,6 +26,7 @@ help:
 		'make e2e      Drive the app with real keystrokes (needs Device Control permission)' \
 		'make bench    Build (release) and measure launch and open speed (F1)' \
 		'make docs     Write docs/COMMANDS.md and the README settings table' \
+		'make icons    Render the Mac and iPhone icons from their SVGs' \
 		'make release  Build dist/Flyder-$$VERSION.dmg' \
 		'make release-patch|minor|major  Push the next version tag, which publishes the release' \
 		'make ios-build    Build the iPhone app for the Simulator' \
@@ -34,6 +36,12 @@ help:
 
 build:
 	Scripts/build-app.sh release
+
+# Not the e2e suite: it needs Accessibility and screen recording permissions, which
+# GitHub's machines can't grant.
+ci:
+	Scripts/build-app.sh debug
+	$(MAKE) test
 
 run:
 	Scripts/dev.sh
@@ -83,6 +91,12 @@ bench:
 docs:
 	Scripts/build-app.sh debug
 	Scripts/docs.sh
+
+icons:
+	swift "$(DOTFILES_DIR)/lib/make-icons.swift" Resources/Icon/AppIcon.svg --icns Resources/Icon/AppIcon.icns
+	swift "$(DOTFILES_DIR)/lib/make-icons.swift" ios/Artwork/AppIcon.svg \
+		--ios ios/Resources/Assets.xcassets/AppIcon.appiconset \
+		--png 1024:ios/Resources/Assets.xcassets/Logo.imageset/Logo.png
 
 release:
 	FLYDER_VERSION="$(VERSION)" CODE_SIGNING_IDENTITY="$(CODE_SIGNING_IDENTITY)" Scripts/build-app.sh release
