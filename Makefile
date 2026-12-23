@@ -13,26 +13,7 @@ VERSION ?= 0.0.0
 CODE_SIGNING_IDENTITY ?=
 DOTFILES_DIR ?= $(HOME)/Projects/dotfiles
 
-.PHONY: help ci build run install icons test test-release e2e bench docs release release-patch release-minor release-major clean ios-build ios-test ios-dev ios-install
-
-help:
-	@printf '%s\n' \
-		'make ci       Build the app (debug) and run the tests, as CI does' \
-		'make build    Build .build/app/Flyder.app (release)' \
-		'make run      Quit, rebuild (debug), and launch the app' \
-		'make install  Install Flyder.app in /Applications and the flyder CLI' \
-		'make test     Run the Swift test suites (app and editor)' \
-		'make test-release  Run the tests optimized (checks speed budgets)' \
-		'make e2e      Drive the app with real keystrokes (needs Device Control permission)' \
-		'make bench    Build (release) and measure launch and open speed (F1)' \
-		'make docs     Write docs/COMMANDS.md and the README settings table' \
-		'make icons    Render the Mac and iPhone icons from their SVGs' \
-		'make release  Build dist/Flyder-$$VERSION.dmg' \
-		'make release-patch|minor|major  Push the next version tag, which publishes the release' \
-		'make ios-build    Build the iPhone app for the Simulator' \
-		'make ios-test     Run the iPhone app tests in the Simulator' \
-		'make ios-dev      Build (debug), install and launch the iPhone app in the Simulator' \
-		'make ios-install  Build (release) and install the iPhone app on IOS_DEVICE_UDID'
+.PHONY: ci build run install icons test test-release e2e bench docs release release-patch release-minor release-major clean ios-build ios-test ios-dev ios-install
 
 build:
 	Scripts/build-app.sh release
