@@ -112,12 +112,13 @@ final class EditorViewController: UIViewController, UITextViewDelegate {
         }
     }
 
-    /// The document's text was replaced (a restored version): shown as one undoable change.
+    /// The document's text was replaced (a restored version, a voice note): shown as one
+    /// undoable change of only the part that differs, so the caret stays in its text.
     private func showReplacement() {
         guard document.replacements != shownReplacements else { return }
         shownReplacements = document.replacements
-        let caret = min(textView.selectedRange.location, (document.text as NSString).length)
-        apply(TextEdit(range: NSRange(location: 0, length: textView.textStorage.length), text: document.text, selection: NSRange(location: caret, length: 0)))
+        let change = TextChange(from: textView.text ?? "", to: document.text)
+        apply(TextEdit(range: change.range, text: change.text, selection: NSRange(location: change.moved(textView.selectedRange.location), length: 0)))
     }
 
     // MARK: Typing

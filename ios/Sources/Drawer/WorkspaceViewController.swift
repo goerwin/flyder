@@ -3,14 +3,20 @@ import UIKit
 
 /// The editor first, with the drawer on its left. Dragging from the left edge pulls the drawer
 /// out under the finger; dragging it back or tapping the dimmed editor closes it. The bottom
-/// buttons (drawer, file actions) sit in thumb reach and hide while typing or with the drawer out.
+/// buttons (drawer, voice note, file actions) sit in thumb reach and hide while typing or with the drawer out.
 final class WorkspaceViewController: UIViewController, UIGestureRecognizerDelegate {
     private let model: FolderModel
+    private let voice: VoiceNotesModel
     private let navigation = UINavigationController()
     private let dim = UIView()
     private var drawer: UIHostingController<DrawerView>!
     private let filesButton = UIButton(configuration: .glass())
+    private let micButton = UIButton(configuration: .glass())
     private let moreButton = UIButton(configuration: .glass())
+    private var recordingSheet: UIViewController?
+    private var noticeBar: UIHostingController<NoticeBar>?
+    private var noticeTimeout: Task<Void, Never>?
+    private var hasAppeared = false
     private let edgePan = UIScreenEdgePanGestureRecognizer()
     private let closePan = UIPanGestureRecognizer()
 
@@ -23,8 +29,9 @@ final class WorkspaceViewController: UIViewController, UIGestureRecognizerDelega
     private var isTyping = false
     private var shownFile: FolderModel.OpenFile?
 
-    init(model: FolderModel) {
+    init(model: FolderModel, voice: VoiceNotesModel) {
         self.model = model
+        self.voice = voice
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -49,9 +56,15 @@ final class WorkspaceViewController: UIViewController, UIGestureRecognizerDelega
         dim.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(closeDrawer)))
         view.addSubview(dim)
 
-        drawer = UIHostingController(rootView: DrawerView(model: model, close: { [weak self] in self?.closeDrawer() }, showDeleted: { [weak self] in
+        drawer = UIHostingController(rootView: DrawerView(model: model, voice: voice, close: { [weak self] in self?.closeDrawer() }, showDeleted: { [weak self] in
             self?.closeDrawer()
             self?.presentSheet(RecentlyDeletedView(model: self!.model) { [weak self] in self?.dismiss(animated: true) })
+        }, showRecordings: { [weak self] in
+            self?.closeDrawer()
+            self?.showRecordings()
+        }, showSettings: { [weak self] in
+            self?.closeDrawer()
+            self?.showSettings()
         }))
         drawer.view.accessibilityIdentifier = "Drawer"
         drawer.view.accessibilityElementsHidden = true
@@ -72,6 +85,15 @@ final class WorkspaceViewController: UIViewController, UIGestureRecognizerDelega
 
         trackChanges { [weak self] in self?.showFile() }
         trackChanges { [weak self] in self?.askAboutConflict() }
+    }
+
+    /// The app may open while a recording started from Control Center goes on, or just after.
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        guard !hasAppeared else { return }
+        hasAppeared = true
+        trackChanges { [weak self] in self?.showRecording() }
+        trackChanges { [weak self] in self?.showNotice() }
     }
 
     override func viewDidLayoutSubviews() {
@@ -106,7 +128,7 @@ final class WorkspaceViewController: UIViewController, UIGestureRecognizerDelega
     // MARK: Buttons
 
     private func setUpButtons() {
-        for (button, symbol, label) in [(filesButton, "sidebar.leading", "Files"), (moreButton, "ellipsis", "More")] {
+        for (button, symbol, label) in [(filesButton, "sidebar.leading", "Files"), (micButton, "mic", "Voice Note"), (moreButton, "ellipsis", "More")] {
             button.configuration?.image = UIImage(systemName: symbol)
             button.accessibilityLabel = label
             button.translatesAutoresizingMaskIntoConstraints = false
@@ -118,8 +140,10 @@ final class WorkspaceViewController: UIViewController, UIGestureRecognizerDelega
             ])
         }
         filesButton.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16).isActive = true
+        micButton.centerXAnchor.constraint(equalTo: view.centerXAnchor).isActive = true
         moreButton.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16).isActive = true
         filesButton.addAction(UIAction { [weak self] _ in self?.openDrawer() }, for: .primaryActionTriggered)
+        micButton.addAction(UIAction { [weak self] _ in Task { await self?.voice.start() } }, for: .primaryActionTriggered)
         moreButton.addAction(UIAction { [weak self] _ in self?.showFileActions() }, for: .primaryActionTriggered)
     }
 
@@ -132,13 +156,114 @@ final class WorkspaceViewController: UIViewController, UIGestureRecognizerDelega
     private func updateButtons() {
         let hidden = isTyping || isDrawerOpen
         UIView.animate(withDuration: 0.2) {
-            for button in [self.filesButton, self.moreButton] {
+            for button in [self.filesButton, self.micButton, self.moreButton] {
                 button.alpha = hidden ? 0 : 1
                 button.transform = hidden ? CGAffineTransform(translationX: 0, y: 20) : .identity
             }
         }
         filesButton.isUserInteractionEnabled = !hidden
+        micButton.isUserInteractionEnabled = !hidden
         moreButton.isUserInteractionEnabled = !hidden
+    }
+
+    // MARK: Voice notes
+
+    private func showRecording() {
+        if voice.live != nil, recordingSheet == nil {
+            view.endEditing(true)
+            let sheet = UIHostingController(rootView: RecordingSheet(voice: voice))
+            sheet.isModalInPresentation = true
+            sheet.overrideUserInterfaceStyle = .dark
+            sheet.sheetPresentationController?.detents = [.custom { _ in RecordingSheet.height }]
+            recordingSheet = sheet
+            presentOnTop(sheet)
+        } else if voice.live == nil, let sheet = recordingSheet {
+            recordingSheet = nil
+            sheet.presentingViewController?.dismiss(animated: true)
+        }
+    }
+
+    private func showNotice() {
+        let notice = voice.notice
+        noticeTimeout?.cancel()
+        noticeBar?.willMove(toParent: nil)
+        noticeBar?.view.removeFromSuperview()
+        noticeBar?.removeFromParent()
+        noticeBar = nil
+        guard let notice else { return }
+        if notice == .needsNote {
+            voice.dismissNotice()
+            let prompt = UIHostingController(rootView: NotePrompt(voice: voice) { [weak self] in self?.dismiss(animated: true) })
+            // UIKit doesn't read the detents SwiftUI sheets set. A detent leaves out the bottom safe area.
+            let (width, bottom) = (view.bounds.width, view.safeAreaInsets.bottom)
+            prompt.sheetPresentationController?.detents = [.custom { [weak prompt] _ in
+                prompt.map { $0.sizeThatFits(in: CGSize(width: width, height: .infinity)).height - bottom }
+            }]
+            prompt.sheetPresentationController?.prefersGrabberVisible = true
+            return presentOnTop(prompt)
+        }
+        let bar = UIHostingController(rootView: NoticeBar(result: notice.result, actions: actions(for: notice)) { [weak self] in self?.perform($0) })
+        bar.view.backgroundColor = .clear
+        bar.sizingOptions = .intrinsicContentSize
+        bar.view.translatesAutoresizingMaskIntoConstraints = false
+        addChild(bar)
+        view.insertSubview(bar.view, belowSubview: dim)
+        NSLayoutConstraint.activate([
+            bar.view.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            bar.view.widthAnchor.constraint(equalTo: view.widthAnchor, constant: -32),
+            bar.view.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor, constant: -68),
+        ])
+        bar.didMove(toParent: self)
+        noticeBar = bar
+        UIAccessibility.post(notification: .announcement, argument: notice.summary)
+        noticeTimeout = Task { [weak self] in
+            // Longer for VoiceOver, which needs time to get to the buttons.
+            try? await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 20 : 6))
+            if !Task.isCancelled { self?.voice.dismissNotice() }
+        }
+    }
+
+    private func actions(for notice: VoiceNotesModel.Notice) -> [NoticeBar.Action] {
+        switch notice {
+        // Flyder only opens files of its folder.
+        case .saved(let id, let note): [.undo(id)] + (model.path(of: note).map { [.open($0)] } ?? [])
+        case .nothingHeard, .notTranscribed, .notSaved: [.recordings]
+        case .waitingForSpeech, .microphoneOff: [.settings]
+        case .needsNote, .couldNotRecord: []
+        }
+    }
+
+    private func perform(_ action: NoticeBar.Action) {
+        voice.dismissNotice()
+        switch action {
+        case .undo(let id): Task { await voice.undo(id) }
+        case .open(let note): Task { await model.openFile(note) }
+        case .recordings: showRecordings()
+        case .settings: showSettings()
+        }
+    }
+
+    private func showRecordings() {
+        presentOnTop(sheet(RecordingsView(voice: voice) { [weak self] in self?.dismiss(animated: true) }))
+    }
+
+    private func showSettings() {
+        presentOnTop(sheet(SettingsView(voice: voice) { [weak self] in self?.dismiss(animated: true) }))
+    }
+
+    /// Over whatever is on screen: a recording can start and end at any moment.
+    private func presentOnTop(_ controller: UIViewController) {
+        var top: UIViewController = self
+        while let next = top.presentedViewController {
+            if next.isBeingDismissed, let transition = next.transitionCoordinator {
+                transition.animate(alongsideTransition: nil) { [weak self] _ in
+                    DispatchQueue.main.async { self?.presentOnTop(controller) }
+                }
+                return
+            }
+            top = next
+        }
+        top.present(controller, animated: true)
     }
 
     // MARK: Drawer
@@ -247,10 +372,14 @@ final class WorkspaceViewController: UIViewController, UIGestureRecognizerDelega
 
     /// A SwiftUI sheet that opens halfway and pulls up to full height.
     private func presentSheet(_ content: some View) {
+        present(sheet(content), animated: true)
+    }
+
+    private func sheet(_ content: some View) -> UIViewController {
         let sheet = UIHostingController(rootView: content)
         sheet.sheetPresentationController?.detents = [.medium(), .large()]
         sheet.sheetPresentationController?.prefersGrabberVisible = true
-        present(sheet, animated: true)
+        return sheet
     }
 
     private func askNewName(for path: String) {
@@ -319,7 +448,8 @@ private extension UIView {
 /// The workspace in SwiftUI's root view.
 struct WorkspaceView: UIViewControllerRepresentable {
     let model: FolderModel
+    let voice: VoiceNotesModel
 
-    func makeUIViewController(context: Context) -> WorkspaceViewController { WorkspaceViewController(model: model) }
+    func makeUIViewController(context: Context) -> WorkspaceViewController { WorkspaceViewController(model: model, voice: voice) }
     func updateUIViewController(_ controller: WorkspaceViewController, context: Context) {}
 }

@@ -65,7 +65,7 @@ final class FolderModel {
     }
 
     private var state: SavedState
-    private let bookmarks: FolderBookmarks
+    private let bookmarks: Bookmarks
     private let memory: StateMemory
     private let connect: (URL) -> FolderAccess
     private let history: HistoryWriter
@@ -77,7 +77,7 @@ final class FolderModel {
 
     /// - Parameter autosavePause: how long an edited file waits after the last edit to save.
     init(
-        bookmarks: FolderBookmarks, memory: StateMemory, connect: @escaping (URL) -> FolderAccess, history: HistoryWriter,
+        bookmarks: Bookmarks, memory: StateMemory, connect: @escaping (URL) -> FolderAccess, history: HistoryWriter,
         autosavePause: @escaping () async throws -> Void = { try await Task.sleep(for: .seconds(1)) }
     ) {
         self.bookmarks = bookmarks
@@ -92,6 +92,7 @@ final class FolderModel {
 
     /// Opens the folder and file from the last launch, or shows onboarding.
     func launch() async {
+        findVoiceNote()
         guard let saved = state.folderBookmark else {
             screen = .onboarding(message: nil)
             return
@@ -117,8 +118,8 @@ final class FolderModel {
             return
         }
         await flush()
-        // Another folder: nothing of the old one applies.
-        state = SavedState(folderBookmark: bookmark)
+        // Another folder: nothing of the old one applies. The default note can be anywhere.
+        state = SavedState(folderBookmark: bookmark, voiceNoteBookmark: state.voiceNoteBookmark)
         await open(folder, restoring: false)
     }
 
@@ -165,6 +166,7 @@ final class FolderModel {
     }
 
     func refresh() async {
+        findVoiceNote()
         guard let access, let listing = try? await access.list() else { return }
         show(listing)
     }
@@ -209,10 +211,17 @@ final class FolderModel {
     private func session(_ path: String, _ file: TextFile) -> DocumentSession {
         let (access, history, key) = (access, history, historyKey(path))
         return DocumentSession(path: path, file: file, save: { file, previous in
-            try await access?.write(file, to: path)
-            if !previous.isEmpty { history.record(previous, of: key, reason: .original) }
-            history.record(file.text, of: key, reason: .saved)
+            guard let access else { return }
+            try await Self.write(file, over: previous, to: path, access, history, key)
         }, pause: autosavePause)
+    }
+
+    private static func write(
+        _ file: TextFile, over previous: String, to path: String, _ access: FolderAccess, _ history: HistoryWriter, _ key: String
+    ) async throws {
+        try await access.write(file, to: path)
+        if !previous.isEmpty { history.record(previous, of: key, reason: .original) }
+        history.record(file.text, of: key, reason: .saved)
     }
 
     /// History is kept by the file's full path, like on the Mac.
@@ -245,14 +254,103 @@ final class FolderModel {
         guard newPath != current.path else { return }
         await flush()
         try await access.move(current.path, to: newPath)
-        history.moved(historyKey(current.path), to: historyKey(newPath))
-        state.recent = RecentItems(paths: state.recent.paths.map { $0 == current.path ? newPath : $0 })
+        followMove(of: current.path, to: newPath)
         await refresh()
         let result = await Self.read(newPath, from: access)
         show(newPath, content: result, caret: state.caret, scroll: state.scroll)
     }
 
+    /// What's kept about a file goes with it to its new path.
+    private func followMove(of path: String, to newPath: String) {
+        history.moved(historyKey(path), to: historyKey(newPath))
+        state.recent = RecentItems(paths: state.recent.paths.map { $0 == path ? newPath : $0 })
+        if let folder, voiceNote?.path(in: folder) == path { try? keepVoiceNote(folder.appending(path: newPath)) }
+    }
+
     func url(of path: String) -> URL? { access?.url(of: path) }
+
+    /// The path in the open folder. Nil when the file is somewhere else.
+    func path(of file: URL) -> String? { folder.flatMap(file.path(in:)) }
+
+    // MARK: The default note
+
+    /// Where voice notes go: any text file, in the open folder or not. Nil when there's none
+    /// yet, or it's gone.
+    private(set) var voiceNote: URL?
+
+    /// - Parameter note: picked by the user. Throws when it can't be read as text.
+    func setVoiceNote(_ note: URL) async throws {
+        bookmarks.startAccess(to: note)
+        defer { bookmarks.stopAccess(to: note) }
+        _ = try await connect(note.deletingLastPathComponent()).read(note.lastPathComponent)
+        try keepVoiceNote(note)
+        await refresh()
+    }
+
+    private func keepVoiceNote(_ note: URL) throws {
+        let bookmark = try bookmarks.bookmark(for: note)
+        state.voiceNoteBookmark = bookmark
+        save()
+        // A resolved bookmark has its own access, also after the folder it's in is closed.
+        useVoiceNote((try? bookmarks.resolve(bookmark))?.url ?? note)
+    }
+
+    /// Also after each save: it puts a new file in place of the old one, and the bookmark must
+    /// be made again to keep finding it.
+    private func findVoiceNote() {
+        guard let saved = state.voiceNoteBookmark else { return }
+        guard let (note, isStale) = try? bookmarks.resolve(saved) else {
+            // Only works if there's still a file.
+            if let voiceNote, (try? keepVoiceNote(voiceNote)) != nil { return }
+            return useVoiceNote(nil)
+        }
+        // Deleted in Files: bookmarks follow it there.
+        guard !note.pathComponents.contains(".Trash") else { return useVoiceNote(nil) }
+        useVoiceNote(note)
+        if isStale { try? keepVoiceNote(note) }
+    }
+
+    private func useVoiceNote(_ note: URL?) {
+        guard note != voiceNote else { return }
+        if let note { bookmarks.startAccess(to: note) }
+        if let voiceNote { bookmarks.stopAccess(to: voiceNote) }
+        voiceNote = note
+    }
+
+    /// Changes the text of a note in the open folder, or of the default note, keeping its
+    /// versions like any save. When `change` returns nil the file stays as it is, and the
+    /// result is false.
+    func edit(_ note: URL, _ change: (String) -> String?) async throws -> Bool {
+        defer { findVoiceNote() }
+        if let access, let path = path(of: note) { return try await edit(path, in: access, historyKey(path), change) }
+        guard note == voiceNote else { throw CocoaError(.fileNoSuchFile) }
+        return try await edit(note.lastPathComponent, in: connect(note.deletingLastPathComponent()), note.path, change)
+    }
+
+    private func edit(_ path: String, in access: FolderAccess, _ key: String, _ change: (String) -> String?) async throws -> Bool {
+        let isOpen = { key == self.file.map { self.historyKey($0.path) } }
+        if isOpen(), let document = file?.document {
+            await checkOpenFile()
+            // Which text to keep isn't decided yet.
+            guard conflict == nil else { throw CocoaError(.fileWriteUnknown) }
+            let before = document.text
+            guard let after = change(before) else { return false }
+            await document.replace(with: after)
+            if case .failed = document.status {
+                if document.text == after { await document.replace(with: before) }
+                throw CocoaError(.fileWriteUnknown)
+            }
+            return true
+        }
+        let current = try await access.read(path)
+        guard let text = change(current.text) else { return false }
+        var next = current
+        next.text = text
+        try await Self.write(next, over: current.text, to: path, access, history, key)
+        // Opened meanwhile, maybe with the old text.
+        if isOpen() { await checkOpenFile() }
+        return true
+    }
 
     // MARK: Changes from elsewhere
 
@@ -263,8 +361,7 @@ final class FolderModel {
             await checkOpenFile()
         case .moved(let newPath?):
             guard newPath != path, let access else { return }
-            history.moved(historyKey(path), to: historyKey(newPath))
-            state.recent = RecentItems(paths: state.recent.paths.map { $0 == path ? newPath : $0 })
+            followMove(of: path, to: newPath)
             let text = file?.document?.text
             await refresh()
             let result = await Self.read(newPath, from: access)
@@ -440,6 +537,7 @@ final class FolderModel {
     func flush() async {
         save()
         await file?.document?.flush()
+        findVoiceNote()
     }
 
     private func save() {

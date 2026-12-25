@@ -14,7 +14,7 @@ Handoff for the agent building the iPhone app. Read [AGENTS.md](../AGENTS.md) fi
 | Devices | iPhone only, iOS 26+, portrait first. |
 | Editing | Full editing, not a viewer. |
 | Navigation | Editor first. A drawer from the left holds the folder tree, Recent files and a filter. Dragging from the left edge opens it, following the finger. No search button at the top right. |
-| Thumb reach | Every control sits near the bottom: the drawer button bottom-left, file actions (•••) bottom-right, and the drawer's filter / new note / change folder in its bottom row. Short lists are anchored to the bottom. Gestures over top buttons. |
+| Thumb reach | Every control sits near the bottom: the drawer button bottom-left, voice notes in the middle, file actions (•••) bottom-right, and the drawer's filter / new note / change folder / settings in its bottom row. Short lists are anchored to the bottom. Gestures over top buttons. |
 | State | The app reopens on the last file, at the same caret and scroll, after being closed or killed. |
 | Saving | Auto-save to the real file about 1 s after typing stops, and right away when the app goes to the background. No Save/Cancel buttons. A small "Editing" / "Saved" mark under the title. |
 | History | Local version history for 7 days, in the app's own storage (never in the synced folder), with the same rules as the Mac app (see "History" below). "Revert to opened version" and "Recently Deleted" (7 days). |
@@ -53,7 +53,11 @@ ios/
     Editor/                   #   UITextView (TextKit 2) editor, keyboard bar, auto-save
     Drawer/                   #   drawer container + edge pan, tree, Recent, filter, bottom row
     History/                  #   History sheet, Revert, Recently Deleted
+    VoiceNotes/               #   recording, speech to text, Recordings
+    Settings/                 #   default note, microphone, languages
     UI/                       #   shared presentational views (glass buttons, action sheet, toast)
+  Shared/                     # what the app and its widget extension both use
+  Widgets/                    # widget extension: Control Center control, Live Activity
   Tests/                      # unit tests (mirror the feature folders; fakes in Support/)
   UITests/                    # XCUITest, finds elements by accessibility label
   scripts/                    # install, dev-app and Simulator scripts, like Daylier's
@@ -110,7 +114,7 @@ Each phase ends with the Mac suite still green (`make test`, and `make e2e` when
    - The editor's own bottom buttons hide while it's open.
 2. Drawer contents:
    - The folder name at the top. Below it, the tree (folders expand in place, the current file highlighted by background color only), then Recent (3 files, not the current one) closest to the thumb.
-   - The bottom row: Filter (fuzzy across the folder with `FileFinder`, matched letters highlighted), New note (in the current file's folder, then the editor gets focus), Change folder.
+   - The bottom row: Filter (fuzzy across the folder with `FileFinder`, matched letters highlighted), New note (in the current file's folder, then the editor gets focus), Change folder, Settings.
 3. Restore state:
    - Saved as JSON in Application Support whenever it changes (debounced) and on background: folder bookmark, current file, caret, scroll, expanded folders, Recent (`RecentItems`).
    - On launch, the last file's text shows as early as possible.
@@ -161,16 +165,23 @@ Same rules as the Mac app (`docs/FEATURES.md` F36), through `VersionHistory` wit
 - Share sheet / "Open in Flyder" from other apps.
 - Syncing history between devices.
 
-## Next features (roadmap)
+## Voice notes
 
-### Dictation button (next)
-- A floating mic button above the ••• button. Tap it and talk: the words are added to the open file, at its top or bottom (a setting, bottom by default). Tap again to stop.
-- Speech engine: Apple's `SpeechAnalyzer` + `SpeechTranscriber` (iOS 26). On device, offline once its language model is downloaded, free, and made for long dictation. Apple Intelligence's Foundation Models work on text, not speech, so they don't do this part. If accuracy isn't good enough, WhisperKit (Whisper on device) is the fallback to try; cloud services are out (privacy, cost).
-- Behind a port (`Transcriber`), so tests use a fake that "hears" fixed text.
-- The appended text goes through the editor (undoable, saved like typing, kept in History).
-- Asks for microphone and speech permission the first time.
+Talk, and the text goes to one **default note**. Code in `ios/Sources/VoiceNotes`, with the widget extension in `ios/Widgets`.
 
-### Control Center button (later)
-- A Control Center control (WidgetKit `ControlWidget` + an App Intent) that opens Flyder and starts dictating into a chosen default file.
-- Needs a setting for that file; without it, the control opens the app and asks for one.
-- Check first: what a free developer account allows for the widget extension it needs.
+- **Start and stop:** the mic button at the bottom center (a sheet shows the words as they are heard), or without opening Flyder: a Control Center control, the Action button, Siri and Shortcuts. A Live Activity shows the time and buttons to save or discard, and says where the text went. Discarding there can't ask to be sure, so recordings over 10 s keep their audio in Recordings. iOS only allows recording in the background while it shows.
+- **The entry:** `# 2026/12/24 - 15:55`, a blank line, and the text, at the top of the note. The open file stays open. Undo takes the text out again.
+- **Speech to text:** on device, offline once downloaded. Settings has a choice of engine, and each recording says which one wrote it.
+  - **Apple** (`SpeechAnalyzer`, the default): English and Spanish listen at the same time, and the surer one wins. It always writes the words shown while recording, and steps in when Parakeet isn't downloaded or fails.
+  - **Parakeet Ultra** (through [FluidAudio](https://github.com/FluidInference/FluidAudio), 630 MB from Hugging Face): fewer mistakes, and mixes languages in one note. On 60 FLEURS recordings per language it got 3.8% of Spanish words wrong (Apple 5.1%) and 4.8% of English ones (Apple 9.0%). It runs on the processor only: iOS keeps background apps off the GPU, and since iOS 27 off the Neural Engine without an entitlement. An hour of audio took 28 s on an M1 Pro.
+  - Whisper was left out: large-v3-turbo made about as many mistakes as Parakeet, and was over 20 times slower on the processor.
+- **Long recordings:** iOS gives a background app about 30 s to finish. When that isn't enough, the Live Activity says "Tap to finish saving", and the text is saved once Flyder opens.
+- **Default note:** any text file, picked or made with the system's file sheet, in the open folder or not (kept as a bookmark). It stays when another folder is opened, and renaming it is followed. "Open" only shows for files of the open folder.
+- **No default note** (or it's gone): the recording waits, and Flyder asks for one.
+- **No words or a failure:** nothing goes in the note, and Recordings says so.
+- **Audio:** in the app's own storage for 30 days, as plain AAC, which still opens when the app was killed while recording. The next launch finishes what was left halfway.
+- **Recordings** (drawer): tap one for its whole text, play (a ring shows how far it is), share, transcribe again (with Apple's, in a chosen language), delete. Transcribing again replaces the entry, unless it was edited.
+- **Settings** (drawer): default note, microphone permission, the speech to text engine, and the state of each download.
+- A recording stops and saves by itself after an hour, or when a call comes in.
+- **Look:** the app icon, colors and save button in `ios/Shared/VoiceNoteStyle.swift`, the same in the app, on the Lock Screen and in the Dynamic Island.
+- UI tests have no microphone: `FLYDER_TEST_SPEECH` is what they "hear" (`ScriptedVoice.swift`).
