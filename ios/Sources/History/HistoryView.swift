@@ -12,18 +12,21 @@ struct HistoryView: View {
         NavigationStack {
             List {
                 ForEach(days, id: \.title) { day in
-                    Section(day.title) {
+                    Section {
                         ForEach(day.versions) { version in
-                            NavigationLink(value: version.id) { VersionRow(version: version) }
+                            NavigationLink(value: version.id) { VersionRow(version: version) }.solidRows()
                         }
+                    } header: {
+                        Text(day.title).foregroundStyle(Color.quiet)
                     }
                 }
             }
             .overlay {
                 if versions.isEmpty {
-                    ContentUnavailableView("No Other Versions", systemImage: "clock", description: Text("Versions show up here as you edit, for 7 days."))
+                    ContentUnavailableView("No Other Versions", systemImage: "clock", description: Text("Versions show up here as you edit, for 7 days.").foregroundStyle(Color.quiet))
                 }
             }
+            .solidSheet()
             .navigationTitle("History")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", action: close) } }
@@ -61,11 +64,11 @@ private struct VersionRow: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(version.version.date.formatted(date: .omitted, time: .shortened))
-                Text(version.version.reason.label).font(.footnote).foregroundStyle(.secondary)
+                Text(version.version.reason.label).font(.footnote).foregroundStyle(Color.quiet)
             }
             Spacer()
-            Text("+\(version.changes.added)").foregroundStyle(.green)
-            Text("−\(version.changes.removed)").foregroundStyle(.red)
+            Text("+\(version.changes.added)").foregroundStyle(Color.positive)
+            Text("−\(version.changes.removed)").foregroundStyle(Color.negative)
         }
         .font(.body.monospacedDigit())
     }
@@ -88,14 +91,16 @@ struct VersionPreview: View {
             }
             .padding(.vertical, 8)
         }
+        .solidSheet()
         .navigationTitle(title)
-        .navigationSubtitle(detail)
+        .quietSubtitle(detail)
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
             Button(action: restore) {
                 Text(action).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .tint(.violet)
             .controlSize(.large)
             .padding()
         }
@@ -108,11 +113,11 @@ private struct DiffLine: View {
     var body: some View {
         let (mark, color): (String, Color?) = switch line.kind {
         case .kept: (" ", nil)
-        case .added: ("+", .green)
-        case .removed: ("−", .red)
+        case .added: ("+", .positive)
+        case .removed: ("−", .negative)
         }
         HStack(alignment: .top, spacing: 6) {
-            Text(mark).foregroundStyle(color ?? .secondary)
+            Text(mark).foregroundStyle(color ?? .quiet)
             Text(String(line.text)).frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(.system(size: 13, design: .monospaced))

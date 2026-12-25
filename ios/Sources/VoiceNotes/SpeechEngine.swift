@@ -26,11 +26,18 @@ enum SpeechModel: Hashable, Sendable {
 /// The user's choices about voice notes (port).
 protocol VoiceSettings: AnyObject {
     var speechEngine: SpeechEngine { get set }
+    /// The longest voice note that gets its text with Flyder closed, in minutes.
+    var backgroundMinutes: Int { get set }
 }
 
 extension UserDefaults: VoiceSettings {
     var speechEngine: SpeechEngine {
         get { string(forKey: "speechEngine").flatMap(SpeechEngine.init) ?? .apple }
         set { set(newValue.rawValue, forKey: "speechEngine") }
+    }
+
+    var backgroundMinutes: Int {
+        get { object(forKey: "backgroundMinutes") as? Int ?? VoiceNotesModel.backgroundMinutesChoices[0] }
+        set { set(newValue, forKey: "backgroundMinutes") }
     }
 }

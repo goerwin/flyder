@@ -48,6 +48,7 @@ final class RecordingActivity: RecordingIndicator {
     }
 
     func waiting(_ result: VoiceNoteActivity.Result) async {
+        stopHearing()
         guard let id else { return }
         await Self.find(id)?.update(Self.content(.done(result)), alertConfiguration: Self.alert(result))
     }

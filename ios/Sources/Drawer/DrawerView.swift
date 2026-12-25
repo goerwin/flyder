@@ -41,7 +41,7 @@ struct DrawerView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(model.folder?.lastPathComponent ?? "").font(.title2.bold()).lineLimit(1)
-            if let place { Text(place).font(.footnote).foregroundStyle(.secondary) }
+            if let place { Text(place).font(.footnote).foregroundStyle(Color.quiet) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
@@ -70,7 +70,7 @@ struct DrawerView: View {
             }
         }
         if !model.recent.isEmpty {
-            Text("Recent").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+            Text("Recent").font(.footnote.weight(.semibold)).foregroundStyle(Color.quiet)
                 .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 4)
                 .accessibilityAddTraits(.isHeader)
             ForEach(model.recent, id: \.self) { path in
@@ -100,7 +100,7 @@ struct DrawerView: View {
     @ViewBuilder private var matches: some View {
         let found = model.filter(query)
         if found.isEmpty {
-            Text("No files match").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding()
+            Text("No files match").foregroundStyle(Color.quiet).frame(maxWidth: .infinity).padding()
         }
         ForEach(found, id: \.path) { match in
             DrawerRow(name: highlighted(match), symbol: "doc.text", isCurrent: match.path == model.file?.path) { open(match.path) }
@@ -131,8 +131,8 @@ struct DrawerView: View {
     private var bottomRow: some View {
         HStack(spacing: 8) {
             HStack {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Filter", text: $query)
+                Image(systemName: "magnifyingglass").foregroundStyle(Color.quiet)
+                TextField("Filter", text: $query, prompt: Text("Filter").foregroundStyle(Color.quiet))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .submitLabel(.go)
@@ -195,7 +195,7 @@ private struct DrawerRow: View {
                 Image(systemName: symbol).foregroundStyle(Color.accentColor).frame(width: 22)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(name).lineLimit(1)
-                    if let detail, !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
+                    if let detail, !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(Color.quiet).lineLimit(1) }
                 }
                 Spacer(minLength: 0)
             }

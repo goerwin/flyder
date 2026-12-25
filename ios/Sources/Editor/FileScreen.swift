@@ -44,13 +44,16 @@ final class FileScreen: UIViewController {
         case .editing: "Editing"
         case .failed: "Not saved"
         }
-        navigationItem.subtitle = folder.isEmpty ? status : "\(folder) · \(status)"
+        var subtitle = AttributedString(folder.isEmpty ? status : "\(folder) · \(status)")
+        subtitle.uiKit.foregroundColor = .quiet
+        navigationItem.attributedSubtitle = subtitle
     }
 
     private func show(message: String, detail: String, symbol: String) {
         var configuration = UIContentUnavailableConfiguration.empty()
         configuration.text = message
         configuration.secondaryText = detail
+        configuration.secondaryTextProperties.color = .quiet
         configuration.image = UIImage(systemName: symbol)
         contentUnavailableConfiguration = configuration
     }
@@ -58,6 +61,7 @@ final class FileScreen: UIViewController {
     private func show(loading: String) {
         var configuration = UIContentUnavailableConfiguration.loading()
         configuration.text = loading
+        configuration.textProperties.color = .quiet
         contentUnavailableConfiguration = configuration
     }
 }

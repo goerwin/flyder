@@ -75,10 +75,9 @@ final class FolderUITests: XCTestCase {
         XCTAssertTrue(title("plan.md").waitForExistence(timeout: 5))
         XCTAssertEqual(text.value as? String, "# Plan")
 
-        // A drag from the left edge pulls the drawer out; a tap on the dimmed editor closes it.
-        // iOS only takes it as an edge drag from the very first point.
-        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
-        edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
+        // A drag to the right pulls the drawer out; a tap on the dimmed editor closes it.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)))
         XCTAssertTrue(app.buttons["New Note"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.buttons["New Note"].isHittable)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()

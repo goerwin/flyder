@@ -5,7 +5,11 @@ import Foundation
 struct VoiceNoteActivity: ActivityAttributes {
     /// What came of it, in a few words.
     struct Result: Codable, Hashable {
-        enum Kind: Codable { case saved, needsNote, discarded, problem }
+        enum Kind: Codable {
+            case saving, saved, discarded, problem
+            /// It goes on once Flyder opens.
+            case needsTap
+        }
 
         let text: String
         let kind: Kind

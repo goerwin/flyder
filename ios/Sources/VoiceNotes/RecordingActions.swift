@@ -49,9 +49,14 @@ struct RecordingStatus: View {
 
     var body: some View {
         if voice.busy.contains(recording.id) {
-            Text("Transcribing...").font(.footnote).foregroundStyle(Color.secondary)
+            Text("Transcribing...").font(.footnote).foregroundStyle(Color.quiet)
         } else if let problem = recording.problem {
-            Label(problem, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(.orange)
+            // A label in a list leaves a wide gap after its icon.
+            HStack(spacing: 4) {
+                Image(systemName: "exclamationmark.circle").accessibilityHidden(true)
+                Text(problem)
+            }
+            .font(.footnote).foregroundStyle(Color.caution)
         }
     }
 }

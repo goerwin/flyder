@@ -30,7 +30,7 @@ struct RecordingDetail: View {
         }
         .scrollEdgeEffectStyle(.hard, for: .bottom)
         .navigationTitle(recording.date.formatted(date: .abbreviated, time: .shortened))
-        .navigationSubtitle([recording.length, recording.engine?.name].compactMap(\.self).joined(separator: " · "))
+        .quietSubtitle([recording.length, recording.engine?.name].compactMap(\.self).joined(separator: " · "))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .bottomBar) {
