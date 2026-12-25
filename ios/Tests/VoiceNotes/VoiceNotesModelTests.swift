@@ -400,6 +400,35 @@ final class VoiceNotesModelTests: XCTestCase {
         XCTAssertFalse(indicator.isShown)
     }
 
+    func testARecordingMadeWhileAnotherIsBeingSavedWaitsItsTurnAndKeepsItsCard() async throws {
+        let gates = [Gate(), Gate()]
+        var turn = 0
+        let model = await makeModel(folderReady: {
+            turn += 1
+            await gates[turn - 1].wait()
+        })
+        await model.start()
+        let first = Task { await model.stop() }
+        await settle()
+        let firstEntry = entry("Hola")
+        date += 60
+        await model.start()
+        XCTAssertNotNil(model.live, "doesn't wait to record")
+        let second = Task { await model.stop() }
+        await settle()
+
+        gates[0].open()
+        await first.value
+        XCTAssertEqual(disk.text("inbox.md"), firstEntry + "\n\nolder")
+        XCTAssertTrue(indicator.isShown, "still saving the second one")
+        XCTAssertNil(indicator.result)
+
+        gates[1].open()
+        await second.value
+        XCTAssertEqual(disk.text("inbox.md"), entry("Hola") + "\n\n" + firstEntry + "\n\nolder")
+        XCTAssertEqual(indicator.result?.kind, .saved)
+    }
+
     // MARK: Not recording
 
     func testARecordingThatCantStartLeavesNothing() async {
