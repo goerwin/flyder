@@ -60,6 +60,8 @@ final class VoiceNotesModel {
 
     /// Starting or stopping takes a moment; taps meanwhile are ignored.
     private var isSwitching = false
+    /// The recording the indicator shows, which is the latest one. Earlier ones may still be saving.
+    private var indicated: UUID?
     private var limitTask: Task<Void, Never>?
     /// Transcribing and writing, one at a time.
     private var work: Task<Void, Never>?
@@ -109,6 +111,7 @@ final class VoiceNotesModel {
             return
         }
         let recording = VoiceRecording(id: UUID(), date: now())
+        indicated = recording.id
         do {
             try indicator.start(at: recording.date)
             try await recorder.start(writingTo: store.audio(of: recording.id)) { [weak self] in self?.handle($0, of: recording.id) }
@@ -132,7 +135,7 @@ final class VoiceNotesModel {
         guard let id = live?.id, !isSwitching else { return }
         // A long recording can take longer. It goes on when the app opens.
         let sleep = stayAwake { [weak self] in
-            guard let self, live == nil else { return }
+            guard let self, indicated == id else { return }
             await indicator.waiting(.init(text: "Tap to finish saving", kind: .problem))
         }
         defer { sleep() }
@@ -142,8 +145,7 @@ final class VoiceNotesModel {
         // Not `notice`: the app may show it, and clear it, before this goes on.
         var outcome: Notice?
         await serially { [self] in outcome = await finishIfPending(id) }
-        // Another recording may have started meanwhile: the indicator is its own now.
-        if live == nil { indicator.end(result: outcome?.result) }
+        if indicated == id { indicator.end(result: outcome?.result) }
     }
 
     /// Stops and throws the recording away.
