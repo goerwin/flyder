@@ -2,11 +2,14 @@ import FlyderCore
 import SwiftUI
 
 /// The drawer: the folder's tree and Recent, anchored to the bottom so they sit near the
-/// thumb, and Filter, New Note and Change Folder in the bottom row.
+/// thumb, and Filter, New Note, Change Folder and Settings in the bottom row.
 struct DrawerView: View {
     let model: FolderModel
+    let voice: VoiceNotesModel
     let close: () -> Void
     let showDeleted: () -> Void
+    let showRecordings: () -> Void
+    let showSettings: () -> Void
     @State private var query = ""
     @State private var isPicking = false
 
@@ -84,6 +87,14 @@ struct DrawerView: View {
                 .accessibilityValue(detail)
                 .padding(.top, 8)
         }
+        let recordings = voice.recordings.count
+        if recordings > 0 {
+            let detail = "\(recordings) voice note\(recordings == 1 ? "" : "s") · \(VoiceNotesModel.daysKept) days"
+            DrawerRow(name: "Recordings", detail: detail, symbol: "waveform", action: showRecordings)
+                .accessibilityLabel("Recordings")
+                .accessibilityValue(detail)
+                .padding(.top, deleted > 0 ? 0 : 8)
+        }
     }
 
     @ViewBuilder private var matches: some View {
@@ -135,6 +146,7 @@ struct DrawerView: View {
                 Task { await model.newNote() }
             }
             DrawerButton(symbol: "folder", label: "Change Folder") { isPicking = true }
+            DrawerButton(symbol: "gearshape", label: "Settings", action: showSettings)
         }
         .padding(.horizontal, 12)
         .padding(.top, 8)

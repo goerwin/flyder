@@ -1,23 +1,23 @@
 import Foundation
 
-/// Bookmarks of security-scoped folders, like the ones the system folder picker returns.
-struct SecurityScopedBookmarks: FolderBookmarks {
-    func bookmark(for folder: URL) throws -> Data {
-        try folder.bookmarkData()
+/// Bookmarks of security-scoped folders and files, like the ones the system pickers return.
+struct SecurityScopedBookmarks: Bookmarks {
+    func bookmark(for url: URL) throws -> Data {
+        try url.bookmarkData()
     }
 
-    func resolve(_ bookmark: Data) throws -> (folder: URL, isStale: Bool) {
+    func resolve(_ bookmark: Data) throws -> (url: URL, isStale: Bool) {
         var isStale = false
-        let folder = try URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale)
-        return (folder, isStale)
+        let url = try URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale)
+        return (url, isStale)
     }
 
-    func startAccess(to folder: URL) {
-        // False for folders that need no scope (like the app's own); they can be read anyway.
-        _ = folder.startAccessingSecurityScopedResource()
+    func startAccess(to url: URL) {
+        // False for what needs no scope (like the app's own files); it can be read anyway.
+        _ = url.startAccessingSecurityScopedResource()
     }
 
-    func stopAccess(to folder: URL) {
-        folder.stopAccessingSecurityScopedResource()
+    func stopAccess(to url: URL) {
+        url.stopAccessingSecurityScopedResource()
     }
 }

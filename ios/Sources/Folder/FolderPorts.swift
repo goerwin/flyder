@@ -12,6 +12,8 @@ struct SavedState: Codable, Equatable {
     /// Folders open in the drawer's tree.
     var expanded: Set<String> = []
     var recent = RecentItems()
+    /// The default note, where voice notes go. In the open folder or anywhere else.
+    var voiceNoteBookmark: Data?
 }
 
 /// Where `SavedState` is kept between launches (port).
@@ -20,14 +22,14 @@ protocol StateMemory {
     func save(_ state: SavedState)
 }
 
-/// Turns a picked folder into data that outlives the app, and back (port).
-protocol FolderBookmarks {
-    func bookmark(for folder: URL) throws -> Data
+/// Turns a picked folder or file into data that outlives the app, and back (port).
+protocol Bookmarks {
+    func bookmark(for url: URL) throws -> Data
     /// A stale bookmark still resolves, but should be made again and saved.
-    func resolve(_ bookmark: Data) throws -> (folder: URL, isStale: Bool)
-    /// Folders from outside the app (Files, iCloud Drive) need access started before use.
-    func startAccess(to folder: URL)
-    func stopAccess(to folder: URL)
+    func resolve(_ bookmark: Data) throws -> (url: URL, isStale: Bool)
+    /// What comes from outside the app (Files, iCloud Drive) needs access started before use.
+    func startAccess(to url: URL)
+    func stopAccess(to url: URL)
 }
 
 /// Something another app or device did to a watched file.

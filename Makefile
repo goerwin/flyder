@@ -77,7 +77,8 @@ icons:
 	swift "$(DOTFILES_DIR)/lib/make-icons.swift" Resources/Icon/AppIcon.svg --icns Resources/Icon/AppIcon.icns
 	swift "$(DOTFILES_DIR)/lib/make-icons.swift" ios/Artwork/AppIcon.svg \
 		--ios ios/Resources/Assets.xcassets/AppIcon.appiconset \
-		--png 1024:ios/Resources/Assets.xcassets/Logo.imageset/Logo.png
+		--png 1024:ios/Resources/Assets.xcassets/Logo.imageset/Logo.png \
+		--png 192:ios/Shared/Shared.xcassets/Icon.imageset/Icon.png
 
 release:
 	FLYDER_VERSION="$(VERSION)" CODE_SIGNING_IDENTITY="$(CODE_SIGNING_IDENTITY)" Scripts/build-app.sh release

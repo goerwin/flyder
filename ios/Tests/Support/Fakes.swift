@@ -12,24 +12,27 @@ final class InMemoryStateMemory: StateMemory {
 }
 
 /// A bookmark is the folder's path; one starting with "stale:" resolves but is stale.
-final class FakeBookmarks: FolderBookmarks {
-    /// Folders whose bookmarks no longer resolve.
+final class FakeBookmarks: Bookmarks {
+    /// Folders and files whose bookmarks no longer resolve.
     var gone: Set<String> = []
     private(set) var accessed: Set<URL> = []
 
     static func bookmark(_ path: String, stale: Bool = false) -> Data { Data(((stale ? "stale:" : "") + path).utf8) }
 
-    func bookmark(for folder: URL) throws -> Data { Self.bookmark(folder.path) }
+    func bookmark(for url: URL) throws -> Data {
+        guard !gone.contains(url.path) else { throw CocoaError(.fileNoSuchFile) }
+        return Self.bookmark(url.path)
+    }
 
-    func resolve(_ bookmark: Data) throws -> (folder: URL, isStale: Bool) {
+    func resolve(_ bookmark: Data) throws -> (url: URL, isStale: Bool) {
         let text = String(decoding: bookmark, as: UTF8.self)
         let path = text.replacingOccurrences(of: "stale:", with: "")
         guard !gone.contains(path) else { throw CocoaError(.fileNoSuchFile) }
         return (URL(fileURLWithPath: path), text.hasPrefix("stale:"))
     }
 
-    func startAccess(to folder: URL) { accessed.insert(folder) }
-    func stopAccess(to folder: URL) { accessed.remove(folder) }
+    func startAccess(to url: URL) { accessed.insert(url) }
+    func stopAccess(to url: URL) { accessed.remove(url) }
 }
 
 /// A folder of text files in memory. A missing one fails to list.
@@ -37,6 +40,7 @@ final class InMemoryFolder: FolderAccess, @unchecked Sendable {
     private let lock = NSLock()
     private var storage: [String: Data]
     var isMissing = false
+    var failsWrites = false
     /// Files only in iCloud: reading one waits until `downloads` lets it through.
     var inCloud: Set<String> = []
     let downloads = Gate()
@@ -67,6 +71,7 @@ final class InMemoryFolder: FolderAccess, @unchecked Sendable {
     }
 
     func write(_ file: TextFile, to path: String) async throws {
+        if failsWrites { throw CocoaError(.fileWriteOutOfSpace) }
         files[path] = file.encoded()
     }
 
@@ -111,6 +116,32 @@ final class InMemoryFolder: FolderAccess, @unchecked Sendable {
         init(_ onStop: @escaping () -> Void) { self.onStop = onStop }
         func stop() { onStop() }
     }
+}
+
+final class InMemoryRecordings: RecordingStore {
+    var recordings: [VoiceRecording] = []
+    private(set) var deletedAudio: [UUID] = []
+
+    func load() -> [VoiceRecording] { recordings }
+    func save(_ recordings: [VoiceRecording]) { self.recordings = recordings }
+    func audio(of id: UUID) -> URL { FileManager.default.temporaryDirectory.appending(path: "\(id).aac") }
+    func duration(of id: UUID) -> TimeInterval { 5 }
+    func deleteAudio(of id: UUID) { deletedAudio.append(id) }
+}
+
+final class InMemorySettings: VoiceSettings {
+    var speechEngine = SpeechEngine.apple
+}
+
+final class FakeIndicator: RecordingIndicator {
+    private(set) var isShown = false
+    private(set) var result: VoiceNoteActivity.Result?
+
+    func start(at date: Date) { isShown = true }
+    func hearing(_ levels: [Float]) {}
+    func saving() {}
+    func waiting(_ result: VoiceNoteActivity.Result) { self.result = result }
+    func end(result: VoiceNoteActivity.Result?) { (isShown, self.result) = (false, result) }
 }
 
 /// Stands in for the auto-save pause: each pause waits until `endAll()`.

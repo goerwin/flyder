@@ -33,9 +33,7 @@ final class FileWatch: NSObject, NSFilePresenter, FileWatching, @unchecked Senda
 
     func presentedItemDidMove(to newURL: URL) {
         lock.withLock { url = newURL }
-        let root = folder.standardizedFileURL.resolvingSymlinksInPath().path + "/"
-        let moved = newURL.standardizedFileURL.resolvingSymlinksInPath().path
-        onEvent(.moved(to: moved.hasPrefix(root) ? String(moved.dropFirst(root.count)) : nil))
+        onEvent(.moved(to: newURL.path(in: folder)))
     }
 
     func accommodatePresentedItemDeletion(completionHandler: @escaping @Sendable (Error?) -> Void) {

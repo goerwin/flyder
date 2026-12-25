@@ -43,8 +43,16 @@ struct CoordinatedFolder: FolderAccess {
             var result: Result<Void, Error> = .success(())
             watches.coordinator(for: url).coordinate(writingItemAt: url, options: .forReplacing, error: &coordinationError) { url in
                 result = Result {
-                    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-                    try data.write(to: url, options: .atomic)
+                    guard FileManager.default.fileExists(atPath: url.path) else {
+                        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                        return try data.write(to: url, options: .atomic)
+                    }
+                    do {
+                        try data.write(to: url, options: .atomic)
+                    } catch CocoaError.fileWriteNoPermission {
+                        // A file picked by itself: iOS may not let the app put another one in its place.
+                        try data.write(to: url)
+                    }
                 }
             }
             if let coordinationError { throw coordinationError }
