@@ -101,17 +101,18 @@ final class VoiceNotesModelTests: XCTestCase {
         await record("one", with: model)
         XCTAssertEqual(model.notice, .needsNote)
         await record("two", with: model)
-        XCTAssertEqual(indicator.result?.kind, .needsNote)
+        XCTAssertEqual(indicator.result?.kind, .needsTap)
         try await model.chooseNote(notes.appending(path: "inbox.md"))
         XCTAssertEqual(disk.text("inbox.md"), entry("two") + "\n\n" + entry("one") + "\n\nolder", "newest on top")
     }
 
     func testTheLockScreenAsksForANoteAlsoWhenTheOpenAppAlreadyTookTheMessage() async {
         let model = await makeModel(note: nil)
-        withObservationTracking { _ = model.notice } onChange: { Task { @MainActor in model.dismissNotice() } }
+        trackChanges { if model.notice == .needsNote { model.dismissNotice() } }
         await record("Hola", with: model)
+        await settle()
         XCTAssertNil(model.notice)
-        XCTAssertEqual(indicator.result?.kind, .needsNote)
+        XCTAssertEqual(indicator.result?.kind, .needsTap)
     }
 
     func testADefaultNoteDeletedElsewhereIsAskedForAgain() async {
@@ -391,13 +392,46 @@ final class VoiceNotesModelTests: XCTestCase {
         let saving = Task { await model.stop() }
         await settle()
         await timeIsUp?()
-        XCTAssertEqual(indicator.result?.text, "Tap to finish saving")
+        XCTAssertEqual(indicator.result?.text, "Audio saved, tap to finish")
         XCTAssertTrue(indicator.isShown)
         opened.open()
         await saving.value
         XCTAssertEqual(disk.text("inbox.md"), entry("Hola") + "\n\nolder")
         XCTAssertEqual(indicator.result?.kind, .saved)
         XCTAssertFalse(indicator.isShown)
+    }
+
+    func testALongRecordingMadeWithTheAppClosedWaitsUntilItOpens() async {
+        var model = await makeModel()
+        store.duration = 301
+        await record("Hola", with: model)
+        XCTAssertEqual(indicator.result?.text, "Audio saved, tap to finish")
+        XCTAssertTrue(indicator.isShown)
+        XCTAssertEqual(disk.text("inbox.md"), "older")
+
+        await model.enteredForeground()
+        XCTAssertEqual(disk.text("inbox.md"), entry("Hola") + "\n\nolder")
+        XCTAssertEqual(indicator.result?.kind, .saved)
+        XCTAssertFalse(indicator.isShown)
+
+        await record("Con Flyder abierto", with: model)
+        XCTAssertEqual(model.recordings.first?.text, "Con Flyder abierto")
+
+        model.enteredBackground()
+        await record("Cerrado otra vez", with: model)
+        XCTAssertNil(model.recordings.first?.text)
+        model.backgroundMinutes = 10
+        await record("Más corta", with: model)
+        XCTAssertEqual(model.recordings.first?.text, "Más corta")
+
+        // The next launch remembers the limit.
+        model = await makeModel()
+        store.duration = 600
+        await record("Diez minutos", with: model)
+        XCTAssertEqual(model.recordings.first?.text, "Diez minutos")
+        store.duration = 601
+        await record("Más larga", with: model)
+        XCTAssertNil(model.recordings.first?.text)
     }
 
     func testARecordingMadeWhileAnotherIsBeingSavedWaitsItsTurnAndKeepsItsCard() async throws {

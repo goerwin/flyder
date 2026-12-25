@@ -107,7 +107,7 @@ final class EditorViewController: UIViewController, UITextViewDelegate {
         shownReplacements = document.replacements
         trackChanges { [weak self] in self?.showReplacement() }
         if highlighting != .plain {
-            styler = SyntaxStyler(storage: textView.textStorage, highlighting: highlighting, base: base, theme: EditorTheme())
+            styler = SyntaxStyler(storage: textView.textStorage, highlighting: highlighting, base: base, theme: EditorTheme(secondaryText: .quiet))
             styler?.styleAll()
         }
     }

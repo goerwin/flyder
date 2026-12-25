@@ -45,5 +45,8 @@ struct NoticeBar: View {
         .foregroundStyle(.white)
         .background(.voiceNoteCard, in: RoundedRectangle(cornerRadius: 34, style: .continuous))
         .shadow(color: .black.opacity(0.2), radius: 12, y: 4)
+        .environment(\.colorScheme, .dark)
+        // Larger wouldn't fit beside the buttons.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }

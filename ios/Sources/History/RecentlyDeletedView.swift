@@ -14,11 +14,13 @@ struct RecentlyDeletedView: View {
                 NavigationLink(value: file.path) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text((file.path as NSString).lastPathComponent)
-                        Text(detail(file)).font(.footnote).foregroundStyle(.secondary)
+                        Text(detail(file)).font(.footnote).foregroundStyle(Color.quiet)
                     }
                 }
+                .solidRows()
             }
             .overlay { if files.isEmpty { ContentUnavailableView("No Deleted Files", systemImage: "trash") } }
+            .solidSheet()
             .navigationTitle("Recently Deleted")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", action: close) } }

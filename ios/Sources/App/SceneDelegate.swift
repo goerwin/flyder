@@ -23,6 +23,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
     }
 
+    func sceneDidEnterBackground(_ scene: UIScene) { models.voice.enteredBackground() }
+
     /// Leaving the app (home, app switcher, a call) saves edits right away, so killing it
     /// next can't lose them. It starts here, the first moment the app knows it's leaving.
     func sceneWillResignActive(_ scene: UIScene) {

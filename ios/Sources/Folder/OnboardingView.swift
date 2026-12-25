@@ -16,13 +16,14 @@ struct OnboardingView: View {
                 .accessibilityHidden(true)
             Text("Flyder").font(.largeTitle.bold())
             Text("Open a folder from Files or iCloud Drive.\nFlyder remembers it, and the last file you had open.")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
                 .padding(.bottom, 18)
             if let message {
-                Text(message).foregroundStyle(.red).padding(.bottom, 8)
+                Text(message).foregroundStyle(Color.negative).padding(.bottom, 8)
             }
             Button("Open Folder") { isPicking = true }
                 .buttonStyle(.borderedProminent)
+                .tint(.violet)
                 .controlSize(.large)
         }
         .multilineTextAlignment(.center)

@@ -14,13 +14,15 @@ struct RecordingsView: View {
         NavigationStack {
             List(recordings) { recording in
                 row(recording)
+                    .solidRows()
                     .swipeActions { Button("Delete", role: .destructive) { delete(recording) } }
             }
             .overlay {
                 if recordings.isEmpty {
-                    ContentUnavailableView("No Recordings", systemImage: "waveform", description: Text("Voice notes stay here for \(VoiceNotesModel.daysKept) days."))
+                    ContentUnavailableView("No Recordings", systemImage: "waveform", description: Text("Voice notes stay here for \(VoiceNotesModel.daysKept) days.").foregroundStyle(Color.quiet))
                 }
             }
+            .solidSheet()
             .navigationTitle("Recordings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -45,10 +47,11 @@ struct RecordingsView: View {
             PlayButton(id: recording.id, voice: voice, player: player)
             Button { opened = recording } label: {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("\(recording.date.formatted(date: .abbreviated, time: .shortened)) · \(recording.length)").font(.footnote).foregroundStyle(Color.secondary)
-                    if let text = recording.text { Text(text).lineLimit(4).multilineTextAlignment(.leading).foregroundStyle(Color.primary) }
+                    Text("\(recording.date.formatted(date: .abbreviated, time: .shortened)) · \(recording.length)").font(.footnote).foregroundStyle(Color.quiet)
+                    if let text = recording.text { Text(text).lineLimit(4).foregroundStyle(Color.primary) }
                     RecordingStatus(recording: recording, voice: voice)
                 }
+                .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, minHeight: PlayButton.size, alignment: .leading)
                 .contentShape(Rectangle())
             }

@@ -121,16 +121,18 @@ final class InMemoryFolder: FolderAccess, @unchecked Sendable {
 final class InMemoryRecordings: RecordingStore {
     var recordings: [VoiceRecording] = []
     private(set) var deletedAudio: [UUID] = []
+    var duration = 5.0
 
     func load() -> [VoiceRecording] { recordings }
     func save(_ recordings: [VoiceRecording]) { self.recordings = recordings }
     func audio(of id: UUID) -> URL { FileManager.default.temporaryDirectory.appending(path: "\(id).aac") }
-    func duration(of id: UUID) -> TimeInterval { 5 }
+    func duration(of id: UUID) -> TimeInterval { duration }
     func deleteAudio(of id: UUID) { deletedAudio.append(id) }
 }
 
 final class InMemorySettings: VoiceSettings {
     var speechEngine = SpeechEngine.apple
+    var backgroundMinutes = 5
 }
 
 final class FakeIndicator: RecordingIndicator {

@@ -13,7 +13,7 @@ Handoff for the agent building the iPhone app. Read [AGENTS.md](../AGENTS.md) fi
 | App | A new iOS app with a new bundle id (`com.goerwin.flyder`, which the Mac app would share if both ship as one App Store product; the name on the home screen is "Flyder"). Not Mac Catalyst. Not an update of the older notes app. Ideas from it may be borrowed. |
 | Devices | iPhone only, iOS 26+, portrait first. |
 | Editing | Full editing, not a viewer. |
-| Navigation | Editor first. A drawer from the left holds the folder tree, Recent files and a filter. Dragging from the left edge opens it, following the finger. No search button at the top right. |
+| Navigation | Editor first. A drawer from the left holds the folder tree, Recent files and a filter. Dragging right from anywhere in the left half opens it, following the finger. No search button at the top right. |
 | Thumb reach | Every control sits near the bottom: the drawer button bottom-left, voice notes in the middle, file actions (•••) bottom-right, and the drawer's filter / new note / change folder / settings in its bottom row. Short lists are anchored to the bottom. Gestures over top buttons. |
 | State | The app reopens on the last file, at the same caret and scroll, after being closed or killed. |
 | Saving | Auto-save to the real file about 1 s after typing stops, and right away when the app goes to the background. No Save/Cancel buttons. A small "Editing" / "Saved" mark under the title. |
@@ -109,7 +109,7 @@ Each phase ends with the Mac suite still green (`make test`, and `make e2e` when
 
 ### Phase 3 - Navigation (the drawer) and restoring state
 1. Drawer, following the mockup:
-   - It opens 84% wide from the left, over a dimmed editor. A left-edge drag follows the finger. Letting go past halfway or flicking opens it. A pause before letting go uses the position, not an old flick speed.
+   - It opens 84% wide from the left, over a dimmed editor. A drag to the right that starts in the left half follows the finger, unless what is under it can still scroll left, or it grabs the caret (`DrawerSwipe`). Letting go past halfway or flicking opens it. A pause before letting go uses the position, not an old flick speed.
    - Dragging it back, or tapping outside, closes it. The bottom-left button opens it too.
    - The editor's own bottom buttons hide while it's open.
 2. Drawer contents:
@@ -140,6 +140,7 @@ Same rules as the Mac app (`docs/FEATURES.md` F36), through `VersionHistory` wit
 
 ### Phase 6 - Speed and polish
 - Measure the time from cold launch to the last file's text on screen on a real iPhone. Target: within 400 ms. Switching files from the drawer should feel instant (text on screen in under 100 ms for normal notes).
+- Text is at least 4.5:1 on its background, in light and dark mode: use the accent color and `UI/AppColors.swift` instead of `.secondary`, `.red`, `.green` or `.orange`, and `solidSheet()` for sheets.
 - QA in light and dark mode, Increase Contrast and Reduce Transparency.
 - Per the user's rule, look-and-feel changes are shown as HTML options before being built.
 
@@ -147,7 +148,7 @@ Same rules as the Mac app (`docs/FEATURES.md` F36), through `VersionHistory` wit
 
 - Logic: plain unit tests in `FlyderCore`/`FlyderText` (run on macOS with `make test`) or `FlyderMobileTests`, with in-memory fakes for the folder port, the clock and the history store. No mocks of the code under test.
 - UI: `FlyderMobileUITests` with XCUITest, finding elements by accessibility labels. Batch many checks per launch.
-  - **Must cover:** onboarding → pick folder → edit → kill → relaunch on the same file and caret; drawer edge drag; filter; new note; auto-save on background; History restore; Delete → Recently Deleted → Restore.
+  - **Must cover:** onboarding → pick folder → edit → kill → relaunch on the same file and caret; drawer drag; filter; new note; auto-save on background; History restore; Delete → Recently Deleted → Restore.
   - Use a test folder inside the simulator app's container, injected by a launch argument, so tests never touch real iCloud files.
 - Use mutation testing on the history and state-restore rules: break a rule on purpose, and a test must fail.
 
@@ -155,7 +156,7 @@ Same rules as the Mac app (`docs/FEATURES.md` F36), through `VersionHistory` wit
 
 1. **iCloud Drive access on iOS:** check early how dataless (not downloaded) files report themselves through a security-scoped folder, and that coordinated writes from the app and the Mac don't fight. Build a spike in Phase 1.
 2. **History keys are absolute paths.** Check that a bookmarked iCloud Drive folder resolves to the same path across launches and reinstalls. If not, key history by path relative to the folder.
-3. **Edge drag vs. the system:** the left-edge pan must win over text selection in the editor. It must not break the system's own bottom-edge gestures.
+3. **Drawer drag vs. the editor:** it must leave scrolling, text selection and dragging the caret alone. It must not break the system's own bottom-edge gestures.
 4. **Background kills:** auto-save on background must finish inside the background task. Test it with the simulator's "kill app" right after typing.
 
 ## Not in the first version (ask before adding)
@@ -175,13 +176,13 @@ Talk, and the text goes to one **default note**. Code in `ios/Sources/VoiceNotes
   - **Apple** (`SpeechAnalyzer`, the default): English and Spanish listen at the same time, and the surer one wins. It always writes the words shown while recording, and steps in when Parakeet isn't downloaded or fails.
   - **Parakeet Ultra** (through [FluidAudio](https://github.com/FluidInference/FluidAudio), 630 MB from Hugging Face): fewer mistakes, and mixes languages in one note. On 60 FLEURS recordings per language it got 3.8% of Spanish words wrong (Apple 5.1%) and 4.8% of English ones (Apple 9.0%). It runs on the processor only: iOS keeps background apps off the GPU, and since iOS 27 off the Neural Engine without an entitlement. An hour of audio took 28 s on an M1 Pro.
   - Whisper was left out: large-v3-turbo made about as many mistakes as Parakeet, and was over 20 times slower on the processor.
-- **Long recordings:** iOS gives a background app about 30 s to finish. When that isn't enough, the Live Activity says "Tap to finish saving", and the text is saved once Flyder opens.
+- **Long recordings:** iOS gives a background app about 30 s to finish. On an iPhone 18 Pro Max, 13 min of audio took Parakeet 29 s. So with Flyder closed, recordings over a limit (5, 10 or 20 min in Settings) only keep the audio: the Live Activity says "Audio saved, tap to finish", and the text is saved once Flyder opens. The same happens when the 30 s run out.
 - **Default note:** any text file, picked or made with the system's file sheet, in the open folder or not (kept as a bookmark). It stays when another folder is opened, and renaming it is followed. "Open" only shows for files of the open folder.
 - **No default note** (or it's gone): the recording waits, and Flyder asks for one.
 - **No words or a failure:** nothing goes in the note, and Recordings says so.
 - **Audio:** in the app's own storage for 30 days, as plain AAC, which still opens when the app was killed while recording. The next launch finishes what was left halfway.
 - **Recordings** (drawer): tap one for its whole text, play (a ring shows how far it is), share, transcribe again (with Apple's, in a chosen language), delete. Transcribing again replaces the entry, unless it was edited.
-- **Settings** (drawer): default note, microphone permission, the speech to text engine, and the state of each download.
+- **Settings** (drawer): default note, microphone permission, the speech to text engine, the longest note to finish with Flyder closed, and the state of each download.
 - A recording stops and saves by itself after an hour, or when a call comes in.
 - **Look:** the app icon, colors and save button in `ios/Shared/VoiceNoteStyle.swift`, the same in the app, on the Lock Screen and in the Dynamic Island.
 - UI tests have no microphone: `FLYDER_TEST_SPEECH` is what they "hear" (`ScriptedVoice.swift`).

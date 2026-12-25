@@ -22,13 +22,19 @@ struct RecordingSheet: View {
                     Text("To \(note.lastPathComponent)").font(.subheadline).foregroundStyle(Color.whisper).lineLimit(1)
                 }
             }
-            ScrollView {
-                Text(text).font(.title3).foregroundStyle(isPlaceholder ? Color.whisper : .white)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 4) {
+                // Rough on purpose: the saved text comes from listening to it all again.
+                Text("Preview").font(.footnote.weight(.semibold)).foregroundStyle(Color.lavender)
+                    .opacity(isPlaceholder ? 0 : 1)
+                    .accessibilityHidden(isPlaceholder)
+                ScrollView {
+                    Text(text).font(.title3).foregroundStyle(Color.whisper)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                // From the top, then following the last words once they don't fit.
+                .defaultScrollAnchor(.bottom)
+                .defaultScrollAnchor(.top, for: .alignment)
             }
-            // From the top, then following the last words once they don't fit.
-            .defaultScrollAnchor(.bottom)
-            .defaultScrollAnchor(.top, for: .alignment)
             controls
         }
         .padding(.horizontal, 22)

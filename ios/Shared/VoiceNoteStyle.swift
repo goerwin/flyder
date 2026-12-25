@@ -6,7 +6,7 @@ extension Color {
     static let lavender = Color(red: 0.55, green: 0.58, blue: 1)
     static let violet = Color(red: 0.32, green: 0.31, blue: 0.86)
     static let night = Color(red: 0.08, green: 0.08, blue: 0.11)
-    static let indigoNight = Color(red: 0.2, green: 0.2, blue: 0.44)
+    static let indigoNight = Color(red: 0.18, green: 0.18, blue: 0.4)
     /// Second-line text. `.secondary` comes out too dark on a sheet's material.
     static let whisper = Color.white.opacity(0.65)
     /// Darker than `.green`, for the white check to stand out.
@@ -57,8 +57,9 @@ struct SaveMark: View {
 extension VoiceNoteActivity.Result {
     var symbol: String {
         switch kind {
+        case .saving: "ellipsis"
         case .saved: "checkmark"
-        case .needsNote: "doc.text"
+        case .needsTap: "doc.text"
         case .discarded: "xmark"
         case .problem: "exclamationmark"
         }
@@ -67,7 +68,7 @@ extension VoiceNoteActivity.Result {
     var color: Color {
         switch kind {
         case .saved: .green
-        case .needsNote: .lavender
+        case .saving, .needsTap: .lavender
         case .discarded: .white
         case .problem: .orange
         }

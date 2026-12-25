@@ -11,41 +11,56 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    LabeledContent("Default Note") {
-                        Button(voice.defaultNote?.lastPathComponent ?? "Choose") { isChoosingNote = true }.lineLimit(1)
+                Group {
+                    Section {
+                        LabeledContent("Default Note") {
+                            Button(voice.defaultNote?.lastPathComponent ?? "Choose") { isChoosingNote = true }.lineLimit(1)
+                        }
+                    } header: {
+                        Text("Voice Notes").foregroundStyle(Color.quiet)
+                    } footer: {
+                        Text("Every voice note goes at the top of this file. The audio stays on this iPhone for \(VoiceNotesModel.daysKept) days, under Recordings.").foregroundStyle(Color.quiet)
                     }
-                } header: {
-                    Text("Voice Notes")
-                } footer: {
-                    Text("Every voice note goes at the top of this file. The audio stays on this iPhone for \(VoiceNotesModel.daysKept) days, under Recordings.")
-                }
-                Section {
-                    LabeledContent("Microphone") { microphone }
-                }
-                Section {
-                    ForEach(SpeechEngine.allCases, id: \.self) { EngineRow(engine: $0, voice: voice) }
-                    if voice.engine == .apple, voice.speech[.parakeet] == .ready {
-                        Button("Delete Parakeet's Download", role: .destructive) { Task { await voice.deleteModels(of: .parakeet) } }
+                    Section {
+                        LabeledContent("Microphone") { microphone }
                     }
-                } header: {
-                    Text("Speech to Text")
-                } footer: {
-                    Text("Your voice never leaves this iPhone. The words you see while you talk are always Apple's; the ones saved in your note come from your choice here. Apple's steps in until Parakeet is downloaded, or if it fails.\n\nParakeet by NVIDIA and Moondream, CC BY 4.0.")
-                }
-                Section {
-                    ForEach(SpeechLanguage.allCases, id: \.self) { language in
-                        LabeledContent(language.name) { state(of: language) }
+                    Section {
+                        ForEach(SpeechEngine.allCases, id: \.self) { EngineRow(engine: $0, voice: voice) }
+                        if voice.engine == .apple, voice.speech[.parakeet] == .ready {
+                            Button("Delete Parakeet's Download", role: .destructive) { Task { await voice.deleteModels(of: .parakeet) } }
+                                .foregroundStyle(Color.negative)
+                        }
+                    } header: {
+                        Text("Speech to Text").foregroundStyle(Color.quiet)
+                    } footer: {
+                        Text("Your voice never leaves this iPhone. The words you see while you talk are always Apple's; the ones saved in your note come from your choice here. Apple's steps in until Parakeet is downloaded, or if it fails.\n\nParakeet by NVIDIA and Moondream, CC BY 4.0.").foregroundStyle(Color.quiet)
                     }
-                } header: {
-                    Text("Apple's Languages")
-                } footer: {
-                    Text("Flyder tells by itself which one you speak, also offline once they're downloaded.")
+                    Section {
+                        Picker("Finish Notes Up To", selection: Bindable(voice).backgroundMinutes) {
+                            ForEach(VoiceNotesModel.backgroundMinutesChoices, id: \.self) { Text("\($0) Minutes") }
+                        }
+                        .tint(.accentColor)
+                    } header: {
+                        Text("With Flyder Closed").foregroundStyle(Color.quiet)
+                    } footer: {
+                        Text("iOS gives a closed app about 30 seconds to turn a voice note into text. Longer notes save the audio, and get their text when you open Flyder. At 20 minutes the time may run out, and then the note waits for you too.").foregroundStyle(Color.quiet)
+                    }
+                    Section {
+                        ForEach(SpeechLanguage.allCases, id: \.self) { language in
+                            LabeledContent(language.name) { state(of: language) }
+                        }
+                    } header: {
+                        Text("Apple's Languages").foregroundStyle(Color.quiet)
+                    } footer: {
+                        Text("Flyder tells by itself which one you speak, also offline once they're downloaded.").foregroundStyle(Color.quiet)
+                    }
+                    Section {} footer: {
+                        Text("To start a voice note without opening Flyder, add the Voice Note button to Control Center or choose it for the Action button.").foregroundStyle(Color.quiet)
+                    }
                 }
-                Section {} footer: {
-                    Text("To start a voice note without opening Flyder, add the Voice Note button to Control Center or choose it for the Action button.")
-                }
+                .solidRows()
             }
+            .solidSheet()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", action: close) } }
@@ -56,7 +71,7 @@ struct SettingsView: View {
 
     @ViewBuilder private var microphone: some View {
         switch voice.microphone {
-        case .allowed: Text("Allowed")
+        case .allowed: Text("Allowed").foregroundStyle(Color.quiet)
         case .notAsked: Button("Allow") { Task { await voice.requestMicrophone() } }
         case .off: Button("Turn On in Settings") { openURL(URL(string: UIApplication.openSettingsURLString)!) }
         }
@@ -64,12 +79,12 @@ struct SettingsView: View {
 
     @ViewBuilder private func state(of language: SpeechLanguage) -> some View {
         switch voice.speech[.language(language)] ?? .checking {
-        case .checking: Text("Checking...")
-        case .ready: Text("Ready")
+        case .checking: Text("Checking...").foregroundStyle(Color.quiet)
+        case .ready: Text("Ready").foregroundStyle(Color.quiet)
         case .missing: Button("Download") { Task { await voice.downloadSpeech() } }
-        case .downloading(let fraction): Text("Downloading \(fraction.formatted(.percent.precision(.fractionLength(0))))").monospacedDigit()
+        case .downloading(let fraction): Text("Downloading \(fraction.formatted(.percent.precision(.fractionLength(0))))").monospacedDigit().foregroundStyle(Color.quiet)
         case .failed: Button("Download Failed. Try Again") { Task { await voice.downloadSpeech() } }
-        case .unsupported: Text("Not available on this iPhone")
+        case .unsupported: Text("Not available on this iPhone").foregroundStyle(Color.quiet)
         }
     }
 }
@@ -85,7 +100,7 @@ private struct EngineRow: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(engine.name).foregroundStyle(Color.primary)
-                    Text(detail).font(.footnote).foregroundStyle(Color.secondary).monospacedDigit()
+                    Text(detail).font(.footnote).foregroundStyle(Color.quiet).monospacedDigit()
                 }
                 Spacer()
                 Image(systemName: "checkmark").fontWeight(.semibold).opacity(isChosen ? 1 : 0)

@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// The editor first, with the drawer on its left. Dragging from the left edge pulls the drawer
-/// out under the finger; dragging it back or tapping the dimmed editor closes it. The bottom
+/// The editor first, with the drawer on its left. Dragging right pulls the drawer out
+/// under the finger (`DrawerSwipe`); dragging it back or tapping the dimmed editor closes it. The bottom
 /// buttons (drawer, voice note, file actions) sit in thumb reach and hide while typing or with the drawer out.
 final class WorkspaceViewController: UIViewController, UIGestureRecognizerDelegate {
     private let model: FolderModel
@@ -17,7 +17,7 @@ final class WorkspaceViewController: UIViewController, UIGestureRecognizerDelega
     private var noticeBar: UIHostingController<NoticeBar>?
     private var noticeTimeout: Task<Void, Never>?
     private var hasAppeared = false
-    private let edgePan = UIScreenEdgePanGestureRecognizer()
+    private let openPan = UIPanGestureRecognizer()
     private let closePan = UIPanGestureRecognizer()
 
     /// How much of the drawer shows, 0...drawerWidth.
@@ -72,10 +72,11 @@ final class WorkspaceViewController: UIViewController, UIGestureRecognizerDelega
         view.addSubview(drawer.view)
         drawer.didMove(toParent: self)
 
-        edgePan.edges = .left
-        edgePan.addTarget(self, action: #selector(dragged))
-        edgePan.delegate = self
-        view.addGestureRecognizer(edgePan)
+        openPan.addTarget(self, action: #selector(dragged))
+        openPan.delegate = self
+        // Three fingers undo and redo.
+        openPan.maximumNumberOfTouches = 1
+        view.addGestureRecognizer(openPan)
         closePan.addTarget(self, action: #selector(dragged))
         closePan.delegate = self
         view.addGestureRecognizer(closePan)
@@ -216,6 +217,7 @@ final class WorkspaceViewController: UIViewController, UIGestureRecognizerDelega
         bar.didMove(toParent: self)
         noticeBar = bar
         UIAccessibility.post(notification: .announcement, argument: notice.summary)
+        if notice == .transcribing { return }
         noticeTimeout = Task { [weak self] in
             // Longer for VoiceOver, which needs time to get to the buttons.
             try? await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 20 : 6))
@@ -229,7 +231,7 @@ final class WorkspaceViewController: UIViewController, UIGestureRecognizerDelega
         case .saved(let id, let note): [.undo(id)] + (model.path(of: note).map { [.open($0)] } ?? [])
         case .nothingHeard, .notTranscribed, .notSaved: [.recordings]
         case .waitingForSpeech, .microphoneOff: [.settings]
-        case .needsNote, .couldNotRecord: []
+        case .transcribing, .needsNote, .couldNotRecord: []
         }
     }
 
@@ -317,17 +319,21 @@ final class WorkspaceViewController: UIViewController, UIGestureRecognizerDelega
         }
     }
 
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        gesture !== openPan || (!isDrawerOpen && DrawerSwipe.canStart(at: touch.location(in: view), on: touch.view, in: view))
+    }
+
     func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
-        if gesture === edgePan { return !isDrawerOpen }
+        if gesture === openPan { return !isDrawerOpen && DrawerSwipe.isOpening(openPan.velocity(in: view)) }
         guard gesture === closePan, isDrawerOpen else { return false }
         // Only a sideways drag towards closing; a vertical one scrolls the drawer's list.
         let velocity = closePan.velocity(in: view)
         return velocity.x < 0 && abs(velocity.x) > abs(velocity.y)
     }
 
-    /// The edge drag wins over the editor's own gestures (selecting text, scrolling).
+    /// Wins over scrolling, which starts at the same moment.
     func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-        gesture === edgePan && other.view is UITextView
+        gesture === openPan && other is UIPanGestureRecognizer && other.view is UIScrollView
     }
 
     // MARK: File actions

@@ -9,6 +9,8 @@ final class VoiceNotesModel {
     static let daysKept = 30
     /// A slip of the thumb shouldn't lose more than these seconds.
     static let slip = 10.0
+    nonisolated static let backgroundMinutesChoices = [5, 10, 20]
+    private static let unfinished = VoiceNoteActivity.Result(text: "Audio saved, tap to finish", kind: .needsTap)
 
     struct Live: Equatable {
         let id: UUID
@@ -20,6 +22,7 @@ final class VoiceNotesModel {
 
     /// What just happened, to tell the user.
     enum Notice: Equatable {
+        case transcribing
         case saved(UUID, note: URL)
         case needsNote
         case nothingHeard
@@ -40,6 +43,9 @@ final class VoiceNotesModel {
     private(set) var speech: [SpeechModel: SpeechModelState] = [:]
     /// The one the user wants. Apple's steps in while it isn't downloaded, or when it fails.
     private(set) var engine: SpeechEngine
+    /// The longest recording that gets its text with the app closed. iOS gives the app about 30 s
+    /// there, so for longer ones it's more predictable to wait until the app opens.
+    var backgroundMinutes: Int { didSet { settings.backgroundMinutes = backgroundMinutes } }
     private(set) var microphone: MicrophonePermission
     var defaultNote: URL? { notebook.voiceNote }
     /// Too short to ask, or to keep, before throwing it away.
@@ -60,6 +66,7 @@ final class VoiceNotesModel {
 
     /// Starting or stopping takes a moment; taps meanwhile are ignored.
     private var isSwitching = false
+    private var isOnScreen = false
     /// The recording the indicator shows, which is the latest one. Earlier ones may still be saving.
     private var indicated: UUID?
     private var limitTask: Task<Void, Never>?
@@ -88,6 +95,7 @@ final class VoiceNotesModel {
         self.limit = limit
         self.stayAwake = stayAwake
         engine = settings.speechEngine
+        backgroundMinutes = settings.backgroundMinutes
         recordings = store.load()
         microphone = recorder.permission
     }
@@ -136,16 +144,18 @@ final class VoiceNotesModel {
         // A long recording can take longer. It goes on when the app opens.
         let sleep = stayAwake { [weak self] in
             guard let self, indicated == id else { return }
-            await indicator.waiting(.init(text: "Tap to finish saving", kind: .problem))
+            await indicator.waiting(Self.unfinished)
         }
         defer { sleep() }
         await stopRecorder()
         update(id) { $0.duration = store.duration(of: id) }
+        guard canFinish(id) else { return await indicator.waiting(Self.unfinished) }
         indicator.saving()
-        // Not `notice`: the app may show it, and clear it, before this goes on.
-        var outcome: Notice?
-        await serially { [self] in outcome = await finishIfPending(id) }
-        if indicated == id { indicator.end(result: outcome?.result) }
+        await serially { [self] in await finishIfPending(id) }
+    }
+
+    private func canFinish(_ id: UUID) -> Bool {
+        isOnScreen || recording(id).map { $0.duration <= Double(backgroundMinutes) * 60 } ?? false
     }
 
     /// Stops and throws the recording away.
@@ -220,17 +230,22 @@ final class VoiceNotesModel {
 
     /// The app is on screen: a good moment to get the speech models, for whoever uses voice notes.
     func enteredForeground() async {
+        isOnScreen = true
         await folderReady()
         await resume()
         if defaultNote != nil || !recordings.isEmpty { await downloadSpeech() }
     }
 
-    @discardableResult
-    private func finishIfPending(_ id: UUID) async -> Notice? {
-        guard recording(id)?.status == .pending else { return nil }
+    func enteredBackground() { isOnScreen = false }
+
+    private func finishIfPending(_ id: UUID) async {
+        guard recording(id)?.status == .pending, canFinish(id) else { return }
+        busy.insert(id)
+        defer { busy.remove(id) }
+        notice = .transcribing
         let outcome = await transcribe(id, in: SpeechLanguage.allCases)
         notice = outcome
-        return outcome
+        if indicated == id { indicator.end(result: outcome?.result) }
     }
 
     /// Transcribes a recording again. The new text takes the place of the old entry, or goes
@@ -422,7 +437,8 @@ extension VoiceNotesModel.Notice {
     var result: VoiceNoteActivity.Result {
         let kind: VoiceNoteActivity.Result.Kind = switch self {
         case .saved: .saved
-        case .needsNote: .needsNote
+        case .transcribing: .saving
+        case .needsNote: .needsTap
         default: .problem
         }
         return .init(text: summary, kind: kind)
@@ -430,6 +446,7 @@ extension VoiceNotesModel.Notice {
 
     var summary: String {
         switch self {
+        case .transcribing: "Turning it into text..."
         case .saved(_, let note): "Added to \(note.lastPathComponent)"
         case .needsNote: "Tap to choose where it goes"
         case .nothingHeard: "No words heard"
