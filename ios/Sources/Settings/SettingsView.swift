@@ -26,10 +26,6 @@ struct SettingsView: View {
                     }
                     Section {
                         ForEach(SpeechEngine.allCases, id: \.self) { EngineRow(engine: $0, voice: voice) }
-                        if voice.engine == .apple, voice.speech[.parakeet] == .ready {
-                            Button("Delete Parakeet's Download", role: .destructive) { Task { await voice.deleteModels(of: .parakeet) } }
-                                .foregroundStyle(Color.negative)
-                        }
                     } header: {
                         Text("Speech to Text").foregroundStyle(Color.quiet)
                     } footer: {
@@ -89,36 +85,85 @@ struct SettingsView: View {
     }
 }
 
-/// An engine to choose: what it's good for, and how its download is going.
+/// An engine to choose: what it's good for, and its download.
 private struct EngineRow: View {
     let engine: SpeechEngine
     let voice: VoiceNotesModel
+    @State private var isDeleting = false
+
+    /// Wide enough for a finger. The icons in it are smaller, and end where the row's text does.
+    private static let slot = 44.0
+    private static let icon = 22.0
 
     var body: some View {
-        // Tapping the chosen one again retries a failed download.
-        Button { Task { await voice.choose(engine) } } label: {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(engine.name).foregroundStyle(Color.primary)
-                    Text(detail).font(.footnote).foregroundStyle(Color.quiet).monospacedDigit()
-                }
-                Spacer()
-                Image(systemName: "checkmark").fontWeight(.semibold).opacity(isChosen ? 1 : 0)
+        HStack(spacing: 0) {
+            // Only its own button downloads: a tap on the row shouldn't start hundreds of MB.
+            if state == .ready {
+                Button { Task { await voice.choose(engine) } } label: { label }.buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(isChosen ? .isSelected : [])
+            } else {
+                label.accessibilityElement(children: .combine)
             }
-            .contentShape(Rectangle())
+            if engine != .apple {
+                download.buttonStyle(.borderless)
+                    .padding(.vertical, -Self.slot / 4)
+                    .padding(.trailing, -(Self.slot - Self.icon) / 2)
+            }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 
-    private var isChosen: Bool { voice.engine == engine }
+    private var label: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint).opacity(isChosen ? 1 : 0).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(engine.name).foregroundStyle(Color.primary)
+                Text(detail).font(.footnote).foregroundStyle(Color.quiet).monospacedDigit()
+            }
+            Spacer(minLength: 0)
+        }
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var download: some View {
+        switch state {
+        case .ready:
+            Button { isDeleting = true } label: { icon("trash", size: 18) }
+                .foregroundStyle(Color.negative)
+                .accessibilityLabel("Delete \(engine.name)")
+                .confirmationDialog("Delete \(engine.name)?", isPresented: $isDeleting, titleVisibility: .visible) {
+                    Button("Delete Download", role: .destructive) { Task { await voice.deleteModels(of: engine) } }
+                } message: {
+                    Text("Voice notes will use Apple's. You can download it again.")
+                }
+        case .downloading(let fraction):
+            ProgressRing(progress: fraction).frame(width: Self.icon, height: Self.icon)
+                .frame(width: Self.slot, height: Self.slot)
+                .accessibilityHidden(true)
+        case .missing, .failed:
+            Button { Task { await voice.choose(engine) } } label: { icon("arrow.down.circle", size: Self.icon) }
+                .foregroundStyle(.tint)
+                .accessibilityLabel("Download \(engine.name)")
+        case .checking, .unsupported:
+            Color.clear.frame(width: Self.slot, height: Self.slot)
+        }
+    }
+
+    private func icon(_ name: String, size: Double) -> some View {
+        Image(systemName: name).font(.system(size: size)).frame(width: Self.slot, height: Self.slot).contentShape(Rectangle())
+    }
+
+    private var isChosen: Bool { voice.engineInUse == engine }
+
+    /// Apple's languages have their own section.
+    private var state: SpeechModelState { engine == .apple ? .ready : voice.speech[.parakeet] ?? .checking }
 
     private var detail: String {
         guard engine == .parakeet else { return "Built in. English or Spanish, one per note." }
-        return switch voice.speech[.parakeet] {
+        return switch state {
         case .downloading(let fraction): "Downloading \(fraction.formatted(.percent.precision(.fractionLength(0)))). Keep Flyder open."
-        case .failed: "The download stopped. Tap to go on."
-        case .ready: "Fewer mistakes, mixes languages. Downloaded."
+        case .failed: "The download stopped. Try again."
+        case .ready: "Fewer mistakes, mixes languages."
         default: "Fewer mistakes, mixes languages. 630 MB."
         }
     }

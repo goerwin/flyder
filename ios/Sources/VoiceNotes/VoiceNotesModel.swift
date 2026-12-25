@@ -43,6 +43,10 @@ final class VoiceNotesModel {
     private(set) var speech: [SpeechModel: SpeechModelState] = [:]
     /// The one the user wants. Apple's steps in while it isn't downloaded, or when it fails.
     private(set) var engine: SpeechEngine
+    /// The one that writes the next note, as far as its download goes.
+    var engineInUse: SpeechEngine {
+        transcriber(engine).models.allSatisfy { [nil, .checking, .ready].contains(speech[$0]) } ? engine : .apple
+    }
     /// The longest recording that gets its text with the app closed. iOS gives the app about 30 s
     /// there, so for longer ones it's more predictable to wait until the app opens.
     var backgroundMinutes: Int { didSet { settings.backgroundMinutes = backgroundMinutes } }
@@ -424,9 +428,9 @@ final class VoiceNotesModel {
         await downloadSpeech()
     }
 
-    /// Frees the space of an engine that isn't in use.
+    /// Frees the space of an engine. If it's the chosen one, Apple's takes its place.
     func deleteModels(of engine: SpeechEngine) async {
-        guard engine != self.engine else { return }
+        if engine == self.engine { await choose(.apple) }
         await transcriber(engine).deleteModels()
         await checkSpeech()
     }

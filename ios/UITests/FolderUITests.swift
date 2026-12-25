@@ -233,10 +233,9 @@ final class FolderUITests: XCTestCase {
         }
 
         // Another engine, used from the next note on.
+        app.buttons["Download Parakeet"].tap()
         let parakeet = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Parakeet'")).firstMatch
-        XCTAssertTrue(parakeet.label.contains("630 MB"), parakeet.label)
-        parakeet.tap()
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Parakeet' AND label CONTAINS 'Downloaded'")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Delete Parakeet"].waitForExistence(timeout: 5))
         XCTAssertTrue(parakeet.isSelected)
         app.buttons["Done"].tap()
         app.buttons["Voice Note"].tap()
@@ -253,6 +252,10 @@ final class FolderUITests: XCTestCase {
 
         app.buttons["Files"].tap()
         app.buttons["Settings"].tap()
+        app.buttons["Delete Parakeet"].tap()
+        app.buttons["Delete Download"].tap()
+        XCTAssertTrue(app.buttons["Download Parakeet"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apple'")).firstMatch.isSelected)
         rows["Default Note, inbox.md"].tap()
         XCTAssertTrue(app.buttons["Choose File"].waitForExistence(timeout: 5))
     }

@@ -245,6 +245,7 @@ final class VoiceNotesModelTests: XCTestCase {
         var model = await makeModel()
         parakeet.failure = CocoaError(.fileReadUnknown)
         await model.choose(.parakeet)
+        XCTAssertEqual(model.engineInUse, .apple)
         await record("Hola", with: model)
         XCTAssertEqual(model.recordings.first?.text, "Hola", "not downloaded")
         XCTAssertEqual(model.recordings.first?.engine, .apple)
@@ -262,13 +263,17 @@ final class VoiceNotesModelTests: XCTestCase {
         XCTAssertEqual(model.recordings.first?.text, "Hola", "failed")
     }
 
-    func testOnlyAnEngineThatIsntInUseCanBeDeleted() async {
-        let model = await makeModel()
+    func testDeletingTheChosenEngineGoesBackToApple() async {
+        var model = await makeModel()
         await model.choose(.parakeet)
+        XCTAssertEqual(model.engineInUse, .parakeet)
         await model.deleteModels(of: .parakeet)
-        XCTAssertEqual(model.speech[.parakeet], .ready)
-        await model.choose(.apple)
-        await model.deleteModels(of: .parakeet)
+        XCTAssertEqual(model.speech[.parakeet], .missing)
+        XCTAssertEqual(model.engineInUse, .apple)
+
+        // The next launch doesn't download it again.
+        model = await makeModel()
+        await model.downloadSpeech()
         XCTAssertEqual(model.speech[.parakeet], .missing)
     }
 
