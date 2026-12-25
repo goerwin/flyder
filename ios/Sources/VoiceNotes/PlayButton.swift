@@ -25,11 +25,7 @@ struct PlayButton: View {
         ZStack {
             Circle().fill(.tint.opacity(0.12))
             if isPlaying {
-                Circle().strokeBorder(.tint.opacity(0.2), lineWidth: 3)
-                TimelineView(.animation) { _ in
-                    Circle().inset(by: 1.5).trim(from: 0, to: player.progress).stroke(.tint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                }
+                TimelineView(.animation) { _ in ProgressRing(progress: player.progress) }
             }
         }
     }
