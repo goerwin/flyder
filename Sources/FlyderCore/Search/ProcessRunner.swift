@@ -52,6 +52,8 @@ enum ProcessRunner {
                 try box.start()
                 let errorOutput = PipeDrain(errors)
                 if let input, let writer = inputPipe?.fileHandleForWriting {
+                    // Or macOS ends the app when the command quits before reading everything.
+                    _ = fcntl(writer.fileDescriptor, F_SETNOSIGPIPE, 1)
                     // Written on another thread, so a big input can't block reading the output.
                     Thread.detachNewThread {
                         try? writer.write(contentsOf: input)

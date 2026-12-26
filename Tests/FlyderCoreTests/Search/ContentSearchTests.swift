@@ -34,6 +34,16 @@ final class ContentSearchTests: XCTestCase {
         }
     }
 
+    /// rg quits before reading all of a big unsaved file, which closed the app.
+    func testStoppingASearchOfABigUnsavedFileDoesNotCrash() async throws {
+        let text = String(repeating: "milk\n", count: 400_000)
+        for _ in 0..<5 {
+            let results = try await search(SearchOptions(text: "milk"), unsaved: ["big.md": text])
+            XCTAssertEqual(results.matchCount, 100)
+            XCTAssertTrue(results.isLimited)
+        }
+    }
+
     func testASearchFinishesInAFolderWithManyFoldersItCantRead() async throws {
         try addUnreadableFolders(to: folder, in: self)
         let searcher = RipgrepContentSearcher(executable: try vendoredRipgrep())
