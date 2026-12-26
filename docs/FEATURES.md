@@ -334,3 +334,4 @@ Every command and its shortcut: [COMMANDS.md](COMMANDS.md), generated from the a
 - **Drag to move in the sidebar:** drop files or folders onto a folder row.
 - **Website.**
 - **UI polish pass** (after the main features): tab bar separator and tighter spacing, shown as design options first.
+- **Mac UI tests in Swift** (once `make e2e` passes reliably on GitHub, to have something to compare against): replaces today's mix of Python, AppleScript and 9 Swift helpers with plain Swift tests that use macOS Accessibility directly. AppleScript errors come back as empty strings, so mistakes are hard to see. Not XCUITest: it needs an Xcode project for the Mac app, and is likely more awkward for the `flyder` command, hiding and relaunching, and drags from outside the app. Move one suite first as a trial, and the other 20 only if it's clearly better.

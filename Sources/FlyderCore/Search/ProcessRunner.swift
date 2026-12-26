@@ -48,7 +48,7 @@ enum ProcessRunner {
         process.standardError = errors
         let box = ProcessBox(process)
         return try await withTaskCancellationHandler {
-            try await Task.detached {
+            try await onOwnThread {
                 try box.start()
                 let errorOutput = PipeDrain(errors)
                 if let input, let writer = inputPipe?.fileHandleForWriting {
@@ -63,12 +63,19 @@ enum ProcessRunner {
                 if !lines.isAtEnd { box.stop() }
                 let error = String(decoding: errorOutput.wait(), as: UTF8.self)
                 process.waitUntilExit()
-                try Task.checkCancellation()
                 let exit = Exit(status: process.terminationStatus, wasStopped: process.terminationReason == .uncaughtSignal, errorOutput: error)
                 return (value, exit)
-            }.value
+            }
         } onCancel: {
             box.stop()
+        }
+    }
+
+    /// Runs `work`, which blocks while it waits for a process, on a thread of its own. Tasks share
+    /// one thread per core, so a few blocked ones would stop every other task in the app.
+    private static func onOwnThread<Value: Sendable>(_ work: @escaping @Sendable () throws -> Value) async throws -> Value {
+        try await withCheckedThrowingContinuation { continuation in
+            Thread.detachNewThread { continuation.resume(with: Result(catching: work)) }
         }
     }
 }
@@ -137,7 +144,7 @@ private final class PipeDrain: Sendable {
 
     init(_ pipe: Pipe) {
         done.enter()
-        DispatchQueue.global().async { [self] in
+        Thread.detachNewThread { [self] in
             let read = pipe.fileHandleForReading.readDataToEndOfFile()
             data.withLock { $0 = read }
             done.leave()
