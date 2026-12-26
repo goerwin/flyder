@@ -45,6 +45,16 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
     private var heightConstraint: NSLayoutConstraint!
     private var results: [Row] = []
     private var searchTask: Task<Void, Never>?
+    /// The list still shows what an earlier query found.
+    private var isOutdated = false
+    /// Keys for the list pressed while it was outdated: they wait for the results of what was typed.
+    private var waitingKeys: [Selector] = []
+    private static let listKeys: Set<Selector> = [
+        #selector(NSResponder.moveDown(_:)), #selector(NSResponder.moveUp(_:)),
+        #selector(NSResponder.scrollPageDown(_:)), #selector(NSResponder.pageDown(_:)),
+        #selector(NSResponder.scrollPageUp(_:)), #selector(NSResponder.pageUp(_:)),
+        #selector(NSResponder.insertNewline(_:))
+    ]
 
     init(placeholder: String) {
         super.init(frame: .zero)
@@ -168,10 +178,13 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
     private func runSearch(keepingSelection: Bool = false) {
         let query = field.stringValue
         searchTask?.cancel()
+        if !keepingSelection { waitingKeys = [] }
+        let keepingSelection = keepingSelection && !isOutdated
         switch search?(query) {
         case .now(let rows):
             show(rows, keepingSelection: keepingSelection)
         case .later(let rows):
+            isOutdated = !keepingSelection
             searchTask = Task { [weak self] in
                 let results = await rows()
                 guard !Task.isCancelled else { return }
@@ -185,6 +198,9 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
     private func show(_ results: [Row], keepingSelection: Bool = false) {
         let selected = keepingSelection && self.results.indices.contains(table.selectedRow) ? self.results[table.selectedRow] : nil
         self.results = results
+        isOutdated = false
+        let keys = waitingKeys
+        waitingKeys = []
         table.reloadData()
         let isEmpty = results.isEmpty && !field.stringValue.isEmpty
         emptyLabel.isHidden = !isEmpty
@@ -194,6 +210,8 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
         let row = selected.flatMap { selected in results.firstIndex { $0.title == selected.title && $0.detail == selected.detail } } ?? 0
         table.selectRowIndexes([row], byExtendingSelection: false)
         table.scrollRowToVisible(row)
+        // Not once the palette closed: with Escape during the search, or with one of these keys.
+        for key in keys where window != nil { pressListKey(key) }
     }
 
     @objc private func openClickedRow() {
@@ -206,6 +224,19 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
     func controlTextDidChange(_ notification: Notification) { runSearch() }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        if selector == #selector(NSResponder.cancelOperation(_:)) {
+            onClose?()
+        } else if !Self.listKeys.contains(selector) {
+            return false
+        } else if isOutdated {
+            waitingKeys.append(selector)
+        } else {
+            pressListKey(selector)
+        }
+        return true
+    }
+
+    private func pressListKey(_ selector: Selector) {
         switch selector {
         // Up/Down wrap around: Down on the last result goes to the first, and Up on the first to the last.
         case #selector(NSResponder.moveDown(_:)): moveSelection(by: 1, wrapping: true)
@@ -215,10 +246,8 @@ final class PaletteView: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
         case #selector(NSResponder.scrollPageUp(_:)), #selector(NSResponder.pageUp(_:)): moveSelection(by: -rowsPerPage)
         case #selector(NSResponder.insertNewline(_:)):
             if results.indices.contains(table.selectedRow) { onChoose?(results[table.selectedRow]) }
-        case #selector(NSResponder.cancelOperation(_:)): onClose?()
-        default: return false
+        default: break
         }
-        return true
     }
 
     /// Rows that fit in the list, less one so the old row stays in view.

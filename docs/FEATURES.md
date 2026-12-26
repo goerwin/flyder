@@ -241,7 +241,7 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 ### F27 - Cmd+P file picker
 - [ ] In folder windows, it fuzzy-searches the folder's files, including ones created or deleted outside Flyder since the window opened.
 - [ ] In loose-file windows, it searches only that window's open tabs.
-- [ ] Enter opens the selection as a regular tab (not a preview).
+- [ ] Enter opens the selection as a regular tab (not a preview). Pressed before a slow search finishes, it opens what was typed, not a result from before.
 - [ ] Like VS Code, files opened recently in the window come first (the one before the current file at the top), also while typing if they match. The list is saved with the window, so it survives quitting.
 - [ ] Results show the file name, then its folder, on one line (cut with "..."). Hovering shows the full path.
 - [ ] A query that finds nothing says "No results". ":12" is offered only when the current tab is text.

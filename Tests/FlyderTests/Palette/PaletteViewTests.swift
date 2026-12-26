@@ -51,4 +51,54 @@ final class PaletteViewTests: XCTestCase {
         host.type("a")
         XCTAssertFalse(saysNoResults)
     }
+
+    // MARK: Keys pressed before a slow search finishes
+
+    private var chosen: [String] = []
+
+    /// Searches that find "<query> 1" and "<query> 2", once `finish` is called.
+    private func searchSlowly() -> (finish: () -> Void, isDone: () -> Bool) {
+        var isFinished = false, isDone = false
+        palette.search = { query in
+            .later {
+                while !isFinished { await Task.yield() }
+                isDone = true
+                return ["\(query) 1", "\(query) 2"].map { PaletteView.Row(title: $0) {} }
+            }
+        }
+        palette.onChoose = { [unowned self] in chosen.append($0.title) }
+        return ({ isFinished = true }, { isDone })
+    }
+
+    func testReturnOpensWhatWasTypedNotTheResultsBefore() {
+        let search = searchSlowly()
+        host.type("x")
+        host.press("enter")
+        XCTAssertEqual(chosen, [], "a.md is still listed, but isn't what was typed")
+        search.finish()
+        XCTAssertTrue(host.wait { !chosen.isEmpty })
+        XCTAssertEqual(chosen, ["x 1"])
+    }
+
+    func testArrowsMoveInTheNewResultsToo() {
+        let search = searchSlowly()
+        host.type("x")
+        host.press("down")
+        host.press("enter")
+        search.finish()
+        XCTAssertTrue(host.wait { !chosen.isEmpty })
+        XCTAssertEqual(chosen, ["x 2"])
+    }
+
+    func testClosingBeforeTheSearchFinishesOpensNothing() {
+        let search = searchSlowly()
+        palette.onClose = { [unowned self] in palette.removeFromSuperview() }
+        host.type("x")
+        host.press("enter")
+        host.press("escape")
+        search.finish()
+        XCTAssertTrue(host.wait { search.isDone() })
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
+        XCTAssertEqual(chosen, [])
+    }
 }
