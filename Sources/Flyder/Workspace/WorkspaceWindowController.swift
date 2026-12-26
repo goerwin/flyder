@@ -38,8 +38,9 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     private let fileSystem: FileSystem
     private let history: HistoryWriter
     private let searcher: ContentSearcher
-    /// Created on first use, so it costs nothing at launch.
+    /// Created on first use, so they cost nothing at launch.
     private var folderSearch: FolderSearch?
+    private var fileFind: FileFind?
     private let dialogs = SheetDialogs()
     private lazy var saving = makeSaveFlow()
     /// The tab the "Changed on disk" bar is for.
@@ -278,6 +279,41 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         tabs.document(id)?.engine.focus()
     }
 
+    // MARK: Find in the active file (F21)
+
+    @objc func findInFile(_ sender: Any?) { usedFileFind().open() }
+    @objc func replaceInFile(_ sender: Any?) { usedFileFind().open(replacing: true) }
+    @objc func findNext(_ sender: Any?) { usedFileFind().move(.next) }
+    @objc func findPrevious(_ sender: Any?) { usedFileFind().move(.previous) }
+    @objc func useSelectionForFind(_ sender: Any?) { usedFileFind().useSelection() }
+
+    /// Escape in the editor closes the find bar, like VS Code.
+    override func cancelOperation(_ sender: Any?) { fileFind?.close() }
+
+    private func usedFileFind() -> FileFind {
+        if let fileFind { return fileFind }
+        let find = FileFind()
+        find.changeLayout = { [weak self, unowned find] change in
+            self?.keepingTextInPlace {
+                change()
+                self?.workspaceView.showFindBar(find.isOpen ? find.bar : nil)
+            }
+        }
+        find.attach(to: activeDocument?.engine)
+        fileFind = find
+        return find
+    }
+
+    /// Runs `change`, which makes the editor taller or shorter from its top, without moving the
+    /// text on screen. At the top of the file the text moves instead, so its first lines are never covered.
+    private func keepingTextInPlace(_ change: () -> Void) {
+        guard let engine = activeDocument?.engine else { return change() }
+        let (scrollY, height) = (engine.scrollY, engine.view.frame.height)
+        change()
+        workspaceView.layoutSubtreeIfNeeded()
+        if scrollY > 0 { engine.scrollY = max(scrollY + height - engine.view.frame.height, 0) }
+    }
+
     // MARK: Folder search (F28)
 
     /// Cmd+Shift+F: opens the search panel, starting with the selected text.
@@ -285,8 +321,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         guard let index = fileTree?.index else { return }
         let search = folderSearch ?? makeFolderSearch(in: index)
         workspaceView.showRightPanel(search.view)
-        let selected = activeDocument?.engine.selectedText ?? ""
-        search.view.focus(prefill: selected.contains("\n") ? nil : selected)
+        search.view.focus(selection: activeDocument?.engine.selectedText ?? "")
     }
 
     private func makeFolderSearch(in index: FolderIndex) -> FolderSearch {
@@ -409,6 +444,10 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
         switch menuItem.action {
         case #selector(findInFolder(_:)), #selector(newFileInFolder(_:)), #selector(focusSidebar(_:)):
             return fileTree != nil
+        case #selector(findInFile(_:)), #selector(replaceInFile(_:)), #selector(findNext(_:)), #selector(findPrevious(_:)):
+            return activeDocument != nil
+        case #selector(useSelectionForFind(_:)):
+            return activeDocument?.engine.selectedText.isEmpty == false
         case #selector(revealActiveFileInFinder(_:)), #selector(copyActivePath(_:)), #selector(copyActiveRelativePath(_:)),
              #selector(renameActiveFile(_:)), #selector(moveActiveFile(_:)), #selector(trashActiveFile(_:)):
             return actionPath != nil
@@ -488,6 +527,11 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
     }
 
     private func showActive() {
+        showActiveTab()
+        fileFind?.attach(to: activeDocument?.engine)
+    }
+
+    private func showActiveTab() {
         guard let tab = tabs.list.active else {
             emptyEditor.show(emptyHints)
             workspaceView.showEditor(emptyEditor)
@@ -510,7 +554,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSM
             document.engine.focus()
         case nil:
             // Its file is gone and nothing was unsaved: the tab was closed.
-            return showActive()
+            return showActiveTab()
         }
         refresh()
     }

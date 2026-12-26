@@ -39,12 +39,14 @@ Cases ported from VS Code's own tests keep its expected values and name the test
 | Deleting | Words, word parts, line edges, joining lines, emoji | DeletionTests (VS Code) |
 | | Each delete is one undo step | EditingTests |
 | Editing | Indent/outdent, Tab, Enter continuing lists, line commands, moving lines | EditingTests; edge cases in LineEditsTests, LineMoveTests, NewlineTests |
+| Find | Matches, options, moving, replacing, edits while searching, highlights | FindTests; the matching rules in TextFinderTests |
+| | The bar: keyboard, buttons, tabs, never moving scrolled text | FileFindTests (in `Tests/FlyderTests`) |
 | Markdown | Highlighting while typing, code fences, one font size | MarkdownStylingTests; each syntax in MarkdownTests, CodeSyntaxTests |
 
 ## What stays end-to-end
 
 What needs the app or the real screen: the menu's shortcuts reaching the editor (move_line),
-`.md` files opening highlighted and others plain (markdown), the find bar (editing_keys), smooth
+`.md` files opening highlighted and others plain (markdown), the find bar's shortcuts (editing_keys), smooth
 scrolling, which runs on the screen's refresh (editing_keys), and drawing left behind on screen
 (editing_keys).
 

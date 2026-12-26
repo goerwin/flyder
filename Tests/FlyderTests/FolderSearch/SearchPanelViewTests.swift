@@ -15,7 +15,7 @@ final class SearchPanelViewTests: XCTestCase {
         host = OffscreenWindow(panel, width: 300, height: 400)
         panel.onOpenMatch = { [unowned self] path, match in opened.append("\(path):\(match.line)") }
         panel.onClose = { [unowned self] in closed = true }
-        panel.focus(prefill: "milk")
+        panel.focus(selection: "milk")
         panel.show(SearchResults(files: [
             FileMatches(path: "story.md", matches: [LineMatch(line: 1, text: "The milkman came.", ranges: [4..<8])]),
             FileMatches(path: "notes/list.md", matches: [LineMatch(line: 2, text: "- buy milk", ranges: [6..<10])])
@@ -29,7 +29,7 @@ final class SearchPanelViewTests: XCTestCase {
     }
 
     private var fieldHasKeyboard: Bool {
-        (host.firstResponder as? NSText)?.delegate === panel.firstDescendant(of: NSSearchField.self)
+        (host.firstResponder as? NSText)?.delegate === panel.firstDescendant(of: SearchField.self)?.firstDescendant(of: NSTextField.self)
     }
 
     func testDownGoesFromTheFieldToTheFirstMatchAndReturnOpensTheSelectedOne() {

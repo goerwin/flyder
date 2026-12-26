@@ -145,7 +145,11 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 - [ ] The selection is preserved, and the move is a single undo step.
 
 ### F21 - Find & go to line
-- [ ] Cmd+F opens the native find bar. Cmd+G / Cmd+Shift+G go to the next/previous match. "Use Selection for Find" is in the menu without a shortcut (Cmd+E focuses the editor). Cmd+Option+F opens it with replace (Replace / All), like VS Code. The bar pushes the text down, never covering it.
+- [ ] Cmd+F opens a find bar above the editor, with the selected text (single line) or the last search. It searches as you type, from the cursor on, highlights every match and shows "2 of 14". It stops at 20,000 matches ("20000+").
+- [ ] It has case-sensitive, whole-word and regex toggles, like folder search (F28). An invalid regex, or one that takes over a second, says so.
+- [ ] Return / Shift+Return in the field and Cmd+G / Cmd+Shift+G anywhere go to the next/previous match, wrapping around, also with the bar closed. Escape closes it, from the field or the editor, leaving the match selected. "Use Selection for Find" is in the menu without a shortcut (Cmd+E focuses the editor).
+- [ ] Cmd+Option+F, or the bar's arrow, opens the replace row, like VS Code: Return replaces the selected match and goes to the next; Replace All is one undo step. With regex on, `$1` is the first group, and `\n` and `\t` a line break and a tab. Tab moves between both fields.
+- [ ] The bar stays open across tabs and searches the active one. It pushes the text down at the top of the file, and never moves it when scrolled.
 - [ ] Go to line works like VS Code, with no shortcut of its own: in Cmd+P, ":42" goes to line 42 of the current file, and "notes:42" opens the file matching "notes" at line 42. A line past the end goes to the last line.
 
 ### F35 - Editing keys (like VS Code)
@@ -244,9 +248,9 @@ The editor, sidebar and tab bar are tested without the app: see [UI_TESTS.md](UI
 
 ### F28 - Cmd+Shift+F folder search
 - [ ] Opens a search panel on the right (folder windows only), in a card like the sidebar's, with a close button. VoiceOver hears the result count.
-- [ ] Has case-sensitive, whole-word and regex toggles.
-- [ ] Results are grouped by file, and clicking a result opens the file at that line.
-- [ ] From the field, Down moves to the first result; Up/Down move through them, Return opens one, Up on the first goes back to the field, and Escape closes the panel, like VS Code.
+- [ ] Has case-sensitive, whole-word and regex toggles, in the same field as the find bar (F21).
+- [ ] Results are grouped by file (icon, name, folder, match count), each with its line number. Clicking a result opens the file at that line. A row at the bottom shows the list's keys.
+- [ ] From the field, Down moves to the first result; Up/Down move through them, Return opens one, Space shows it and keeps the keyboard in the results, Up on the first goes back to the field, and Escape closes the panel, like VS Code.
 - [ ] Each result stays on one line, ending in "…" when it doesn't fit. Hovering shows the full path or line.
 - [ ] Open files with unsaved changes are searched as they are in the editor, not as saved on disk, like VS Code.
 - [ ] There is no replace.
@@ -313,6 +317,7 @@ Every command and its shortcut: [COMMANDS.md](COMMANDS.md), generated from the a
 - [ ] Targets: `FlyderCore` (logic, unit tested), `Flyder` (app), `flyder` (CLI), plus tests and benchmarks.
 - [ ] The editor is its own package, `Packages/FlyderEditor` (text view, Markdown highlighting, editing commands, with its own tests). The app uses only its public API: `EditorEngine`, `EditorSettings`, `EditorTheme`, `EditorActions`.
 - [ ] App code is grouped by feature: `FileTree/` (the sidebar's folder tree), `Tabs/`, `Editor/` (documents on top of FlyderEditor), `Palette/`, `FolderSearch/`, `Workspace/` (the window that ties them together).
+- [ ] Shared controls live in `UI/`. Every button and field uses one of the two sizes in `UISize`, so controls next to each other line up.
 - [ ] The Makefile provides `build`, `run`, `install`, `test`, `bench`, `docs` and `release`.
 - [ ] `rg` is bundled in the app.
 

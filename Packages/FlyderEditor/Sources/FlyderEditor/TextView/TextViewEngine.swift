@@ -16,7 +16,7 @@ public final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
     private let theme: EditorTheme
 
     public init(theme: EditorTheme = EditorTheme()) {
-        scrollView = EditorScrollView.wrapping(EditorTextView.scrollableTextView())
+        scrollView = EditorTextView.scrollableTextView()
         textView = scrollView.documentView as! EditorTextView
         textView.theme = theme
         self.theme = theme
@@ -103,8 +103,24 @@ public final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
     }
 
     public func textViewDidChangeSelection(_ notification: Notification) {
+        findSession.selectionDidChange()
         onSelectionChange?()
     }
+
+    // MARK: Find and replace (F21)
+
+    private lazy var findSession = FindSession(textView: textView)
+    public var findStatus: FindStatus { findSession.status }
+    public var onFindChange: (() -> Void)? {
+        get { findSession.onChange }
+        set { findSession.onChange = newValue }
+    }
+
+    public func find(_ query: FindQuery?, jump: Bool) { findSession.find(query, jump: jump) }
+    public func selectMatch(_ direction: FindDirection) { findSession.selectMatch(direction) }
+    public func replaceMatch(with replacement: String) { findSession.replaceMatch(with: replacement) }
+    @discardableResult
+    public func replaceAllMatches(with replacement: String) -> Int { findSession.replaceAll(with: replacement) }
 
     public var cursor: CursorPosition {
         let range = textView.selectedRange()
@@ -186,8 +202,6 @@ public final class TextViewEngine: NSObject, EditorEngine, NSTextViewDelegate {
         // The text starts right at the inset, with no extra padding.
         textView.textContainer?.lineFragmentPadding = 0
         textView.allowsUndo = true
-        textView.usesFindBar = true
-        textView.isIncrementalSearchingEnabled = true
         // Transparent so the window's translucent background shows through.
         scrollView.drawsBackground = false
         textView.drawsBackground = false

@@ -24,6 +24,9 @@ final class SelectionRowView: NSTableRowView {
         didSet { if isHovered != oldValue { needsDisplay = true } }
     }
 
+    /// Space at the row's top that its background leaves out.
+    var topSpace: CGFloat = 0
+
     override func drawBackground(in dirtyRect: NSRect) {
         super.drawBackground(in: dirtyRect)
         if isSelected {
@@ -33,6 +36,10 @@ final class SelectionRowView: NSTableRowView {
         } else {
             return
         }
-        NSBezierPath(roundedRect: bounds.insetBy(dx: Zoom.size(8), dy: 1), xRadius: Zoom.size(6), yRadius: Zoom.size(6)).fill()
+        var area = bounds.insetBy(dx: Zoom.size(8), dy: 1)
+        // Row views are flipped: the top is at 0.
+        area.origin.y += topSpace
+        area.size.height -= topSpace
+        NSBezierPath(roundedRect: area, xRadius: Zoom.size(6), yRadius: Zoom.size(6)).fill()
     }
 }

@@ -38,10 +38,7 @@ final class EditorTextView: NSTextView, EditorActions {
     /// Where the view's top goes for the caret to be `onScreen` points below it, within the text.
     private func scrollY(caretAt onScreen: CGFloat) -> CGFloat? {
         guard let clipView = enclosingScrollView?.contentView, let caret = caretRect(at: cursor.head, upstream: cursor.upstream) else { return nil }
-        // The find bar, when shown, covers the top: the text can scroll down from under it.
-        let minY = -clipView.contentInsets.top
-        let maxY = max(frame.height - clipView.bounds.height, minY)
-        return min(max(caret.minY - onScreen, minY), maxY)
+        return min(max(caret.minY - onScreen, 0), max(frame.height - clipView.bounds.height, 0))
     }
 
     // MARK: Smooth keyboard scrolling, like VS Code
@@ -79,25 +76,24 @@ final class EditorTextView: NSTextView, EditorActions {
 
     /// Runs a keyboard command, then scrolls smoothly to show the caret (the end of the
     /// selection that moved) with `caretMargin` lines around it, like VS Code.
-    private func scrollingSmoothly(_ command: () -> Void) {
+    /// - Parameter always: scroll to the caret even when it didn't move.
+    private func scrollingSmoothly(always: Bool = false, _ command: () -> Void) {
         guard !isScrollingSmoothly, let clipView = enclosingScrollView?.contentView else { return command() }
         isScrollingSmoothly = true
         defer { isScrollingSmoothly = false }
         let before = cursor, origin = clipView.bounds.origin
         command()
         // Sideways, AppKit's own reveal (for unwrapped lines) is kept.
-        if cursor != before, clipView.bounds.origin == origin { scrollRangeToVisible(NSRange(location: cursor.head, length: 0)) }
+        if always || cursor != before, clipView.bounds.origin == origin { scrollRangeToVisible(NSRange(location: cursor.head, length: 0)) }
         let jumped = clipView.bounds.origin
         if jumped != origin { clipView.scroll(to: origin) }
-        guard cursor != before || jumped != origin,
+        guard always || cursor != before || jumped != origin,
               let lineHeight = defaultParagraphStyle?.minimumLineHeight,
               let caret = caretRect(at: cursor.head, upstream: cursor.upstream) else { return }
-        // Measured from below the find bar, when it's shown.
-        let covered = clipView.contentInsets.top
         let y = CaretScroll.target(
-            caret: caret.minY...caret.maxY, top: scrollDestination.y + covered, height: clipView.bounds.height - covered,
+            caret: caret.minY...caret.maxY, top: scrollDestination.y, height: clipView.bounds.height,
             contentHeight: frame.height, margin: Self.caretMargin * lineHeight
-        ) - covered
+        )
         scrollSmoothly(to: NSPoint(x: jumped.x, y: y), caretAt: caret.minY - y)
     }
 
@@ -244,6 +240,11 @@ final class EditorTextView: NSTextView, EditorActions {
     }
 
     private var selectedText: String { (string as NSString).substring(with: selectedRange()) }
+
+    /// Selects `range` and scrolls smoothly to it.
+    func reveal(_ range: NSRange) {
+        scrollingSmoothly(always: true) { setSelectedRange(range) }
+    }
 
     // MARK: Cursor, like VS Code
 
@@ -579,18 +580,29 @@ final class EditorTextView: NSTextView, EditorActions {
         redrawLineNumbers()
     }
 
-    /// Draws the selection in `rect`, like VS Code: behind the selected characters only (so
-    /// spaces at a line's end show), the full height of each line (no gaps between lines),
-    /// and one space wide for a selected line break (so empty lines show too). AppKit's own
-    /// selection is clear (`selectedTextAttributes`). Only laid-out (visible) lines are drawn.
+    // MARK: Search matches (F21)
+
+    /// Matches to highlight, in order.
+    var matches: [NSRange] = [] {
+        didSet { if matches != oldValue { selectionView.setNeedsDisplay(visibleRect) } }
+    }
+    /// The selected match: it stands out more than a selection does.
+    var currentMatch: NSRange? {
+        didSet { if currentMatch != oldValue { selectionView.setNeedsDisplay(visibleRect) } }
+    }
+
+    /// Draws the selection and the search matches in `rect`, like VS Code: behind their
+    /// characters only (so spaces at a line's end show), the full height of each line (no gaps
+    /// between lines), and one space wide for a selected line break (so empty lines show too).
+    /// AppKit's own selection is clear (`selectedTextAttributes`). Only laid-out (visible) lines
+    /// are drawn.
     fileprivate func drawSelection(in rect: NSRect) {
-        let ranges = selectedRanges.map(\.rangeValue).filter { $0.length > 0 }
-        guard !ranges.isEmpty, let layout = textLayoutManager, let content = layout.textContentManager,
+        let selected = selectedRanges.map(\.rangeValue).filter { $0.length > 0 && $0 != currentMatch }
+        guard !selected.isEmpty || !matches.isEmpty, let layout = textLayoutManager, let content = layout.textContentManager,
               let text = textStorage?.mutableString else { return }
         let origin = textContainerOrigin
         let documentStart = layout.documentRange.location
         let breakWidth = (" " as NSString).size(withAttributes: [.font: font ?? NSFont.systemFont(ofSize: 13)]).width
-        theme.selection.setFill()
 
         // Lines AppKit asks for ahead of scrolling may not be laid out yet.
         layout.ensureLayout(for: rect.offsetBy(dx: -origin.x, dy: -origin.y))
@@ -605,10 +617,11 @@ final class EditorTextView: NSTextView, EditorActions {
                 var end = start + line.characterRange.length
                 let endsWithBreak = text.character(at: end - 1) == 10
                 if endsWithBreak { end -= 1 }
-                for range in ranges {
+                func fill(_ range: NSRange, _ color: NSColor) {
                     let from = max(range.location, start), to = min(NSMaxRange(range), end)
                     let selectsBreak = endsWithBreak && range.location <= end && NSMaxRange(range) > end
-                    guard from < to || selectsBreak else { continue }
+                    guard from < to || selectsBreak else { return }
+                    color.setFill()
                     let bounds = line.typographicBounds
                     let minX = line.locationForCharacter(at: from - fragmentStart).x
                     let maxX = line.locationForCharacter(at: max(from, to) - fragmentStart).x + (selectsBreak ? breakWidth : 0)
@@ -617,6 +630,13 @@ final class EditorTextView: NSTextView, EditorActions {
                         width: maxX - minX, height: bounds.height
                     ).fill()
                 }
+                // Matches don't overlap, so only the one before the line's first can reach into it.
+                var index = max(matches.firstIndex(startingAtOrAfter: start) - 1, 0)
+                while index < matches.count, matches[index].location <= end {
+                    fill(matches[index], matches[index] == currentMatch ? theme.currentMatch : theme.match)
+                    index += 1
+                }
+                for range in selected { fill(range, theme.selection) }
             }
             return true
         }
@@ -885,7 +905,7 @@ final class EditorTextView: NSTextView, EditorActions {
 
     /// Applies `edit` as one undo step that restores the old selection.
     /// - Parameter asUndoStep: false for typing (Enter), which undoes together with the typing around it.
-    private func apply(_ edit: TextEdit?, asUndoStep: Bool = true) {
+    func apply(_ edit: TextEdit?, asUndoStep: Bool = true) {
         guard isEditable, let edit else { return }
         // The caret stays at the same end of the selection, like VS Code. (Read before the
         // edit: AppKit moves the selection with the text.)
@@ -949,7 +969,7 @@ final class EditorTextView: NSTextView, EditorActions {
     }
 }
 
-/// Behind the text, the selection (see `drawSelection`). A subview of the text view (same
+/// Behind the text, the selection and search matches (see `drawSelection`). A subview of the text view (same
 /// coordinates), so it scrolls with the text. Clicks pass through to the text.
 @MainActor
 private final class SelectionView: NSView {

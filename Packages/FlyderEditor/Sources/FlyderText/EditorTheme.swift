@@ -11,6 +11,10 @@ public struct EditorTheme {
     public let secondaryText: PlatformColor
     /// Selected text: the accent, faint enough to read the text on it.
     public let selection: PlatformColor
+    /// Search matches: fainter than the selection...
+    public let match: PlatformColor
+    /// ...and the current one stronger, so it's easy to find among them.
+    public let currentMatch: PlatformColor
     /// Markdown headings (F19): a light shade of the accent (dark) or the accent (light).
     public let heading: PlatformColor
 
@@ -18,6 +22,8 @@ public struct EditorTheme {
         self.accent = accent
         self.secondaryText = secondaryText
         selection = .dynamic { $0.resolve(accent).withAlphaComponent(0.35) }
+        match = .dynamic { $0.resolve(accent).withAlphaComponent(0.22) }
+        currentMatch = .dynamic { $0.resolve(accent).withAlphaComponent($0.isDark ? 0.65 : 0.5) }
         heading = .dynamic { context in
             let accent = context.resolve(accent)
             return context.isDark ? accent.blended(0.4, of: .white) : accent

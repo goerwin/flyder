@@ -3,37 +3,27 @@ import FlyderCore
 
 /// The Cmd+Shift+F panel (F28): a search field, match options, and results grouped by file.
 @MainActor
-final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate, NSSearchFieldDelegate {
+final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate {
     var onSearch: ((SearchOptions) -> Void)?
     /// A match was chosen: its file (relative path) and line.
     var onOpenMatch: ((String, LineMatch) -> Void)?
     var onClose: (() -> Void)?
 
-    private let field = NSSearchField()
-    private let caseButton = SearchPanelView.toggle("Aa", label: "Match Case")
-    private let wordButton = SearchPanelView.toggle("ab", label: "Match Whole Word")
-    private let regexButton = SearchPanelView.toggle(".*", label: "Use Regular Expression")
+    private let field = SearchField(label: "Search in folder")
     private let summary = NSTextField(labelWithString: "")
-    private let closeButton = NSButton(
-        image: NSImage(systemSymbolName: "xmark", accessibilityDescription: "Close Search")!, target: nil, action: nil
-    )
+    private let closeButton = FlatButton(symbol: "xmark", label: "Close Search", shortcut: "Escape")
     private let outline = ResultsOutlineView()
+    private let hints = KeyHintsView([(["↑", "↓"], "Move"), (["Space"], "Preview"), (["↩"], "Open")])
     private let hover = RowHover()
     private let scrollView = NSScrollView()
     private var files: [FileItem] = []
+    /// The same for every row, so all lines start at the same place.
+    private var numberWidth: CGFloat = 0
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        field.placeholderString = "Search in folder"
-        field.font = .systemFont(ofSize: Zoom.text(13))
-        field.delegate = self
-        field.sendsSearchStringImmediately = false
-        field.sendsWholeSearchString = false
-        field.setAccessibilityLabel("Search in folder")
-        for button in [caseButton, wordButton, regexButton] {
-            button.target = self
-            button.action = #selector(search)
-        }
+        field.onChange = { [weak self] in self?.search() }
+        field.onCommand = { [weak self] in self?.fieldCommand($0) ?? false }
         summary.font = .systemFont(ofSize: Zoom.text(11))
         summary.textColor = Colors.secondaryText
         summary.lineBreakMode = .byTruncatingTail
@@ -46,17 +36,19 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         outline.style = .plain
         outline.selectionHighlightStyle = .none  // SelectionRowView draws it.
         outline.backgroundColor = .clear
-        outline.rowHeight = Zoom.size(22)
-        outline.indentationPerLevel = Zoom.size(10)
+        outline.rowHeight = ResultRow.height
+        outline.intercellSpacing = .zero
+        outline.indentationPerLevel = 0  // ResultCell places everything.
         outline.dataSource = self
         outline.delegate = self
         outline.target = self
         outline.action = #selector(clicked)
         outline.onReturn = { [unowned self] in activate(outline.item(atRow: outline.selectedRow)) }
+        outline.onSpace = { [unowned self] in previewSelected() }
         outline.onEscape = { [unowned self] in onClose?() }
         outline.onUpFromTop = { [unowned self] in
             outline.deselectAll(nil)
-            window?.makeFirstResponder(field)
+            field.focus()
         }
         outline.setAccessibilityLabel("Search results")
         scrollView.documentView = outline
@@ -67,55 +59,40 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         scrollView.autohidesScrollers = true
         scrollView.automaticallyAdjustsContentInsets = false
 
-        closeButton.isBordered = false
-        closeButton.contentTintColor = Colors.secondaryText
-        closeButton.symbolConfiguration = .init(pointSize: Zoom.text(11), weight: .medium)
-        closeButton.toolTip = "Close (Escape)"
-        closeButton.target = self
-        closeButton.action = #selector(close)
+        closeButton.onPress = { [weak self] in self?.onClose?() }
 
-        let options = NSStackView(views: [caseButton, wordButton, regexButton, summary])
-        options.spacing = 4
-        for view in [field, options, closeButton, scrollView] {
+        for view in [field, closeButton, summary, scrollView, hints] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
         NSLayoutConstraint.activate([
             field.topAnchor.constraint(equalTo: topAnchor, constant: Zoom.size(10)),
             field.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Zoom.size(12)),
-            field.trailingAnchor.constraint(equalTo: trailingAnchor, constant: Zoom.size(-12)),
-            options.topAnchor.constraint(equalTo: field.bottomAnchor, constant: Zoom.size(6)),
-            options.leadingAnchor.constraint(equalTo: field.leadingAnchor),
-            options.trailingAnchor.constraint(lessThanOrEqualTo: closeButton.leadingAnchor, constant: Zoom.size(-4)),
-            closeButton.trailingAnchor.constraint(equalTo: field.trailingAnchor),
-            closeButton.centerYAnchor.constraint(equalTo: options.centerYAnchor),
-            closeButton.widthAnchor.constraint(equalToConstant: Zoom.size(20)),
-            closeButton.heightAnchor.constraint(equalToConstant: Zoom.size(20)),
-            scrollView.topAnchor.constraint(equalTo: options.bottomAnchor, constant: Zoom.size(6)),
+            field.trailingAnchor.constraint(equalTo: closeButton.leadingAnchor, constant: -UISize.gap),
+            closeButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: Zoom.size(-8)),
+            closeButton.centerYAnchor.constraint(equalTo: field.centerYAnchor),
+            // Its own row, always there, so the results don't move when the count shows.
+            summary.topAnchor.constraint(equalTo: field.bottomAnchor, constant: Zoom.size(8)),
+            summary.leadingAnchor.constraint(equalTo: field.leadingAnchor, constant: Zoom.size(2)),
+            summary.trailingAnchor.constraint(equalTo: trailingAnchor, constant: Zoom.size(-12)),
+            summary.heightAnchor.constraint(equalToConstant: Zoom.size(14)),
+            scrollView.topAnchor.constraint(equalTo: summary.bottomAnchor, constant: Zoom.size(6)),
             scrollView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Zoom.size(1)),
             scrollView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: bottomAnchor)
+            scrollView.bottomAnchor.constraint(equalTo: hints.topAnchor),
+            hints.leadingAnchor.constraint(equalTo: leadingAnchor),
+            hints.trailingAnchor.constraint(equalTo: trailingAnchor),
+            hints.bottomAnchor.constraint(equalTo: bottomAnchor)
         ])
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    private static func toggle(_ title: String, label: String) -> NSButton {
-        let button = NSButton(title: title, target: nil, action: nil)
-        button.setButtonType(.pushOnPushOff)
-        button.bezelStyle = .accessoryBarAction
-        button.font = .monospacedSystemFont(ofSize: Zoom.text(11), weight: .regular)
-        button.toolTip = label
-        button.setAccessibilityLabel(label)
-        return button
-    }
-
-    /// Focuses the field, optionally replacing its text, and searches.
-    func focus(prefill: String?) {
-        if let prefill, !prefill.isEmpty { field.stringValue = prefill }
-        window?.makeFirstResponder(field)
-        field.currentEditor()?.selectAll(nil)
+    /// Focuses the field and searches, for the editor's selected text when there is some.
+    func focus(selection: String) {
+        field.fill(with: selection)
+        field.focus()
         search()
     }
 
@@ -123,10 +100,12 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
 
     func show(_ results: SearchResults) {
         files = results.files.map(FileItem.init)
+        let lastLine = results.files.flatMap(\.matches).map(\.line).max() ?? 0
+        numberWidth = ResultRow.numberWidth(lastLine: lastLine)
         outline.reloadData()
         outline.expandItem(nil, expandChildren: true)
         let count = results.matchCount
-        summary.stringValue = field.stringValue.isEmpty ? ""
+        summary.stringValue = field.query.text.isEmpty ? ""
             : count == 0 ? "No results"
             : "\(count)\(results.isLimited ? "+" : "") result\(count == 1 ? "" : "s") in \(results.files.count) file\(results.files.count == 1 ? "" : "s")"
         // VoiceOver hears the count change while typing in the field.
@@ -141,16 +120,10 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         summary.stringValue = message
     }
 
-    @objc private func search() {
-        onSearch?(SearchOptions(
-            text: field.stringValue,
-            caseSensitive: caseButton.state == .on,
-            wholeWord: wordButton.state == .on,
-            regex: regexButton.state == .on
-        ))
+    private func search() {
+        let query = field.query
+        onSearch?(SearchOptions(text: query.text, caseSensitive: query.caseSensitive, wholeWord: query.wholeWord, regex: query.regex))
     }
-
-    @objc private func close() { onClose?() }
 
     @objc private func clicked() { activate(outline.item(atRow: outline.clickedRow)) }
 
@@ -163,6 +136,15 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         }
     }
 
+    /// Space: opens the selected match (a file's first one) and keeps the keyboard in the
+    /// results, to skim through them, like in the sidebar.
+    private func previewSelected() {
+        let item = outline.item(atRow: outline.selectedRow)
+        guard let match = item as? MatchItem ?? (item as? FileItem)?.matches.first else { return }
+        onOpenMatch?(match.path, match.match)
+        window?.makeFirstResponder(outline)
+    }
+
     /// Down in the field: the keyboard goes to the results, on the first match, like VS Code.
     private func focusResults() {
         guard let row = (0..<outline.numberOfRows).first(where: { outline.item(atRow: $0) is MatchItem }) else { return }
@@ -171,11 +153,7 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
         window?.makeFirstResponder(outline)
     }
 
-    // MARK: NSSearchFieldDelegate
-
-    func controlTextDidChange(_ notification: Notification) { search() }
-
-    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+    private func fieldCommand(_ selector: Selector) -> Bool {
         switch selector {
         case #selector(NSResponder.cancelOperation(_:)):
             onClose?()
@@ -202,19 +180,36 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
 
     func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool { item is FileItem }
 
-    func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { SelectionRowView() }
+    func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? {
+        let row = SelectionRowView()
+        row.topSpace = topSpace(of: item)
+        return row
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat { ResultRow.height + topSpace(of: item) }
+
+    /// Space above every file but the first, to set the files apart.
+    private func topSpace(of item: Any) -> CGFloat {
+        guard let file = item as? FileItem, file !== files.first else { return 0 }
+        return ResultRow.fileGap
+    }
 
     func outlineView(_ outlineView: NSOutlineView, didAdd rowView: NSTableRowView, forRow row: Int) { hover.update() }
     func outlineView(_ outlineView: NSOutlineView, didRemove rowView: NSTableRowView, forRow row: Int) { hover.update() }
 
     func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
-        let cell = outlineView.makeView(withIdentifier: ResultCell.identifier, owner: nil) as? ResultCell ?? ResultCell()
         switch item {
-        case let file as FileItem: cell.show(file: file.path, count: file.matches.count)
-        case let match as MatchItem: cell.show(match.match)
-        default: break
+        case let file as FileItem:
+            let cell = outlineView.makeView(withIdentifier: FileCell.identifier, owner: nil) as? FileCell ?? FileCell()
+            cell.show(file: file.path, count: file.matches.count)
+            return cell
+        case let match as MatchItem:
+            let cell = outlineView.makeView(withIdentifier: MatchCell.identifier, owner: nil) as? MatchCell ?? MatchCell()
+            cell.show(match.match, numberWidth: numberWidth)
+            return cell
+        default:
+            return nil
         }
-        return cell
     }
 
     private final class FileItem: NSObject {
@@ -238,75 +233,32 @@ final class SearchPanelView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
     }
 }
 
-/// The results list: Return opens the selected row, Escape closes the panel, and Up on the
+/// The results list: Return opens the selected row, Space previews it, Escape closes the panel, and Up on the
 /// first row goes back to the field.
 @MainActor
 private final class ResultsOutlineView: NSOutlineView {
     var onReturn: (() -> Void)?
+    var onSpace: (() -> Void)?
     var onEscape: (() -> Void)?
     var onUpFromTop: (() -> Void)?
+
+    /// Cells take the whole row, and place their content themselves.
+    override func frameOfCell(atColumn column: Int, row: Int) -> NSRect { rect(ofRow: row) }
+
+    /// The arrow that opens and closes a file, in line with its name.
+    override func frameOfOutlineCell(atRow row: Int) -> NSRect {
+        guard level(forRow: row) == 0 else { return .zero }
+        let row = rect(ofRow: row)
+        return NSRect(x: ResultRow.arrowX, y: row.maxY - ResultRow.height, width: ResultRow.arrowWidth, height: ResultRow.height)
+    }
 
     override func keyDown(with event: NSEvent) {
         switch event.keyCode {
         case 36, 76: onReturn?()  // Return, Enter
+        case 49: onSpace?()
         case 53: onEscape?()
         case 126 where selectedRow <= 0: onUpFromTop?()
         default: super.keyDown(with: event)
         }
-    }
-}
-
-/// A file row (name, folder, match count) or a match row (the line, matches highlighted).
-@MainActor
-private final class ResultCell: NSTableCellView {
-    static let identifier = NSUserInterfaceItemIdentifier("SearchResult")
-    private let label = NSTextField(labelWithString: "")
-
-    init() {
-        super.init(frame: .zero)
-        identifier = Self.identifier
-        // One line: a long path or line ends in "…" (the full text is in the tooltip).
-        label.maximumNumberOfLines = 1
-        label.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(label)
-        NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Zoom.size(2)),
-            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: Zoom.size(-8)),
-            label.centerYAnchor.constraint(equalTo: centerYAnchor)
-        ])
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-
-    /// On the row and its text, so it shows anywhere on the row.
-    private func showToolTip(_ text: String) {
-        toolTip = text
-        label.toolTip = text
-    }
-
-    func show(file path: String, count: Int) {
-        let name = (path as NSString).lastPathComponent
-        let folder = (path as NSString).deletingLastPathComponent
-        let text = NSMutableAttributedString(string: name, attributes: [.font: NSFont.systemFont(ofSize: Zoom.text(12), weight: .medium), .foregroundColor: NSColor.labelColor])
-        let muted: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: Zoom.text(11)), .foregroundColor: Colors.secondaryText]
-        if !folder.isEmpty { text.append(NSAttributedString(string: "  " + folder, attributes: muted)) }
-        text.append(NSAttributedString(string: "  \(count)", attributes: muted))
-        text.truncateTail()
-        label.attributedStringValue = text
-        showToolTip(path)
-        setAccessibilityLabel("\(path), \(count) matches")
-    }
-
-    func show(_ match: LineMatch) {
-        let preview = match.preview()
-        let text = NSMutableAttributedString(string: preview.text, attributes: [.font: NSFont.systemFont(ofSize: Zoom.text(12)), .foregroundColor: NSColor.labelColor])
-        text.highlight(preview.ranges, with: Colors.matchHighlight)
-        text.truncateTail()
-        label.attributedStringValue = text
-        let line = match.text.trimmingCharacters(in: .whitespaces)
-        // Minified files can have huge lines; a tooltip only needs the start.
-        showToolTip(line.count > 500 ? String(line.prefix(500)) + "…" : line)
-        setAccessibilityLabel("Line \(match.line): \(match.text)")
     }
 }

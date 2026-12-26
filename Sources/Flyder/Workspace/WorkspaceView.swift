@@ -53,8 +53,9 @@ final class WorkspaceView: NSVisualEffectView {
     private let mainColumn = NSView()
     private var editor: NSView?
     /// Holds a bar above the editor, like "Changed on disk" (F23).
-    private let barSlot = NSView()
-    private var barHeight: NSLayoutConstraint!
+    private let barSlot = BarSlot()
+    /// Below it, the find bar (F21).
+    private let findSlot = BarSlot()
 
     init() {
         super.init(frame: .zero)
@@ -68,11 +69,10 @@ final class WorkspaceView: NSVisualEffectView {
         mainColumn.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(mainColumn)
         cardLeading = card.leadingAnchor.constraint(equalTo: sidebarSlot.trailingAnchor)
-        for view in [tabBar, barSlot] {
+        for view in [tabBar, barSlot, findSlot] {
             view.translatesAutoresizingMaskIntoConstraints = false
             mainColumn.addSubview(view)
         }
-        barHeight = barSlot.heightAnchor.constraint(equalToConstant: 0)
         statusHeight = statusBar.heightAnchor.constraint(equalToConstant: StatusBarView.height)
         sidebarWidth = sidebarSlot.widthAnchor.constraint(equalToConstant: 0)
         sidebarSlot.isHidden = true
@@ -141,7 +141,9 @@ final class WorkspaceView: NSVisualEffectView {
             barSlot.topAnchor.constraint(equalTo: tabBar.bottomAnchor),
             barSlot.leadingAnchor.constraint(equalTo: mainColumn.leadingAnchor),
             barSlot.trailingAnchor.constraint(equalTo: mainColumn.trailingAnchor),
-            barHeight,
+            findSlot.topAnchor.constraint(equalTo: barSlot.bottomAnchor),
+            findSlot.leadingAnchor.constraint(equalTo: mainColumn.leadingAnchor),
+            findSlot.trailingAnchor.constraint(equalTo: mainColumn.trailingAnchor),
             statusBar.leadingAnchor.constraint(equalTo: leadingAnchor),
             statusBar.trailingAnchor.constraint(equalTo: trailingAnchor),
             statusBar.bottomAnchor.constraint(equalTo: bottomAnchor),
@@ -246,20 +248,10 @@ final class WorkspaceView: NSVisualEffectView {
     }
 
     /// Shows `bar` above the editor, or removes it when nil.
-    func showBar(_ bar: NSView?) {
-        guard bar !== barSlot.subviews.first else { return }
-        barSlot.subviews.forEach { $0.removeFromSuperview() }
-        barHeight.constant = bar == nil ? 0 : bar!.fittingSize.height
-        guard let bar else { return }
-        bar.translatesAutoresizingMaskIntoConstraints = false
-        barSlot.addSubview(bar)
-        NSLayoutConstraint.activate([
-            bar.topAnchor.constraint(equalTo: barSlot.topAnchor),
-            bar.bottomAnchor.constraint(equalTo: barSlot.bottomAnchor),
-            bar.leadingAnchor.constraint(equalTo: barSlot.leadingAnchor),
-            bar.trailingAnchor.constraint(equalTo: barSlot.trailingAnchor)
-        ])
-    }
+    func showBar(_ bar: NSView?) { barSlot.show(bar) }
+
+    /// Shows the find bar right above the editor, or removes it when nil.
+    func showFindBar(_ bar: NSView?) { findSlot.show(bar) }
 
     /// Shows or hides the status bar under the editor (F24).
     func showStatusBar(_ isShown: Bool) {
@@ -276,7 +268,7 @@ final class WorkspaceView: NSVisualEffectView {
         view.translatesAutoresizingMaskIntoConstraints = false
         mainColumn.addSubview(view)
         NSLayoutConstraint.activate([
-            view.topAnchor.constraint(equalTo: barSlot.bottomAnchor),
+            view.topAnchor.constraint(equalTo: findSlot.bottomAnchor),
             view.leadingAnchor.constraint(equalTo: mainColumn.leadingAnchor),
             view.trailingAnchor.constraint(equalTo: mainColumn.trailingAnchor),
             view.bottomAnchor.constraint(equalTo: mainColumn.bottomAnchor)
@@ -378,6 +370,35 @@ private final class SidebarResizeHandle: NSView {
         onDrag?(superview.convert(event.locationInWindow, from: nil).x)
     }
 
+}
+
+/// A place for a bar, as tall as the bar in it, or nothing when it's empty.
+@MainActor
+private final class BarSlot: NSView {
+    private lazy var isEmpty = heightAnchor.constraint(equalToConstant: 0)
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        isEmpty.isActive = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    func show(_ bar: NSView?) {
+        guard bar !== subviews.first else { return }
+        subviews.forEach { $0.removeFromSuperview() }
+        isEmpty.isActive = bar == nil
+        guard let bar else { return }
+        bar.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(bar)
+        NSLayoutConstraint.activate([
+            bar.topAnchor.constraint(equalTo: topAnchor),
+            bar.bottomAnchor.constraint(equalTo: bottomAnchor),
+            bar.leadingAnchor.constraint(equalTo: leadingAnchor),
+            bar.trailingAnchor.constraint(equalTo: trailingAnchor)
+        ])
+    }
 }
 
 /// A rounded, slightly lighter card (around the sidebar, and the tab bar and editor), or a

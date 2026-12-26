@@ -28,14 +28,11 @@ open_app(PATH); wait_launched()
 
 load("cat cat dog")
 keys("f", "command down, option down")
-# The find bar's fields (find, then replace) sit in the editor's scroll area. Click them like a
-# user: Tab goes to a button when the Mac's Full Keyboard Access is on.
 def click_on(element):
     x, y = map(int, ui(f"get position of ({element})").split(", ")); w, h = map(int, ui(f"get size of ({element})").split(", "))
     front(); sh(f"{E}/click", str(x + w // 2), str(y + h // 2)); time.sleep(0.3)
-for field, value in [(1, "cat"), (2, "cow")]:
-    click_on(f"text field {field} of scroll area 1 of front window"); keys("a", "command down"); keys(value)
-click_on('first button of group 2 of scroll area 1 of front window whose description is "All"')
+keys("cat"); code(48); keys("cow")  # Tab goes to the replace field
+click_on('first button of front window whose description is "Replace All"')
 check("Cmd+Option+F replaces in the file, like VS Code", lambda: text() == "cow cow dog", lambda: text())
 
 code(53)  # close the replace bar so keys reach the editor
@@ -106,17 +103,16 @@ for name, key, shift in [("Page Down", 121, False), ("Shift+Page Down", 121, Tru
     check(f"...keeping it at its place on screen, near the top", lambda: 0 <= caret_on_screen() < 0.15, caret_on_screen)
 keys("0", "command down, option down"); time.sleep(1.5)
 
-# The find bar's first time in a tab: AppKit doesn't move the text down from under it by itself.
 open(f"{E}/long.md", "w").write("# Title\n" + "".join(f"line {i}\n" for i in range(100)))
 sh(CLI, f"{E}/long.md"); wait_until(lambda: "long.md" in title())
 keys("f", "command down")
 def first_line_shown():
     """Whether the first line ("# Title", in the accent) is drawn just below the find bar."""
-    field = "text field 1 of scroll area 1 of front window"
+    field = 'first text field of front window whose description is "Find"'
     x, y = map(int, ui(f"get position of {field}").split(", ")); h = int(ui(f"get size of {field}").split(", ")[1])
-    # Past the field's focus ring, and right of the caret at the line's start.
-    pixel = screen(x + 25, y + h + 8, 150, 30)
-    return sum(b - r > 60 for r, g, b in (pixel(px, py) for py in range(30) for px in range(150))) > 20
+    # Below the bar's bottom edge, and right of the caret at the line's start.
+    pixel = screen(x + 25, y + h + 8, 150, 40)
+    return sum(b - r > 60 for r, g, b in (pixel(px, py) for py in range(40) for px in range(150))) > 20
 check("The find bar pushes the text down instead of covering the first line", first_line_shown)
 code(53); keys("w", "command down")
 

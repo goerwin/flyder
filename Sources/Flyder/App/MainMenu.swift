@@ -75,11 +75,11 @@ enum MainMenu {
             item("Outdent Lines", #selector(EditorActions.outdentLines(_:)), "["),
             .separator(),
             submenu("Find", [
-                findItem("Find...", .showFindInterface, "f"),
-                findItem("Replace...", .showReplaceInterface, "f", [.command, .option]),
-                findItem("Find Next", .nextMatch, "g"),
-                findItem("Find Previous", .previousMatch, "g", [.command, .shift]),
-                findItem("Use Selection for Find", .setSearchString, ""),
+                item("Find...", #selector(WorkspaceWindowController.findInFile(_:)), "f"),
+                item("Replace...", #selector(WorkspaceWindowController.replaceInFile(_:)), "f", [.command, .option]),
+                item("Find Next", #selector(WorkspaceWindowController.findNext(_:)), "g"),
+                item("Find Previous", #selector(WorkspaceWindowController.findPrevious(_:)), "g", [.command, .shift]),
+                item("Use Selection for Find", #selector(WorkspaceWindowController.useSelectionForFind(_:))),
                 .separator(),
                 item("Find in Folder...", #selector(WorkspaceWindowController.findInFolder(_:)), "f", [.command, .shift])
             ])
@@ -146,17 +146,6 @@ enum MainMenu {
         item.keyEquivalentModifierMask = modifiers
         // Flyder's own items are the commands in the palette (F31).
         item.identifier = MenuCommands.identifier
-        return item
-    }
-
-    private static func findItem(
-        _ title: String,
-        _ action: NSTextFinder.Action,
-        _ key: String,
-        _ modifiers: NSEvent.ModifierFlags = .command
-    ) -> NSMenuItem {
-        let item = item(title, #selector(NSTextView.performTextFinderAction(_:)), key, modifiers)
-        item.tag = action.rawValue
         return item
     }
 

@@ -18,7 +18,7 @@ A very fast, lean macOS text editor (mainly markdown/txt). Open a file from Alfr
 
 | Need | Choice | Why |
 |---|---|---|
-| Text engine | `NSTextView` (TextKit 2) | Undo, find bar, IME for free. STTextView can be added later as a second engine. |
+| Text engine | `NSTextView` (TextKit 2) | Undo and IME for free. STTextView can be added later as a second engine. |
 | Fuzzy matching | [ordo-one/FuzzyMatch](https://forums.swift.org/t/very-fast-fuzzy-string-matching-in-swift-for-interactive-searches/84707) | Pure Swift, no dependencies, uses an fzf-style algorithm (Smith-Waterman mode) and runs inside the app. 50,000 paths search in under 16ms (release). |
 | File listing | bundled `fd` | Applies git's ignore rules exactly (the same `ignore` crate as `rg`), so we don't write a gitignore parser. About 2.5x faster than `rg --files` on 20,000 files. The official release builds of `fd` and `rg` (system libraries only) are downloaded by `Scripts/fetch-tool.sh`, checked against a pinned SHA-256, and copied into the app. `rg` does content search. |
 | Content search | bundled `rg --json` | The best tool for searching file contents. |
@@ -93,7 +93,10 @@ Every decision worth remembering, including the ones we rejected or postponed, w
 
 | Date | Decision | Why / cost | Status |
 |---|---|---|---|
-| 2026-11-30 | The editor's scroll view moves the text down from under the find bar itself (`EditorScrollView`) | The first time the bar opened in a tab, AppKit gave the text a top inset but didn't scroll it, so the bar covered the first lines. Offscreen windows don't show it, so an e2e check covers it. | done |
+| 2026-12-25 | Two sizes for every button and field (`UISize`), and one box for fields and grouped buttons | User's call: buttons came in five sizes and didn't line up with the fields next to them. `UISize` says when to use each. No large size: nothing needs one. Tab close buttons are part of the tab and keep their own size. | done |
+| 2026-12-25 | Search results as a tidy list: icons, line numbers, counts on the right, a guide line and key hints | User's pick from HTML mockups (over file cards and two-line results). | done |
+| 2026-12-25 | Our own find bar (Cmd+F, Cmd+Option+F) instead of AppKit's `NSTextFinder` | Asked by the user. Apple's bar has no regex or match position ("2 of 14"), can't look like the rest of the app, and needed a workaround to not cover the text. Ours searches with `NSRegularExpression` in the editor package, and shares its field with folder search, which still runs on `rg`. The two regex dialects differ slightly (e.g. only find has lookbehind). Plain text takes ~60 ms in a 13 MB file. | done |
+| 2026-11-30 | The editor's scroll view moves the text down from under the find bar itself (`EditorScrollView`) | The first time the bar opened in a tab, AppKit gave the text a top inset but didn't scroll it, so the bar covered the first lines. Removed on 2026-12-25 with AppKit's bar. | replaced |
 | 2026-11-30 | The file lister lists folders too (`fd --type directory`) | Folders were known only from the files in them, so empty ones looked gitignored and New File couldn't pick them. `rg --files` can't list folders: with it, empty folders still look ignored. | done |
 | 2026-11-30 | Always-visible 10pt scrollbars (never overlay) | User's call: overlay thumbs fade when idle, so the editor's seemed to disappear. Forcing overlay had also never worked with a mouse connected, so lists were already always-visible there. Lists lose 10pt only while they scroll. | done |
 | 2026-11-28 | Highlighting off for Markdown files over 5 MB, with a status bar note instead of a pop-up | Measured on 17 MB: ~10 s of background CPU and +450 MB, vs none as plain text. The spec's old 20 MB limit was never built. | done |
@@ -105,7 +108,7 @@ Every decision worth remembering, including the ones we rejected or postponed, w
 | 2026-11-28 | Status bar columns count UTF-16 units, like VS Code | Counting characters read the whole line on every cursor move. Cost: an emoji counts as 2 columns (same as VS Code). | done |
 | 2026-11-28 | Undo back to the saved text clears the unsaved dot; a save is an undo stop | VS Code behavior. Comparing text only when the length matches the saved length keeps typing free. | done |
 | 2026-11-28 | Same-name tabs show their parent folder | VS Code behavior; two "notes.md" tabs were impossible to tell apart. | done |
-| 2026-11-28 | Replace in file (Cmd+Option+F) | Free with the native find bar; it was just missing from the menu. | done |
+| 2026-11-28 | Replace in file (Cmd+Option+F) | Was free with the native find bar; since 2026-12-25 it's part of our own. | done |
 | 2026-11-28 | Select all in huge files (300,000 lines) takes ~0.75 s | Inside TextKit 2's own layout. Not worth a workaround; fine for normal files. | accepted |
 | 2026-11-28 | Text fills the window width, line numbers at the left edge | Asked by the user. Replaced the centered 80-column layout. | done |
 | 2026-11-28 | Tab inserts spaces (tabs if the file already uses tabs); Tab/Shift+Tab indent selected lines | VS Code behavior. Tab used to replace a multi-line selection with one tab character. | done |

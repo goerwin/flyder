@@ -24,7 +24,7 @@ sh(CLI, F, f"{F}/story.md"); time.sleep(0.8)
 
 keys("f", "command down, shift down")
 keys("milk")
-check("F28 results are grouped by file, skipping gitignored files", lambda: rows() == ["story.md  1", "The milkman came.", "list.md  notes  1", "- buy milk"], lambda: rows())
+check("F28 results are grouped by file, skipping gitignored files", lambda: rows() == ["story.md", "The milkman came.", "list.md  notes", "- buy milk"], lambda: rows())
 check("F28 a summary counts results and files", lambda: summary() == ["2 results in 2 files"], lambda: summary())
 def result_row(text): return f"row {rows().index(text) + 1} of {RESULTS}"
 check_row_hover(result_row("The milkman came."), result_row("- buy milk"))
@@ -34,7 +34,7 @@ check("F28 the match is selected in the editor", lambda: selected_text() == "mil
 
 keys("f", "command down, shift down")
 ui('click (first checkbox of front window whose description is "Match Whole Word")')
-check("F28 Match Whole Word skips partial matches", lambda: rows() == ["list.md  notes  1", "- buy milk"], lambda: rows())
+check("F28 Match Whole Word skips partial matches", lambda: rows() == ["list.md  notes", "- buy milk"], lambda: rows())
 ui('click (first checkbox of front window whose description is "Match Whole Word")'); ui('click (first checkbox of front window whose description is "Match Case")')
 keys("MILK")
 check("F28 Match Case respects case", lambda: summary() == ["No results"] or rows() == [], lambda: (rows(), summary()))

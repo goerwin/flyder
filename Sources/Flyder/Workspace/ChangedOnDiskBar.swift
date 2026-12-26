@@ -16,15 +16,12 @@ final class ChangedOnDiskBar: NSView {
         label.font = .systemFont(ofSize: Zoom.text(12))
         label.lineBreakMode = .byTruncatingMiddle
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let reload = NSButton(title: "Reload", target: self, action: #selector(reload))
-        let keep = NSButton(title: "Keep Mine", target: self, action: #selector(keepMine))
-        for button in [reload, keep] {
-            button.bezelStyle = .push
-            button.controlSize = .small
-        }
-        let stack = NSStackView(views: [label, reload, keep])
-        stack.spacing = 8
-        stack.setCustomSpacing(12, after: label)
+        let reload = FlatButton(title: "Reload", size: .small)
+        reload.onPress = { [weak self] in self?.onReload?() }
+        let keep = FlatButton(title: "Keep Mine", size: .small)
+        keep.onPress = { [weak self] in self?.onKeepMine?() }
+        let stack = NSStackView(views: [label, ButtonGroup([reload, keep], size: .small)])
+        stack.spacing = Zoom.size(12)
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
         NSLayoutConstraint.activate([
@@ -49,7 +46,4 @@ final class ChangedOnDiskBar: NSView {
             layer?.backgroundColor = Colors.selection.cgColor
         }
     }
-
-    @objc private func reload() { onReload?() }
-    @objc private func keepMine() { onKeepMine?() }
 }

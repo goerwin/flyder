@@ -4,10 +4,7 @@ import AppKit
 /// instead of an error. The file is never read again, saved or reloaded.
 @MainActor
 final class UnsupportedFileView: NSView {
-    private let path: String
-
     init(path: String) {
-        self.path = path
         super.init(frame: .zero)
 
         let icon = NSImageView(image: NSWorkspace.shared.icon(forFile: path))
@@ -21,9 +18,10 @@ final class UnsupportedFileView: NSView {
         let message = NSTextField(labelWithString: "No preview available")
         message.font = .systemFont(ofSize: Zoom.text(13))
         message.textColor = Colors.secondaryText
-        let open = NSButton(title: "Open in Default App", target: self, action: #selector(openInDefaultApp(_:)))
+        let open = FlatButton(title: "Open in Default App", symbol: "arrow.up.forward.app")
+        open.onPress = { NSWorkspace.shared.open(URL(fileURLWithPath: path)) }
 
-        let stack = NSStackView(views: [icon, name, message, open])
+        let stack = NSStackView(views: [icon, name, message, ButtonGroup([open])])
         stack.orientation = .vertical
         stack.alignment = .centerX
         stack.spacing = 6
@@ -43,8 +41,4 @@ final class UnsupportedFileView: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     override var acceptsFirstResponder: Bool { true }
-
-    @objc private func openInDefaultApp(_ sender: Any?) {
-        NSWorkspace.shared.open(URL(fileURLWithPath: path))
-    }
 }

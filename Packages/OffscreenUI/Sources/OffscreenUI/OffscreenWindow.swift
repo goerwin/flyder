@@ -19,6 +19,14 @@ public final class OffscreenWindow {
         view.layoutSubtreeIfNeeded()
     }
 
+    /// Uses a window the app made, without showing it. (It isn't the key window, so its editor
+    /// draws no caret.)
+    public init(using window: NSWindow) {
+        _ = NSApplication.shared
+        self.window = window
+        window.contentView?.layoutSubtreeIfNeeded()
+    }
+
     public var firstResponder: NSResponder? { window.firstResponder }
 
     public func focus(_ view: NSView) {
@@ -72,7 +80,9 @@ public final class OffscreenWindow {
             with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: window.windowNumber,
             context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code
         )!
-        window.sendEvent(event)
+        // Through the event queue, so `NSApp.currentEvent` is this one, as for a real key.
+        NSApp.postEvent(event, atStart: true)
+        window.sendEvent(NSApp.nextEvent(matching: .keyDown, until: Date(), inMode: .default, dequeue: true) ?? event)
         endEvent()
     }
 
@@ -126,6 +136,26 @@ public final class OffscreenWindow {
             }
             endEvent()
         }
+    }
+
+    /// Clicks a button. macOS doesn't track presses on buttons in a window that was never shown,
+    /// so this checks that the mouse would reach it and runs its action.
+    public func click(_ button: NSButton) {
+        button.window?.layoutIfNeeded()
+        let center = button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
+        precondition(view(at: center) === button, "the mouse can't reach \(button)")
+        button.performClick(nil)
+        endEvent()
+    }
+
+    /// Moves the mouse onto `view`, or off it.
+    public func hover(_ view: NSView, _ isOver: Bool = true) {
+        let event = NSEvent.enterExitEvent(
+            with: isOver ? .mouseEntered : .mouseExited, location: view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil),
+            modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, trackingNumber: 0, userData: nil
+        )!
+        isOver ? view.mouseEntered(with: event) : view.mouseExited(with: event)
+        endEvent()
     }
 
     /// The view the mouse was pressed on, until it's let go.

@@ -73,9 +73,3 @@ private final class FakeApp: WorkspaceWindowDelegate {
     func workspace(_ workspace: WorkspaceWindowController, didReceiveDrop paths: [String]) {}
     func workspace(_ workspace: WorkspaceWindowController, didTrash path: String) {}
 }
-
-private struct NoSearcher: ContentSearcher {
-    func search(_ options: SearchOptions, in folder: String, unsaved: [String: String], limit: Int) async throws -> SearchResults {
-        SearchResults()
-    }
-}
