@@ -170,7 +170,8 @@ Same rules as the Mac app (`docs/FEATURES.md` F36), through `VersionHistory` wit
 
 Talk, and the text goes to one **default note**. Code in `ios/Sources/VoiceNotes`, with the widget extension in `ios/Widgets`.
 
-- **Start and stop:** the mic button at the bottom center (a sheet shows the time and the sound; not the words, because a live preview gets mixed languages wrong), or without opening Flyder: a Control Center control, the Action button, Siri and Shortcuts. A Live Activity shows the time and buttons to save or discard, and says where the text went. Discarding there can't ask to be sure, so recordings over 10 s keep their audio in Recordings. iOS only allows recording in the background while it shows.
+- **Start and stop:** the mic button at the bottom center (a sheet shows the time and the sound; not the words, because a live preview gets mixed languages wrong), or without opening Flyder: a Control Center control, the Action button, Siri and Shortcuts. A Live Activity shows the time and buttons to save or discard. It closes once the text is in the note, and stays only when something is missing or went wrong. Discarding there can't ask to be sure, so recordings over 10 s keep their audio in Recordings. iOS only allows recording in the background while it shows.
+- **Locked iPhone:** the control starts a recording without Face ID. Saving or discarding from the Live Activity asks for it: iOS does that whatever the intent's `authenticationPolicy`, and it also did for a notification with the same buttons.
 - **The entry:** `# 2026/12/24 - 15:55`, a blank line, and the text, at the top of the note. The open file stays open. Undo takes the text out again.
 - **Speech to text:** on device, offline once downloaded. Settings has a choice of engine, and each recording says which one wrote it.
   - **Apple** (`SpeechAnalyzer`, the default): English and Spanish listen at the same time, and the surer one wins. It steps in when Parakeet isn't downloaded or fails. It can't mix them: of a note that switched languages every sentence, it kept only the English ones.
@@ -181,7 +182,7 @@ Talk, and the text goes to one **default note**. Code in `ios/Sources/VoiceNotes
 - **Default note:** any text file, picked or made with the system's file sheet, in the open folder or not (kept as a bookmark). It stays when another folder is opened, and renaming it is followed. "Open" only shows for files of the open folder.
 - **No default note** (or it's gone): the recording waits, and Flyder asks for one.
 - **No words or a failure:** nothing goes in the note, and Recordings says so.
-- **Audio:** in the app's own storage for 30 days, as plain AAC, which still opens when the app was killed while recording. The next launch finishes what was left halfway.
+- **Audio:** in the app's own storage for 30 days (longer while its text isn't in a note), as plain AAC, which still opens when the app was killed while recording. The next launch finishes what was left halfway.
 - **Recordings** (drawer): tap one for its whole text, play (a ring shows how far it is), share, transcribe again (with Apple's, in a chosen language), delete. Transcribing again replaces the entry, unless it was edited.
 - **Settings** (drawer): default note, microphone permission, the speech to text engine, the longest note to finish with Flyder closed, and the state of each download.
 - A recording stops and saves by itself after an hour, or when a call comes in.

@@ -6,7 +6,7 @@ struct VoiceNoteActivity: ActivityAttributes {
     /// What came of it, in a few words.
     struct Result: Codable, Hashable {
         enum Kind: Codable {
-            case saving, saved, discarded, problem
+            case saving, saved, problem
             /// It goes on once Flyder opens.
             case needsTap
         }

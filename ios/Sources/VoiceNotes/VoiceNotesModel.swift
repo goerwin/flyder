@@ -183,7 +183,7 @@ final class VoiceNotesModel {
                 $0.status = .removed
             }
         }
-        indicator.end(result: .init(text: isBrief ? "Discarded" : "Discarded, audio kept", kind: .discarded))
+        indicator.end(result: nil)
     }
 
     private func stopRecorder() async {
@@ -207,11 +207,11 @@ final class VoiceNotesModel {
 
     // MARK: Into the note
 
-    /// Deletes old recordings, and finishes the ones left halfway: the app was closed, the
-    /// speech model was missing, or the note couldn't be written.
+    /// Deletes old recordings, unless their text still isn't in a note, and finishes the ones left
+    /// halfway: the app was closed, the speech model was missing, or the note couldn't be written.
     func resume() async {
         let oldest = now().addingTimeInterval(-Double(Self.daysKept) * 86_400)
-        for recording in recordings where recording.date < oldest { delete(recording.id) }
+        for recording in recordings where recording.date < oldest && recording.isDone { delete(recording.id) }
         microphone = recorder.permission
         await serially { [self] in
             for recording in recordings.reversed() where recording.id != live?.id {
@@ -245,7 +245,9 @@ final class VoiceNotesModel {
         notice = .transcribing
         let outcome = await transcribe(id, in: SpeechLanguage.allCases)
         notice = outcome
-        if indicated == id { indicator.end(result: outcome?.result) }
+        guard indicated == id else { return }
+        // Once it's in the note there's nothing left to do, so nothing stays on the Lock Screen.
+        if case .saved = outcome { indicator.end(result: nil) } else { indicator.end(result: outcome?.result) }
     }
 
     /// Transcribes a recording again. The new text takes the place of the old entry, or goes

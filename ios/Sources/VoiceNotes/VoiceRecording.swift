@@ -28,7 +28,7 @@ struct Transcript: Equatable, Sendable {
     }
 }
 
-/// A recording kept in the app's storage for `VoiceNotesModel.daysKept` days.
+/// A recording kept in the app's storage for `VoiceNotesModel.daysKept` days, or until it's done.
 struct VoiceRecording: Codable, Equatable, Identifiable {
     enum Status: Codable, Equatable {
         /// Being recorded, or left without a transcript (the app was closed, or the speech model is missing).
@@ -54,6 +54,9 @@ struct VoiceRecording: Codable, Equatable, Identifiable {
 
     /// "0:14"
     var length: String { Duration.seconds(max(duration.rounded(), 1)).formatted(.time(pattern: .minuteSecond)) }
+
+    /// In a note, or taken out by the user: its audio isn't needed for long.
+    var isDone: Bool { problem == nil || status == .removed }
 
     /// Why its text isn't in a note. Nil when it is.
     var problem: String? {

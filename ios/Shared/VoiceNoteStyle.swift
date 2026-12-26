@@ -60,7 +60,6 @@ extension VoiceNoteActivity.Result {
         case .saving: "ellipsis"
         case .saved: "checkmark"
         case .needsTap: "doc.text"
-        case .discarded: "xmark"
         case .problem: "exclamationmark"
         }
     }
@@ -69,7 +68,6 @@ extension VoiceNoteActivity.Result {
         switch kind {
         case .saved: .green
         case .saving, .needsTap: .lavender
-        case .discarded: .white
         case .problem: .orange
         }
     }

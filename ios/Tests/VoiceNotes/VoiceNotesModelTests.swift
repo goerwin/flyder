@@ -82,7 +82,7 @@ final class VoiceNotesModelTests: XCTestCase {
         XCTAssertEqual(disk.text("inbox.md"), entry("Hola") + "\n\nolder")
         XCTAssertEqual(folder.file?.path, "todo.md", "the open file stays open")
         XCTAssertEqual(model.notice, .saved(try XCTUnwrap(model.recordings.first?.id), note: notes.appending(path: "inbox.md")))
-        XCTAssertEqual(indicator.result, .init(text: "Added to inbox.md", kind: .saved))
+        XCTAssertNil(indicator.result, "it just goes")
         XCTAssertFalse(indicator.isShown)
         history.flush()
         XCTAssertEqual(history.versions(of: "/iCloud/Notes/inbox.md").map(\.reason), [.saved, .original])
@@ -339,7 +339,7 @@ final class VoiceNotesModelTests: XCTestCase {
         XCTAssertNil(model.live)
         XCTAssertEqual(model.recordings, [])
         XCTAssertEqual(store.deletedAudio.count, 1)
-        XCTAssertEqual(indicator.result?.text, "Discarded")
+        XCTAssertFalse(indicator.isShown)
 
         await model.start()
         let id = try XCTUnwrap(model.live?.id)
@@ -347,7 +347,7 @@ final class VoiceNotesModelTests: XCTestCase {
         await model.discard()
         XCTAssertNil(model.live)
         XCTAssertEqual(store.deletedAudio.count, 1)
-        XCTAssertEqual(indicator.result?.text, "Discarded, audio kept")
+        XCTAssertFalse(indicator.isShown)
         await model.resume()
         XCTAssertEqual(disk.text("inbox.md"), "older", "not later either")
 
@@ -387,12 +387,13 @@ final class VoiceNotesModelTests: XCTestCase {
         await killed.start()
         let old = VoiceRecording(id: UUID(), date: date.addingTimeInterval(-31 * 86_400), text: "old", status: .removed)
         let recent = VoiceRecording(id: UUID(), date: date.addingTimeInterval(-29 * 86_400), text: "recent", status: .removed)
-        store.recordings += [recent, old]
+        let neverSaved = VoiceRecording(id: UUID(), date: old.date, status: .notTranscribed)
+        store.recordings += [recent, old, neverSaved]
 
         let model = await makeModel()
         await model.resume()
         XCTAssertEqual(disk.text("inbox.md"), entry("Hola") + "\n\nolder")
-        XCTAssertEqual(model.recordings.map(\.text), ["Hola", "recent"])
+        XCTAssertEqual(model.recordings.map(\.text), ["Hola", "recent", nil], "the one that never got its text stays")
         XCTAssertEqual(store.deletedAudio, [old.id])
         await model.resume()
         XCTAssertEqual(disk.text("inbox.md"), entry("Hola") + "\n\nolder", "only once")
@@ -414,7 +415,7 @@ final class VoiceNotesModelTests: XCTestCase {
         opened.open()
         await saving.value
         XCTAssertEqual(disk.text("inbox.md"), entry("Hola") + "\n\nolder")
-        XCTAssertEqual(indicator.result?.kind, .saved)
+        XCTAssertNil(indicator.result)
         XCTAssertFalse(indicator.isShown)
     }
 
@@ -428,7 +429,7 @@ final class VoiceNotesModelTests: XCTestCase {
 
         await model.enteredForeground()
         XCTAssertEqual(disk.text("inbox.md"), entry("Hola") + "\n\nolder")
-        XCTAssertEqual(indicator.result?.kind, .saved)
+        XCTAssertNil(indicator.result)
         XCTAssertFalse(indicator.isShown)
 
         await record("Con Flyder abierto", with: model)
@@ -477,7 +478,7 @@ final class VoiceNotesModelTests: XCTestCase {
         gates[1].open()
         await second.value
         XCTAssertEqual(disk.text("inbox.md"), entry("Hola") + "\n\n" + firstEntry + "\n\nolder")
-        XCTAssertEqual(indicator.result?.kind, .saved)
+        XCTAssertFalse(indicator.isShown)
     }
 
     // MARK: Not recording

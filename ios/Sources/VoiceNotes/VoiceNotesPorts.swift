@@ -57,7 +57,7 @@ protocol RecordingIndicator: AnyObject {
     func saving()
     /// It can't go on until the app opens.
     func waiting(_ result: VoiceNoteActivity.Result) async
-    /// - Parameter result: what happened, for when the app isn't on screen. Nil for nothing to tell.
+    /// - Parameter result: what went wrong or is missing, for when the app isn't on screen. Nil closes it right away.
     func end(result: VoiceNoteActivity.Result?)
 }
 
