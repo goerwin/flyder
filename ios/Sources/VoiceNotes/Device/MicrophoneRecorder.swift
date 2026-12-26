@@ -1,13 +1,11 @@
 import AVFoundation
-import Speech
 import UIKit
 
-/// Records the microphone into an AAC file, and shows what it hears meanwhile.
+/// Records the microphone into an AAC file.
 @MainActor
 final class MicrophoneRecorder: VoiceRecorder {
     private var engine: AVAudioEngine?
     private var sink: AudioSink?
-    private var live: LiveTranscription?
     private var observers: [NSObjectProtocol] = []
 
     var permission: MicrophonePermission {
@@ -28,10 +26,8 @@ final class MicrophoneRecorder: VoiceRecorder {
         try activateSession()
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            let live = await LiveTranscription { text in Task { @MainActor in onEvent(.heard(text)) } }
-            let sink = try AudioSink(file: file, live: live) { level in Task { @MainActor in onEvent(.level(level)) } }
+            let sink = try AudioSink(file: file) { level in Task { @MainActor in onEvent(.level(level)) } }
             let engine = AVAudioEngine()
-            self.live = live
             self.sink = sink
             self.engine = engine
             try listen()
@@ -50,8 +46,6 @@ final class MicrophoneRecorder: VoiceRecorder {
         engine = nil
         sink?.close()
         sink = nil
-        await live?.stop()
-        live = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
@@ -100,24 +94,21 @@ final class MicrophoneRecorder: VoiceRecorder {
     }
 }
 
-/// Takes the microphone's buffers on the audio thread: into the file, the live transcription
-/// and the level.
+/// Takes the microphone's buffers on the audio thread: into the file, and the level.
 final class AudioSink: @unchecked Sendable {
-    /// Plenty for speech, and what Apple's transcriber takes.
+    /// Plenty for speech.
     static let format = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16_000, channels: 1, interleaved: true)!
 
     private let lock = NSLock()
     private var file: AVAudioFile?
-    private let live: LiveTranscription
     private let onLevel: @Sendable (Float) -> Void
 
-    init(file: URL, live: LiveTranscription, onLevel: @escaping @Sendable (Float) -> Void) throws {
+    init(file: URL, onLevel: @escaping @Sendable (Float) -> Void) throws {
         let settings: [String: Any] = [
             AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: Self.format.sampleRate,
             AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 32_000,
         ]
         self.file = try AVAudioFile(forWriting: file, settings: settings, commonFormat: .pcmFormatInt16, interleaved: true)
-        self.live = live
         self.onLevel = onLevel
     }
 
@@ -127,7 +118,6 @@ final class AudioSink: @unchecked Sendable {
             guard let converted = Self.convert(buffer, with: converter), converted.frameLength > 0 else { return }
             lock.withLock { try? file?.write(from: converted) }
             onLevel(Self.level(of: converted))
-            live.hear(converted)
         }
     }
 
@@ -161,60 +151,5 @@ final class AudioSink: @unchecked Sendable {
         }
         let decibels = 10 * log10(max(sum / Float(buffer.frameLength), 1e-9))
         return min(max((decibels + 50) / 50, 0), 1)
-    }
-}
-
-/// Shows words while recording. Only a preview: if it can't run, the recording goes on.
-final class LiveTranscription: Sendable {
-    private let analyzer: SpeechAnalyzer?
-    private let input: AsyncStream<AnalyzerInput>.Continuation
-    private let tasks: [Task<Void, Never>]
-
-    init(onText: @escaping @Sendable (String) -> Void) async {
-        let (stream, input) = AsyncStream.makeStream(of: AnalyzerInput.self)
-        self.input = input
-        var modules: [(SpeechLanguage, SpeechTranscriber)] = []
-        for language in SpeechLanguage.allCases where await AppleTranscriber().modelState(.language(language)) == .ready {
-            modules.append((language, AppleTranscriber.module(language, live: true)))
-        }
-        guard !modules.isEmpty, await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: modules.map(\.1)) == AudioSink.format else {
-            analyzer = nil
-            tasks = []
-            input.finish()
-            return
-        }
-        let analyzer = SpeechAnalyzer(modules: modules.map(\.1))
-        self.analyzer = analyzer
-        let heard = HeardByLanguage()
-        tasks = modules.map { language, module in
-            Task {
-                do {
-                    for try await result in module.results { onText(await heard.add(result.text, isFinal: result.isFinal, in: language)) }
-                } catch {
-                    NSLog("Flyder: live transcription stopped: \(error)")
-                }
-            }
-        } + [Task { try? await analyzer.start(inputSequence: stream) }]
-    }
-
-    func hear(_ buffer: AVAudioPCMBuffer) { input.yield(AnalyzerInput(buffer: buffer)) }
-
-    func stop() async {
-        input.finish()
-        await analyzer?.cancelAndFinishNow()
-        tasks.forEach { $0.cancel() }
-    }
-}
-
-/// Picks which language's text to show while both listen.
-private actor HeardByLanguage {
-    private var heard: [SpeechLanguage: HeardText] = [:]
-
-    func add(_ text: AttributedString, isFinal: Bool, in language: SpeechLanguage) -> String {
-        heard[language, default: HeardText()].add(text, isFinal: isFinal)
-        let transcripts = SpeechLanguage.allCases.compactMap { language in
-            heard[language].map { Transcript(text: $0.text, confidence: $0.confidence) }
-        }
-        return Transcript.best(of: transcripts)?.text ?? ""
     }
 }

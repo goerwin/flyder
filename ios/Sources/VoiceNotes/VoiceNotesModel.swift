@@ -15,7 +15,6 @@ final class VoiceNotesModel {
     struct Live: Equatable {
         let id: UUID
         let startedAt: Date
-        var text = ""
         /// The latest levels, newest last.
         var levels = VoiceNoteActivity.silence
     }
@@ -44,9 +43,7 @@ final class VoiceNotesModel {
     /// The one the user wants. Apple's steps in while it isn't downloaded, or when it fails.
     private(set) var engine: SpeechEngine
     /// The one that writes the next note, as far as its download goes.
-    var engineInUse: SpeechEngine {
-        transcriber(engine).models.allSatisfy { [nil, .checking, .ready].contains(speech[$0]) } ? engine : .apple
-    }
+    var engineInUse: SpeechEngine { [.checking, .ready].contains(state(of: engine)) ? engine : .apple }
     /// The longest recording that gets its text with the app closed. iOS gives the app about 30 s
     /// there, so for longer ones it's more predictable to wait until the app opens.
     var backgroundMinutes: Int { didSet { settings.backgroundMinutes = backgroundMinutes } }
@@ -203,7 +200,6 @@ final class VoiceNotesModel {
         case .level(let level): 
             recording.levels = recording.levels.dropFirst() + [level]
             indicator.hearing(recording.levels)
-        case .heard(let text): recording.text = text
         case .interrupted: Task { await stop() }
         }
         live = recording
@@ -414,6 +410,17 @@ final class VoiceNotesModel {
             }
             if isNew { await resume() }
         }
+    }
+
+    /// How all the downloads of an engine are going together.
+    func state(of engine: SpeechEngine) -> SpeechModelState {
+        let states = transcriber(engine).models.map { speech[$0] ?? .checking }
+        let progress = states.compactMap { if case .downloading(let fraction) = $0 { fraction } else { nil } }
+        if !progress.isEmpty {
+            let done = Double(states.count { $0 == .ready })
+            return .downloading((done + progress.reduce(0, +)) / Double(states.count))
+        }
+        return states.first { $0 != .ready } ?? .ready
     }
 
     private func downloaded(_ fraction: Double, of model: SpeechModel) {

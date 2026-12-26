@@ -189,7 +189,7 @@ final class FolderUITests: XCTestCase {
         openFromDrawer("todo.md")
 
         app.buttons["Voice Note"].tap()
-        XCTAssertTrue(app.staticTexts["Llamar a Ana mañana"].waitForExistence(timeout: 5), "live text")
+        XCTAssertTrue(app.staticTexts["To inbox.md"].waitForExistence(timeout: 5))
         app.buttons["Save"].tap()
         XCTAssertTrue(app.staticTexts["Added to inbox.md"].waitForExistence(timeout: 5))
         XCTAssertTrue(title("todo.md").exists, "stays on the open file")
@@ -228,7 +228,7 @@ final class FolderUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         app.swipeUp()
         let rows = app.collectionViews.firstMatch.descendants(matching: .any)
-        for row in ["Default Note, inbox.md", "Microphone, Allowed", "English, Ready", "Spanish, Ready"] {
+        for row in ["Default Note, inbox.md", "Microphone, Allowed", "Apple, Built in. English or Spanish, one per note."] {
             XCTAssertTrue(rows[row].exists, "\(row) in \(app.collectionViews.firstMatch.debugDescription)")
         }
 

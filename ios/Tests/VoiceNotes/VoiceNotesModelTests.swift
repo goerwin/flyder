@@ -231,12 +231,26 @@ final class VoiceNotesModelTests: XCTestCase {
         for _ in 0..<100 where model.speech[.language(.spanish)] != .failed(transcriber.failure!.localizedDescription) { try? await Task.sleep(for: .milliseconds(10)) }
         await model.stop()
         XCTAssertEqual(model.notice, .waitingForSpeech)
+        XCTAssertEqual(model.state(of: .apple), .failed(transcriber.failure!.localizedDescription))
         XCTAssertEqual(disk.text("inbox.md"), "older")
 
         transcriber.failure = nil
         await model.downloadSpeech()
         XCTAssertEqual(model.speech, [.language(.english): .ready, .language(.spanish): .ready, .parakeet: .missing], "only what's in use")
         XCTAssertEqual(disk.text("inbox.md"), entry("Hola") + "\n\nolder")
+    }
+
+    func testAnEnginesDownloadsShowAsOne() async {
+        transcriber.states = [.language(.english): .ready, .language(.spanish): .downloading(0.5)]
+        let model = await makeModel()
+        await model.checkSpeech()
+        XCTAssertEqual(model.state(of: .apple), .downloading(0.75))
+        for state in [SpeechModelState.missing, .ready] {
+            transcriber.states[.language(.spanish)] = state
+            let model = await makeModel()
+            await model.checkSpeech()
+            XCTAssertEqual(model.state(of: .apple), state)
+        }
     }
 
     // MARK: Engines
@@ -341,14 +355,12 @@ final class VoiceNotesModelTests: XCTestCase {
         XCTAssertEqual(disk.text("inbox.md")?.hasSuffix("Hola\n\nolder"), true, "on second thought")
     }
 
-    func testShowsWhatItHearsWhileRecording() async {
+    func testShowsHowLoudItIsWhileRecording() async {
         let model = await makeModel()
         await model.start()
         for level in 1...20 { recorder.send(.level(Float(level) / 20)) }
-        recorder.send(.heard("Hola"))
         XCTAssertEqual(model.live?.levels.count, VoiceNoteActivity.silence.count)
         XCTAssertEqual(model.live?.levels.last, 1)
-        XCTAssertEqual(model.live?.text, "Hola")
         await model.cancel()
     }
 

@@ -4,11 +4,13 @@ import SwiftUI
 struct Waveform: View {
     let levels: [Float]
     let height: Double
+    /// The width of a bar, and of the space between two.
+    var bar = 3.0
 
     var body: some View {
-        HStack(spacing: 3) {
+        HStack(spacing: bar) {
             ForEach(levels.indices, id: \.self) { index in
-                Capsule().frame(width: 3, height: 4 + (height - 4) * Double(levels[index]))
+                Capsule().frame(width: bar, height: bar + (height - bar) * Double(levels[index]))
             }
         }
         .frame(height: height)

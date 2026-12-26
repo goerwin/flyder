@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// The recording being made: time, where it goes, the words as they are heard, and the save
-/// button in thumb reach.
+/// The recording being made: time, where it goes, how loud it is, and the save button in
+/// thumb reach.
 struct RecordingSheet: View {
-    static let height = 340.0
+    static let height = 252.0
 
     let voice: VoiceNotesModel
     @State private var isConfirmingCancel = false
@@ -22,38 +22,19 @@ struct RecordingSheet: View {
                     Text("To \(note.lastPathComponent)").font(.subheadline).foregroundStyle(Color.whisper).lineLimit(1)
                 }
             }
-            VStack(alignment: .leading, spacing: 4) {
-                // Rough on purpose: the saved text comes from listening to it all again.
-                Text("Preview").font(.footnote.weight(.semibold)).foregroundStyle(Color.lavender)
-                    .opacity(isPlaceholder ? 0 : 1)
-                    .accessibilityHidden(isPlaceholder)
-                ScrollView {
-                    Text(text).font(.title3).foregroundStyle(Color.whisper)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                // From the top, then following the last words once they don't fit.
-                .defaultScrollAnchor(.bottom)
-                .defaultScrollAnchor(.top, for: .alignment)
-            }
+            Waveform(levels: voice.live?.levels ?? VoiceNoteActivity.silence, height: 72, bar: 6)
+                .foregroundStyle(Color.lavender)
+                .animation(.linear(duration: 0.1), value: voice.live?.levels)
             controls
         }
         .padding(.horizontal, 22)
+        // The space for the home indicator is enough at the bottom.
         .padding(.top, 26)
-        .padding(.bottom, 14)
         .voiceNoteSheet()
         .confirmationDialog("Discard this recording?", isPresented: $isConfirmingCancel, titleVisibility: .visible) {
             Button("Discard", role: .destructive) { Task { await voice.cancel() } }
             Button("Keep Recording", role: .cancel) {}
         }
-    }
-
-    private var isPlaceholder: Bool { voice.live?.text.isEmpty ?? true }
-
-    private var text: String {
-        guard isPlaceholder else { return voice.live?.text ?? "" }
-        // The words shown here are always Apple's.
-        let isMissingSpeech = SpeechLanguage.allCases.contains { voice.speech[.language($0)] ?? .ready != .ready }
-        return isMissingSpeech ? "Speech isn't ready yet. Your voice is being recorded, and the text comes later." : "Listening..."
     }
 
     private var controls: some View {
@@ -66,9 +47,6 @@ struct RecordingSheet: View {
                 .foregroundStyle(Color.whisper)
                 .frame(minHeight: 44)
                 Spacer()
-                Waveform(levels: voice.live?.levels ?? VoiceNoteActivity.silence, height: 32)
-                    .foregroundStyle(Color.lavender)
-                    .animation(.linear(duration: 0.1), value: voice.live?.levels)
             }
             Button { Task { await voice.stop() } } label: {
                 SaveMark(size: 70)

@@ -28,7 +28,7 @@ final class AppModels {
         var parakeet: Transcriber = ParakeetTranscriber(folder: .applicationSupportDirectory.appending(path: "SpeechModels"))
         #if DEBUG
         if let speech = launch.testSpeech {
-            recorder = ScriptedRecorder(hears: speech)
+            recorder = ScriptedRecorder()
             apple = ScriptedTranscriber(speech)
             parakeet = ScriptedTranscriber("Parakeet: \(speech)", models: [.parakeet], state: .missing)
         }

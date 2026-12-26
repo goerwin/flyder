@@ -29,7 +29,7 @@ struct SettingsView: View {
                     } header: {
                         Text("Speech to Text").foregroundStyle(Color.quiet)
                     } footer: {
-                        Text("Your voice never leaves this iPhone. The words you see while you talk are always Apple's; the ones saved in your note come from your choice here. Apple's steps in until Parakeet is downloaded, or if it fails.\n\nParakeet by NVIDIA and Moondream, CC BY 4.0.").foregroundStyle(Color.quiet)
+                        Text("Your voice never leaves this iPhone. Apple's steps in until Parakeet is downloaded, or if it fails.\n\nParakeet by NVIDIA and Moondream, CC BY 4.0.").foregroundStyle(Color.quiet)
                     }
                     Section {
                         Picker("Finish Notes Up To", selection: Bindable(voice).backgroundMinutes) {
@@ -40,15 +40,6 @@ struct SettingsView: View {
                         Text("With Flyder Closed").foregroundStyle(Color.quiet)
                     } footer: {
                         Text("iOS gives a closed app about 30 seconds to turn a voice note into text. Longer notes save the audio, and get their text when you open Flyder. At 20 minutes the time may run out, and then the note waits for you too.").foregroundStyle(Color.quiet)
-                    }
-                    Section {
-                        ForEach(SpeechLanguage.allCases, id: \.self) { language in
-                            LabeledContent(language.name) { state(of: language) }
-                        }
-                    } header: {
-                        Text("Apple's Languages").foregroundStyle(Color.quiet)
-                    } footer: {
-                        Text("Flyder tells by itself which one you speak, also offline once they're downloaded.").foregroundStyle(Color.quiet)
                     }
                     Section {} footer: {
                         Text("To start a voice note without opening Flyder, add the Voice Note button to Control Center or choose it for the Action button.").foregroundStyle(Color.quiet)
@@ -72,17 +63,6 @@ struct SettingsView: View {
         case .off: Button("Turn On in Settings") { openURL(URL(string: UIApplication.openSettingsURLString)!) }
         }
     }
-
-    @ViewBuilder private func state(of language: SpeechLanguage) -> some View {
-        switch voice.speech[.language(language)] ?? .checking {
-        case .checking: Text("Checking...").foregroundStyle(Color.quiet)
-        case .ready: Text("Ready").foregroundStyle(Color.quiet)
-        case .missing: Button("Download") { Task { await voice.downloadSpeech() } }
-        case .downloading(let fraction): Text("Downloading \(fraction.formatted(.percent.precision(.fractionLength(0))))").monospacedDigit().foregroundStyle(Color.quiet)
-        case .failed: Button("Download Failed. Try Again") { Task { await voice.downloadSpeech() } }
-        case .unsupported: Text("Not available on this iPhone").foregroundStyle(Color.quiet)
-        }
-    }
 }
 
 /// An engine to choose: what it's good for, and its download.
@@ -97,19 +77,17 @@ private struct EngineRow: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            // Only its own button downloads: a tap on the row shouldn't start hundreds of MB.
-            if state == .ready {
+            // Only its own button downloads Parakeet: a tap on the row shouldn't start hundreds of MB.
+            if engine == .apple || state == .ready {
                 Button { Task { await voice.choose(engine) } } label: { label }.buttonStyle(.plain)
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(isChosen ? .isSelected : [])
             } else {
                 label.accessibilityElement(children: .combine)
             }
-            if engine != .apple {
-                download.buttonStyle(.borderless)
-                    .padding(.vertical, -Self.slot / 4)
-                    .padding(.trailing, -(Self.slot - Self.icon) / 2)
-            }
+            download.buttonStyle(.borderless)
+                .padding(.vertical, -Self.slot / 4)
+                .padding(.trailing, -(Self.slot - Self.icon) / 2)
         }
     }
 
@@ -127,7 +105,7 @@ private struct EngineRow: View {
 
     @ViewBuilder private var download: some View {
         switch state {
-        case .ready:
+        case .ready where engine != .apple:
             Button { isDeleting = true } label: { icon("trash", size: 18) }
                 .foregroundStyle(Color.negative)
                 .accessibilityLabel("Delete \(engine.name)")
@@ -141,10 +119,11 @@ private struct EngineRow: View {
                 .frame(width: Self.slot, height: Self.slot)
                 .accessibilityHidden(true)
         case .missing, .failed:
-            Button { Task { await voice.choose(engine) } } label: { icon("arrow.down.circle", size: Self.icon) }
+            // Apple's is always needed, chosen or not.
+            Button { Task { if engine == .apple { await voice.downloadSpeech() } else { await voice.choose(engine) } } } label: { icon("arrow.down.circle", size: Self.icon) }
                 .foregroundStyle(.tint)
                 .accessibilityLabel("Download \(engine.name)")
-        case .checking, .unsupported:
+        case .checking, .ready, .unsupported:
             Color.clear.frame(width: Self.slot, height: Self.slot)
         }
     }
@@ -155,16 +134,21 @@ private struct EngineRow: View {
 
     private var isChosen: Bool { voice.engineInUse == engine }
 
-    /// Apple's languages have their own section.
-    private var state: SpeechModelState { engine == .apple ? .ready : voice.speech[.parakeet] ?? .checking }
+    private var state: SpeechModelState { voice.state(of: engine) }
 
     private var detail: String {
-        guard engine == .parakeet else { return "Built in. English or Spanish, one per note." }
-        return switch state {
+        switch state {
         case .downloading(let fraction): "Downloading \(fraction.formatted(.percent.precision(.fractionLength(0)))). Keep Flyder open."
         case .failed: "The download stopped. Try again."
-        case .ready: "Fewer mistakes, mixes languages."
-        default: "Fewer mistakes, mixes languages. 630 MB."
+        case .unsupported: "Not available on this iPhone."
+        case .checking, .ready, .missing:
+            switch engine {
+            case .apple: "Built in. \(Self.appleLanguages), one per note."
+            case .parakeet: "Fewer mistakes, mixes 25 languages.\(state == .missing ? " 630 MB." : "")"
+            }
         }
     }
+
+    private static let appleLanguages = SpeechLanguage.allCases.map(\.name)
+        .formatted(.list(type: .or).locale(Locale(identifier: "en")))
 }
