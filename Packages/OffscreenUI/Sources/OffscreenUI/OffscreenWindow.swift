@@ -108,8 +108,9 @@ public final class OffscreenWindow {
     // MARK: Mouse
 
     /// Clicks `count` times at `point` in `view`, optionally dragging to `target` (also in
-    /// `view`) before letting go.
+    /// `view`) before letting go. Only in a window this class made.
     public func click(_ point: NSPoint, in view: NSView, count: Int = 1, dragTo target: NSPoint? = nil, modifiers: NSEvent.ModifierFlags = []) {
+        guard let window = window as? KeyWindow else { preconditionFailure("clicks at a point need the window made by init(_:width:height:)") }
         let start = view.convert(point, to: nil)
         let end = target.map { view.convert($0, to: nil) }
         func event(_ type: NSEvent.EventType, _ at: NSPoint, _ clicks: Int) -> NSEvent {
@@ -127,11 +128,12 @@ public final class OffscreenWindow {
             // To the view under the mouse, as the window would send it. (Through the window,
             // the first click would only activate it, as it isn't really the active one.)
             guard let target = self.view(at: start) else { return }
-            // Views that track the press themselves read the rest from the queue; the others
+            // Views that track the press themselves ask the window for the rest; the others
             // get them one by one below.
-            rest.forEach { NSApp.postEvent($0, atStart: false) }
+            window.mouseEvents = rest
             target.mouseDown(with: event(.leftMouseDown, start, clicks))
-            while let next = NSApp.nextEvent(matching: [.leftMouseDragged, .leftMouseUp], until: Date(), inMode: .default, dequeue: true) {
+            while !window.mouseEvents.isEmpty {
+                let next = window.mouseEvents.removeFirst()
                 next.type == .leftMouseDragged ? target.mouseDragged(with: next) : target.mouseUp(with: next)
             }
             endEvent()
@@ -227,6 +229,17 @@ public final class OffscreenWindow {
 /// Says it's the key window, as views draw their active look (and the editor its caret) only in one.
 private final class KeyWindow: NSWindow {
     override var isKeyWindow: Bool { true }
+
+    /// The rest of the click being made, for views that track it. Not sent through the app's
+    /// event queue: on GitHub's Macs, events came back from it at another place now and then.
+    var mouseEvents: [NSEvent] = []
+
+    override func nextEvent(matching mask: NSEvent.EventTypeMask, until expiration: Date?, inMode mode: RunLoop.Mode, dequeue: Bool) -> NSEvent? {
+        guard let index = mouseEvents.firstIndex(where: { mask.contains(NSEvent.EventTypeMask(type: $0.type)) }) else {
+            return super.nextEvent(matching: mask, until: expiration, inMode: mode, dequeue: dequeue)
+        }
+        return dequeue ? mouseEvents.remove(at: index) : mouseEvents[index]
+    }
 }
 
 public struct Pixel: Equatable, Sendable {
