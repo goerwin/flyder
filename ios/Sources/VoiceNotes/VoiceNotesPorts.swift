@@ -5,8 +5,6 @@ enum MicrophonePermission { case notAsked, off, allowed }
 enum RecorderEvent: Sendable {
     /// How loud it is now, 0...1.
     case level(Float)
-    /// Everything heard so far, to show while recording. The saved text comes from the `Transcriber`.
-    case heard(String)
     /// iOS took the microphone away (a phone call).
     case interrupted
 }

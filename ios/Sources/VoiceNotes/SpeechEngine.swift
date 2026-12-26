@@ -2,7 +2,7 @@ import Foundation
 
 /// What turns speech into text. All of them run on the iPhone.
 enum SpeechEngine: String, Codable, CaseIterable, Sendable {
-    /// Always there: it writes the words shown while recording, and steps in for the others.
+    /// Always there: it steps in for the others.
     case apple
     case parakeet
 

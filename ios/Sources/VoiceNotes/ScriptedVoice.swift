@@ -1,15 +1,12 @@
 #if DEBUG
 import AVFoundation
 
-/// Stands in for the microphone in tests: records a second of silence and "hears" a text.
+/// Stands in for the microphone in tests: records a second of silence.
 @MainActor
 final class ScriptedRecorder: VoiceRecorder {
     var permission = MicrophonePermission.allowed
     var failure: Error?
-    private let text: String
     private var onEvent: ((RecorderEvent) -> Void)?
-
-    init(hears text: String = "") { self.text = text }
 
     func requestPermission() async -> Bool { permission == .allowed }
 
@@ -19,7 +16,6 @@ final class ScriptedRecorder: VoiceRecorder {
         self.onEvent = onEvent
         Task {
             for level in [0.1, 0.35, 0.2, 0.6, 0.9, 0.5, 0.75, 1, 0.4, 0.55, 0.2] as [Float] { send(.level(level)) }
-            send(.heard(text))
         }
     }
 

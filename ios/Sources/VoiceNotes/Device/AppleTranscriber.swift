@@ -5,10 +5,10 @@ import Speech
 struct AppleTranscriber: Transcriber {
     let models = SpeechLanguage.allCases.map(SpeechModel.language)
 
-    static func module(_ language: SpeechLanguage, live: Bool = false) -> SpeechTranscriber {
+    private static func module(_ language: SpeechLanguage) -> SpeechTranscriber {
         SpeechTranscriber(
             locale: Locale(identifier: language.rawValue), transcriptionOptions: [],
-            reportingOptions: live ? [.volatileResults] : [], attributeOptions: [.transcriptionConfidence]
+            reportingOptions: [], attributeOptions: [.transcriptionConfidence]
         )
     }
 
@@ -34,10 +34,19 @@ struct AppleTranscriber: Transcriber {
         return transcripts
     }
 
+    /// Its confidence is the average by letter.
     private static func collect(_ module: SpeechTranscriber) async throws -> Transcript {
-        var heard = HeardText()
-        for try await result in module.results { heard.add(result.text, isFinal: true) }
-        return Transcript(text: heard.text, confidence: heard.confidence)
+        var text = "", sureness = 0.0, letters = 0.0
+        for try await result in module.results.map(\.text) {
+            text += String(result.characters)
+            for run in result.runs {
+                guard let confidence = run.transcriptionConfidence else { continue }
+                let count = Double(result[run.range].characters.count)
+                sureness += confidence * count
+                letters += count
+            }
+        }
+        return Transcript(text: text, confidence: letters > 0 ? sureness / letters : 0)
     }
 
     func modelState(_ model: SpeechModel) async -> SpeechModelState {
@@ -62,37 +71,4 @@ struct AppleTranscriber: Transcriber {
 
     /// iOS looks after its own models.
     func deleteModels() async {}
-}
-
-/// The text of one language's transcriber as results come in, and how sure it is of it.
-struct HeardText {
-    private struct Part {
-        var text = ""
-        var sureness = 0.0
-        var letters = 0.0
-    }
-
-    private var settled = Part()
-    /// The last words, that may still change.
-    private var unsettled = Part()
-
-    var text: String { settled.text + unsettled.text }
-    /// 0...1, by letter.
-    var confidence: Double {
-        let letters = settled.letters + unsettled.letters
-        return letters > 0 ? (settled.sureness + unsettled.sureness) / letters : 0
-    }
-
-    mutating func add(_ result: AttributedString, isFinal: Bool) {
-        var part = isFinal ? settled : Part()
-        part.text += String(result.characters)
-        for run in result.runs {
-            guard let confidence = run.transcriptionConfidence else { continue }
-            let count = Double(result[run.range].characters.count)
-            part.sureness += confidence * count
-            part.letters += count
-        }
-        unsettled = isFinal ? Part() : part
-        if isFinal { settled = part }
-    }
 }
