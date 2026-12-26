@@ -142,6 +142,21 @@ final class FileFindTests: XCTestCase {
         XCTAssertEqual(background("Match Case"), off)
     }
 
+    func testVoiceOverHearsWhetherAnOptionIsOn() throws {
+        try open("milk")
+        controller.findInFile(nil)
+        // What VoiceOver reads is the button's cell.
+        func role(_ label: String) -> NSAccessibility.Role? { button(label).cell?.accessibilityRole() }
+        func isOn(_ label: String) -> Bool? { (button(label).cell?.accessibilityValue() as? NSNumber)?.boolValue }
+        XCTAssertEqual(role("Match Case"), .checkBox)
+        XCTAssertEqual(isOn("Match Case"), false)
+        click("Match Case")
+        XCTAssertEqual(isOn("Match Case"), true)
+        click("Next Match")
+        XCTAssertEqual(role("Next Match"), .button)
+        XCTAssertNotEqual(isOn("Next Match"), true, "only options are on or off")
+    }
+
     func testTheCloseButtonIsntLitWhenTheBarOpensAgain() throws {
         try open("milk")
         controller.findInFile(nil)

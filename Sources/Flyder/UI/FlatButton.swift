@@ -53,8 +53,10 @@ final class FlatButton: NSButton {
         setButtonType(isToggle ? .pushOnPushOff : .momentaryChange)
         isBordered = false
         contentTintColor = Colors.secondaryText
-        // `draw` shows whether it's on or pressed; the cell would add its own look.
-        (cell as? NSButtonCell)?.showsStateBy = []
+        // `draw` shows whether it's on or pressed; the cell would add its own look. A toggle's cell
+        // still has to show its state somehow (by its title, which is the same when it's on), or
+        // VoiceOver takes it for a plain button.
+        (cell as? NSButtonCell)?.showsStateBy = isToggle ? .contentsCellMask : []
         (cell as? NSButtonCell)?.highlightsBy = []
         setAccessibilityLabel(label)
         target = self
