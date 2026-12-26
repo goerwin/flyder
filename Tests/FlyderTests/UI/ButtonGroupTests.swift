@@ -53,10 +53,14 @@ final class ButtonGroupTests: XCTestCase {
     func testALoneIconIsInTheMiddle() throws {
         for symbol in ["arrow.up", "chevron.right", "chevron.down", "xmark"] {
             let button = FlatButton(symbol: symbol, label: symbol)
-            let drawing = show(button).drawing(of: button)
-            let icon = try XCTUnwrap(drawing.bounds { $0.alpha > 60 })
-            XCTAssertEqual(icon.midX, button.bounds.midX, accuracy: 0.3, symbol)
-            XCTAssertEqual(icon.midY, button.bounds.midY, accuracy: 0.3, symbol)
+            let host = show(button)
+            for scale in [1, 2] as [CGFloat] {
+                let icon = try XCTUnwrap(host.drawing(of: button, scale: scale).bounds { $0.alpha > 60 })
+                // Half a pixel off is as close as an odd number of pixels gets to the middle of 28.
+                let accuracy = 0.5 / scale + 0.05
+                XCTAssertEqual(icon.midX, button.bounds.midX, accuracy: accuracy, "\(symbol) at \(scale)x")
+                XCTAssertEqual(icon.midY, button.bounds.midY, accuracy: accuracy, "\(symbol) at \(scale)x")
+            }
         }
     }
 }

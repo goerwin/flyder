@@ -199,10 +199,18 @@ public final class OffscreenWindow {
     // MARK: What's drawn
 
     /// `view` as drawn, in points from its top-left corner.
-    public func drawing(of view: NSView) -> Drawing {
+    /// - Parameter scale: pixels per point, 2 on Retina. By default, this Mac's screen's.
+    public func drawing(of view: NSView, scale: CGFloat? = nil) -> Drawing {
         view.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
-        let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+        var rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+        if let scale {
+            rep = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: Int(view.bounds.width * scale), pixelsHigh: Int(view.bounds.height * scale), bitsPerSample: 8,
+                samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+            )!
+            rep.size = view.bounds.size
+        }
         view.cacheDisplay(in: view.bounds, to: rep)
         return Drawing(rep: rep, size: view.bounds.size)
     }
