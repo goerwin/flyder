@@ -9,7 +9,7 @@ RESULTS = "outline 1 of last scroll area of front window"
 def rows(): return [r for r in ui(f"get value of static text 1 of UI element 1 of every row of {RESULTS}").split(", ") if r]
 def summary(): return [t for t in ui("get value of every static text of front window").split(", ") if "result" in t or "Invalid" in t]
 def click_row(text):
-    i = rows().index(text) + 1
+    i = row_number(text, rows)
     x, y = map(int, ui(f"get position of row {i} of {RESULTS}").split(", "))
     front(); sh(f"{E}/click", str(x + 80), str(y + 10)); time.sleep(0.8)
 def selected_text(): return ui('get value of attribute "AXSelectedText" of text area 1 of scroll area 2 of front window')
@@ -24,9 +24,11 @@ sh(CLI, F, f"{F}/story.md"); time.sleep(0.8)
 
 keys("f", "command down, shift down")
 keys("milk")
-check("F28 results are grouped by file, skipping gitignored files", lambda: rows() == ["story.md", "The milkman came.", "list.md  notes", "- buy milk"], lambda: rows())
+# Files come in the order rg finishes them: it searches several at once.
+STORY, LIST = ["story.md", "The milkman came."], ["list.md  notes", "- buy milk"]
+check("F28 results are grouped by file, skipping gitignored files", lambda: rows() in (STORY + LIST, LIST + STORY), lambda: rows())
 check("F28 a summary counts results and files", lambda: summary() == ["2 results in 2 files"], lambda: summary())
-def result_row(text): return f"row {rows().index(text) + 1} of {RESULTS}"
+def result_row(text): return f"row {row_number(text, rows)} of {RESULTS}"
 check_row_hover(result_row("The milkman came."), result_row("- buy milk"))
 click_row("- buy milk")
 check("F28 clicking a result opens its file", lambda: title() == "notes/list.md - fs", lambda: title())

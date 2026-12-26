@@ -6,13 +6,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Sup
 from e2e import *
 SESSION = use_session(f"{E}/session4.json")
 def title(): return ui("get name of front window")
-OUTLINE = "outline 1 of scroll area 1 of front window"
-def rows(): return ui(f"get value of static text 1 of UI element 1 of every row of {OUTLINE}").split(", ")
 def selected(): return ui(f"get value of static text 1 of UI element 1 of (every row of {OUTLINE} whose selected is true)")
-def click_row(name):
-    i = rows().index(name) + 1
-    x, y = map(int, ui(f"get position of row {i} of {OUTLINE}").split(", "))
-    ui("set frontmost to true"); sh(f"{E}/click", str(x + 60), str(y + 12)); time.sleep(0.6)
 def sidebar_menu(): return ui('get {name, enabled} of (first menu item of menu "View" of menu bar 1 whose name ends with "Sidebar")')
 
 P = f"{E}/side"
@@ -25,7 +19,7 @@ open_app(); wait_launched()
 sh(CLI, P, f"{P}/docs/notes/meeting.md"); time.sleep(1.0)
 
 check("F25 the window's sidebar highlights the active file, its folders expanded", lambda: selected() == "meeting.md" and "notes" in rows(), lambda: (rows(), selected()))
-def row_help(name): return ui(f"get help of static text 1 of UI element 1 of row {rows().index(name) + 1} of {OUTLINE}")
+def row_help(name): return ui(f"get help of static text 1 of UI element 1 of row {row_number(name)} of {OUTLINE}")
 check("a symbolic link to a file isn't shown as ignored", lambda: "link.md" in rows() and not row_help("link.md").endswith("(ignored)"), lambda: row_help("link.md"))
 check("hovering the sidebar's folder name shows its full path", lambda: ui('get help of (first static text of front window whose description is "Folder side")').endswith("/side"), lambda: ui("get {description, help} of every static text of front window"))
 click_row("README.md")
@@ -36,10 +30,10 @@ check("F25 Cmd+B hides the sidebar", lambda: "Show Sidebar" in sidebar_menu() an
 def focused_role(): return ui('get role of (value of attribute "AXFocusedUIElement")')
 keys("e", "command down, shift down")
 check("Cmd+Shift+E shows the hidden sidebar and focuses it", lambda: ui(f"exists {OUTLINE}") == "true" and focused_role() == "AXOutline", lambda: focused_role())
-def select(name): osa(f'tell application "System Events" to tell process "Flyder" to select row {rows().index(name) + 1} of {OUTLINE}'); time.sleep(0.3)
+def select(name): osa(f'tell application "System Events" to tell process "Flyder" to select row {row_number(name)} of {OUTLINE}'); time.sleep(0.3)
 def selection_color(name):
     """The selection background's color at the left of `name`'s row."""
-    x, y = map(int, ui(f"get position of row {rows().index(name) + 1} of {OUTLINE}").split(", "))
+    x, y = map(int, ui(f"get position of row {row_number(name)} of {OUTLINE}").split(", "))
     return row_pixels(x + 9, y + 13, 1)[0]
 select(".gitignore")
 focused_color = selection_color(".gitignore")
@@ -49,7 +43,7 @@ check("Cmd+Down opens the file for good and moves the keyboard to the editor",
 # Needs the real active window: offscreen, AppKit always draws the inactive selection.
 check("the selected row turns gray when the tree doesn't have the keyboard, like Cursor",
       lambda: selected() == ".gitignore" and selection_color(".gitignore") != focused_color, lambda: (selection_color(".gitignore"), focused_color))
-def row(name): return f"row {rows().index(name) + 1} of {OUTLINE}"
+def row(name): return f"row {row_number(name)} of {OUTLINE}"
 check_row_hover(row("README.md"), row("src"), row(".gitignore"))
 gray_color = selection_color(".gitignore")
 hover_row(row(".gitignore"))

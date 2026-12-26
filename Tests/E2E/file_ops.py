@@ -6,15 +6,11 @@ from e2e import *
 SESSION = use_session(f"{E}/session6.json")
 def title(): return ui("get name of front window")
 def tabs(): return ui("get description of every radio button of tab group 1 of front window").split(", ")
-OUTLINE = "outline 1 of scroll area 1 of front window"
-def rows(): return ui(f"get value of static text 1 of UI element 1 of every row of {OUTLINE}").split(", ")
-def menu_on(row_name, item):
-    i = rows().index(row_name) + 1
-    x, y = map(int, ui(f"get position of row {i} of {OUTLINE}").split(", "))
-    front(); sh(f"{E}/click", str(x + 60), str(y + 12), "right"); time.sleep(0.5)
-    ui(f'click menu item "{item}" of menu 1 of {OUTLINE}'); time.sleep(0.6)
-def answer(name): keys(name); key_code(36); time.sleep(0.6)  # type into the name sheet, press Return
 SHEET = "sheet 1 of front window"
+def answer(name):
+    """Types into the name sheet and presses Return."""
+    wait_until(lambda: ui(f"exists {SHEET}") == "true")
+    keys(name); key_code(36); wait_until(lambda: ui(f"exists {SHEET}") == "false"); time.sleep(0.3)
 def sheet_text(): return ui(f"get value of every static text of {SHEET}") if ui(f"exists {SHEET}") == "true" else ""
 def press(button): ui(f'click button "{button}" of {SHEET}'); time.sleep(0.6)
 def file_menu(item): front(); ui(f'click menu item "{item}" of menu "File" of menu bar 1'); time.sleep(0.6)

@@ -5,11 +5,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Sup
 from e2e import *
 SESSION = use_session(f"{E}/session-sidebar-drag.json")
 def title(): return ui("get name of front window")
-OUTLINE = "outline 1 of scroll area 1 of front window"
-def rows(): return ui(f"get value of static text 1 of UI element 1 of every row of {OUTLINE}").split(", ")
 def selected(): return ui(f"get value of static text 1 of UI element 1 of (every row of {OUTLINE} whose selected is true)")
 def center(name):
-    x, y = map(int, ui(f"get position of row {rows().index(name) + 1} of {OUTLINE}").split(", "))
+    x, y = map(int, ui(f"get position of row {row_number(name)} of {OUTLINE}").split(", "))
     return x + 60, y + 13
 def mouse(step, x, y): sh(f"{E}/mouse", step, str(x), str(y)); time.sleep(0.15)
 def drag(name, to):

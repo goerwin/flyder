@@ -8,12 +8,6 @@ SESSION = use_session(f"{E}/session-unsupported.json")
 def title(): return ui("get name of front window")
 def placeholder(): return ui('exists (first static text of front window whose value is "No preview available")') == "true"
 def alerts(): return ui('count (every window whose subrole is "AXDialog")') + "/" + ui("count sheets of front window")
-OUTLINE = "outline 1 of scroll area 1 of front window"
-def rows(): return ui(f"get value of static text 1 of UI element 1 of every row of {OUTLINE}").split(", ")
-def click_row(name):
-    i = rows().index(name) + 1
-    x, y = map(int, ui(f"get position of row {i} of {OUTLINE}").split(", "))
-    ui("set frontmost to true"); sh(f"{E}/click", str(x + 60), str(y + 12)); time.sleep(0.6)
 
 P = f"{E}/unsupported"
 os.makedirs(P, exist_ok=True)

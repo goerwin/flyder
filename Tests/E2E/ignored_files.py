@@ -4,10 +4,8 @@ import os, subprocess, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Support"))
 from e2e import *
 SESSION = use_session(f"{E}/session13.json")
-OUTLINE = "outline 1 of scroll area 1 of front window"
-def rows(): return ui(f"get value of static text 1 of UI element 1 of every row of {OUTLINE}").split(", ")
 def ignored(): return [name for name, help in zip(rows(), ui(f"get help of static text 1 of UI element 1 of every row of {OUTLINE}").split(", ")) if help.endswith(" (ignored)")]
-def row(name): return f"row {rows().index(name) + 1} of {OUTLINE}"
+def row(name): return f"row {row_number(name)} of {OUTLINE}"
 def palette(): return ui("get value of static text 1 of every UI element of every row of table 1 of last scroll area of front window")
 
 P = f"{E}/proj"

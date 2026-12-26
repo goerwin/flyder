@@ -9,6 +9,7 @@ def texts(): return ui('get value of every text area of every scroll area of eve
 def dont_save():
     wait_until(lambda: ui('count sheets of front window') == "1")
     ui('click button "Don\'t Save" of sheet 1 of front window')
+    wait_until(lambda: "edit-in-one" not in texts())  # its window closes once the sheet is gone
 
 H = f"{E}/hidden"
 for path, text in {"one/a.md": "# a\n", "two/b.md": "# b\n", "three/c.md": "# c\n"}.items():

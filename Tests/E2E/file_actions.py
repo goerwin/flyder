@@ -5,13 +5,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "Sup
 from e2e import *
 SESSION = use_session(f"{E}/session-actions.json")
 def title(): return ui("get name of front window")
-OUTLINE = "outline 1 of scroll area 1 of front window"
-def rows(): return ui(f"get value of static text 1 of UI element 1 of every row of {OUTLINE}").split(", ")
-def menu_on(row_name, item):
-    i = rows().index(row_name) + 1
-    x, y = map(int, ui(f"get position of row {i} of {OUTLINE}").split(", "))
-    front(); sh(f"{E}/click", str(x + 60), str(y + 12), "right"); time.sleep(0.5)
-    ui(f'click menu item "{item}" of menu 1 of {OUTLINE}'); time.sleep(0.8)
 def file_menu(item): front(); ui(f'click menu item "{item}" of menu "File" of menu bar 1'); time.sleep(0.6)
 def clipboard(): return sh("pbpaste")
 def copied_path(): return os.path.realpath(clipboard())  # Flyder shows /private/tmp as /tmp

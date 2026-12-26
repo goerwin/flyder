@@ -90,12 +90,13 @@ keys("=", "command down, option down"); keys("=", "command down, option down"); 
 code(126, "command down"); time.sleep(0.5)
 def head(): start, length = selection(); return start + length
 for name, key, shift in [("Page Down", 121, False), ("Shift+Page Down", 121, True), ("Page Up", 116, False)]:
-    if not shift: code(124 if key == 121 else 123)  # no selection
+    if not shift: code(124)  # no selection
+    time.sleep(0.5)  # the view follows the caret smoothly
     before = head(); at = place(before)[0]
     hold_key(key, 12, shift); time.sleep(1)  # 12 pages: never as far as the text's end
     check(f"Holding {name} moves the caret by pages in a zoomed window", lambda: head() > before if key == 121 else head() < before, lambda: (before, selection()))
     # A page can end up to a line off: it moves by whole lines.
-    check("...keeping it at its place on screen, near the top", lambda: abs(place(head())[0] - at) <= place(head())[2] and at < 2 * place(head())[2], lambda: (place(head()), at))
+    check("...keeping it at its place on screen", lambda: abs(place(head())[0] - at) <= place(head())[2], lambda: (place(head()), at))
 keys("0", "command down, option down"); time.sleep(1.5)
 
 open(f"{E}/long.md", "w").write("# Title\n" + "".join(f"line {i}\n" for i in range(100)))

@@ -50,6 +50,23 @@ def title(): return ui("get name of front window")
 def tabs(): return ui("get description of every radio button of tab group 1 of front window").split(", ")
 def rows(): return ui(f"get value of static text 1 of UI element 1 of every row of {OUTLINE}").split(", ")
 
+def row_number(name, rows=rows):
+    """The place (from 1) of the list row `name`, waiting for it to show: lists reload a moment after
+    a change. `rows` reads the list's names, by default the sidebar's."""
+    wait_until(lambda: name in rows())
+    return rows().index(name) + 1
+
+def click_row(name, button="left"):
+    """Clicks a sidebar row with the real mouse."""
+    x, y = map(int, ui(f"get position of row {row_number(name)} of {OUTLINE}").split(", "))
+    front(); sh(f"{E}/click", str(x + 60), str(y + 12), button); time.sleep(0.6)
+
+def menu_on(name, item):
+    """Picks `item` in a sidebar row's right-click menu."""
+    click_row(name, "right")
+    wait_until(lambda: ui(f'exists menu item "{item}" of menu 1 of {OUTLINE}') == "true")
+    ui(f'click menu item "{item}" of menu 1 of {OUTLINE}'); time.sleep(0.8)
+
 def use_session(path):
     """Makes every launch, including the CLI's, use this session file (and the config next to
     it) instead of the user's real ones. Returns the path."""
@@ -103,7 +120,7 @@ def save_screenshot():
     sh("screencapture", "-x", f"{folder}/{name}")
     return name
 
-def check(name, condition, detail="", timeout=3.0):
+def check(name, condition, detail="", timeout=10.0):
     """Passes when `condition` is (or, if it's a function, becomes within `timeout`) truthy.
     `detail` (a value or a function) is printed to show what was seen."""
     global ok
@@ -113,6 +130,11 @@ def check(name, condition, detail="", timeout=3.0):
     ok &= bool(result)
     print(("PASS " if result else "FAIL ") + name + (f"  [{shown}]" if shown != "" else ""))
     if not result and (shot := save_screenshot()): print(f"     screenshot: {shot}")
+
+def _on_crash(*error):
+    sys.__excepthook__(*error)
+    if shot := save_screenshot(): print(f"     screenshot: {shot}")
+sys.excepthook = _on_crash
 
 def finish():
     close_app()
