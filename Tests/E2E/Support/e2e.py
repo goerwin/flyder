@@ -28,7 +28,8 @@ def screen(x, y, w, h):
     row, scale = (width * bits + 3) // 4 * 4, width / w
     def pixel(px, py):
         line = int(py * scale) if height < 0 else abs(height) - 1 - int(py * scale)  # BMP rows are stored bottom-up
-        b, g, r = data[offset + line * row + int(px * scale) * bits:][:3]
+        start = offset + line * row + int(px * scale) * bits
+        b, g, r = data[start:start + 3]
         return r, g, b
     return pixel
 def ui(s, app="Flyder"): return osa(f'tell application "System Events" to tell process "{app}" to {s}')
