@@ -115,7 +115,8 @@ final class CloudFileTests: XCTestCase {
 
         window.goToFile(nil)
         type("cloud.md:3")
-        XCTAssertTrue(wait { (host.contentView?.firstDescendant(of: NSTableView.self)?.numberOfRows ?? 0) > 0 }, "the palette found it")
+        let palette = try XCTUnwrap(host.contentView?.firstDescendant(of: PaletteView.self))
+        XCTAssertTrue(wait { palette.firstDescendant(of: NSTableView.self)!.numberOfRows > 0 }, "the palette found it")
         type("\r")
 
         download { editorText != nil }
