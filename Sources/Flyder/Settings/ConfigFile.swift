@@ -22,7 +22,7 @@ enum ConfigFile {
     }
 
     /// Reads and checks the file. A missing file means all defaults.
-    static func load() -> Result<Config, ConfigError> {
+    static func load(_ path: String = path) -> Result<Config, ConfigError> {
         guard let data = FileManager.default.contents(atPath: path) else { return .success(Config()) }
         do throws(ConfigError) {
             let config = try Config.parse(data)

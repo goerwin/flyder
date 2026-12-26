@@ -23,15 +23,21 @@ final class SettingsController {
     /// The config file works again after an error: the error shown is out of date.
     var errorFixed: (() -> Void)?
 
+    private let path: String
     private var stamp: FileStamp?
+    private var emptyCheck: DispatchWorkItem?
     private let shortcuts = ShortcutOverrides()
     private let loginItem: LoginItem = AppLoginItem()
     /// A problem found at launch, shown once the windows are up.
     private var launchError: ConfigError?
 
+    init(path: String = ConfigFile.path) {
+        self.path = path
+    }
+
     /// At launch, before any window: the font size and zoom shape the first frame.
     func load() {
-        stamp = LocalFileSystem().stamp(of: ConfigFile.path)
+        stamp = LocalFileSystem().stamp(of: path)
         read(atLaunch: true)
     }
 
@@ -44,14 +50,23 @@ final class SettingsController {
 
     /// Reads the config file again if it changed.
     func reloadIfChanged() {
-        let current = LocalFileSystem().stamp(of: ConfigFile.path)
+        let current = LocalFileSystem().stamp(of: path)
         guard current != stamp else { return }
         stamp = current
-        read(atLaunch: false)
+        emptyCheck?.cancel()
+        guard current == nil || current?.size == 0 else { return read(atLaunch: false) }
+        // Many programs save by emptying the file first. Read now, that would mean all defaults,
+        // and the last good settings would be gone if what comes next has a mistake.
+        let check = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            if LocalFileSystem().stamp(of: path) == stamp { read(atLaunch: false) } else { reloadIfChanged() }
+        }
+        emptyCheck = check
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: check)
     }
 
     private func read(atLaunch: Bool) {
-        switch ConfigFile.load() {
+        switch ConfigFile.load(path) {
         case .success(let loaded):
             if !atLaunch { errorFixed?() }
             guard atLaunch || loaded != config else { return }
