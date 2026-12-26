@@ -78,7 +78,7 @@ See [docs/FEATURES.md](docs/FEATURES.md) for the feature list and [docs/DECISION
 
 ## Releases
 
-From a clean `main` that's pushed, run `make release-patch`, `make release-minor` or `make release-major`. It previews the release notes and, after you confirm, pushes the version tag. GitHub Actions then publishes `Flyder-<version>.dmg`, its `SHA256SUMS` and the signed `appcast.xml` that Sparkle checks for updates.
+First run the full UI tests on GitHub (`gh workflow run ui-tests.yml`): a commit can only be released once they pass on it. Then, from a clean `main` that's pushed, run `make release-patch`, `make release-minor` or `make release-major`. It previews the release notes and, after you confirm, pushes the version tag. GitHub Actions then publishes `Flyder-<version>.dmg`, its `SHA256SUMS` and the signed `appcast.xml` that Sparkle checks for updates.
 
 The release runs the shared [Mac release workflow](https://github.com/goerwin/dotfiles#mac-releases), which lists the repository secrets it needs.
 

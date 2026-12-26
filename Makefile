@@ -85,8 +85,9 @@ release:
 	FLYDER_VERSION="$(VERSION)" CODE_SIGNING_IDENTITY="$(CODE_SIGNING_IDENTITY)" Scripts/build-app.sh release
 	"$(DOTFILES_DIR)/lib/mac-release/dmg.zsh" .build/app/Flyder.app dist
 
+# Needs a passing full run of the UI tests on the commit.
 release-patch release-minor release-major:
-	"$(DOTFILES_DIR)/lib/mac-release/tag.zsh" $(@:release-%=%)
+	"$(DOTFILES_DIR)/lib/mac-release/tag.zsh" $(@:release-%=%) --needs ui-tests.yml
 
 clean:
 	rm -rf .build dist
