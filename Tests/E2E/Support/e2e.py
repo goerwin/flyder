@@ -53,7 +53,7 @@ def rows(): return ui(f"get value of static text 1 of UI element 1 of every row 
 def row_number(name, rows=rows):
     """The place (from 1) of the list row `name`, waiting for it to show: lists reload a moment after
     a change. `rows` reads the list's names, by default the sidebar's."""
-    wait_until(lambda: name in rows())
+    if not wait_until(lambda: name in rows(), 10): raise LookupError(f"no {name} row in {rows()}")
     return rows().index(name) + 1
 
 def click_row(name, button="left"):
@@ -111,13 +111,16 @@ def wait_launched():
 ok = True
 _shots = 0
 def save_screenshot():
-    """Saves the whole screen in the folder FLYDER_E2E_SCREENSHOTS names, if any; returns its file name."""
+    """Saves the whole screen in the folder FLYDER_E2E_SCREENSHOTS names, if any, and next to it what
+    Flyder and the tools it runs were doing, for when it's stuck. Returns the screenshot's file name."""
     global _shots
     folder = os.environ.get("FLYDER_E2E_SCREENSHOTS")
     if not folder: return ""
     _shots += 1
     name = f"{os.path.splitext(os.path.basename(sys.argv[0]))[0]}-{_shots}.png"
     sh("screencapture", "-x", f"{folder}/{name}")
+    sh("sample", "Flyder", "1", "-file", f"{folder}/{name}.sample.txt")
+    open(f"{folder}/{name}.processes.txt", "w").write(sh("ps", "-axo", "pid,ppid,stat,etime,command"))
     return name
 
 def check(name, condition, detail="", timeout=10.0):

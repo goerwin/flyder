@@ -7,10 +7,11 @@ SESSION = use_session(f"{E}/session6.json")
 def title(): return ui("get name of front window")
 def tabs(): return ui("get description of every radio button of tab group 1 of front window").split(", ")
 SHEET = "sheet 1 of front window"
+def naming(): return ui('get role of (value of attribute "AXFocusedUIElement")') == "AXTextField"
 def answer(name):
-    """Types into the name sheet and presses Return."""
-    wait_until(lambda: ui(f"exists {SHEET}") == "true")
-    keys(name); key_code(36); wait_until(lambda: ui(f"exists {SHEET}") == "false"); time.sleep(0.3)
+    """Types a name in the sheet or the sidebar's row, and presses Return."""
+    wait_until(naming)
+    keys(name); key_code(36); wait_until(lambda: not naming()); time.sleep(0.6)
 def sheet_text(): return ui(f"get value of every static text of {SHEET}") if ui(f"exists {SHEET}") == "true" else ""
 def press(button): ui(f'click button "{button}" of {SHEET}'); time.sleep(0.6)
 def file_menu(item): front(); ui(f'click menu item "{item}" of menu "File" of menu bar 1'); time.sleep(0.6)
