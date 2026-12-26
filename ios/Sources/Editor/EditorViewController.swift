@@ -150,25 +150,11 @@ final class EditorViewController: UIViewController, UITextViewDelegate {
     // MARK: Keyboard bar
 
     private func perform(_ action: KeyboardBar.Action) {
-        let selection = textView.selectedRange
-        let text = textView.text ?? ""
         switch action {
         case .undo: textView.undoManager?.undo()
         case .redo: textView.undoManager?.redo()
-        case .indent: apply(LineEdits.indent(selection, in: text, unit: indentation.unit))
-        case .outdent: apply(LineEdits.outdent(selection, in: text, tabWidth: indentation.size))
-        case .heading: apply(MarkdownEdits.heading(selection, in: text))
-        case .list: apply(MarkdownEdits.list(selection, in: text))
-        case .checkbox: apply(MarkdownEdits.checkbox(selection, in: text))
-        case .code: apply(MarkdownEdits.code(selection, in: text))
-        case .link: apply(MarkdownEdits.link(selection, in: text))
         case .hideKeyboard: textView.resignFirstResponder()
         }
-    }
-
-    /// The file's own indentation (tabs, or the most common number of spaces); 2 spaces by default.
-    private var indentation: Indentation {
-        LineEdits.indentation(in: textView.textStorage.mutableString, defaultSize: 2)
     }
 }
 

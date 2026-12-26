@@ -133,19 +133,17 @@ final class FolderUITests: XCTestCase {
         XCTAssertEqual(text.value as? String, "- [ ] milk\n- [ ] eggs", "Return continues the checklist")
         XCTAssertTrue(app.staticTexts["Editing"].exists)
         XCTAssertFalse(app.buttons["Files"].isHittable, "the bottom buttons step aside while typing")
-        app.buttons["Checkbox"].tap()
-        XCTAssertEqual(text.value as? String, "- [ ] milk\n- [x] eggs")
         app.buttons["Undo"].tap()
-        XCTAssertEqual(text.value as? String, "- [ ] milk\n- [ ] eggs")
+        XCTAssertEqual(text.value as? String, "- [ ] milk\n- [ ] ")
         app.buttons["Redo"].tap()
-        XCTAssertEqual(text.value as? String, "- [ ] milk\n- [x] eggs")
+        XCTAssertEqual(text.value as? String, "- [ ] milk\n- [ ] eggs")
         XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 5), "saved about a second after typing stops")
 
         text.typeText("!")
         XCUIDevice.shared.press(.home)
         relaunch()
         XCTAssertTrue(text.waitForExistence(timeout: 5), "reopened on the file")
-        XCTAssertEqual(text.value as? String, "- [ ] milk\n- [x] eggs!")
+        XCTAssertEqual(text.value as? String, "- [ ] milk\n- [ ] eggs!")
     }
 
     func testHistoryRevertAndRecentlyDeleted() throws {

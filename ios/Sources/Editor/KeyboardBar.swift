@@ -1,21 +1,14 @@
 import UIKit
 
-/// The buttons above the keyboard. They scroll sideways; "Hide keyboard" stays at the right.
+/// The buttons above the keyboard: undo and redo at the left, "Hide Keyboard" at the right.
 final class KeyboardBar: UIInputView {
-    enum Action: CaseIterable {
-        case undo, redo, outdent, indent, heading, list, checkbox, code, link, hideKeyboard
+    enum Action {
+        case undo, redo, hideKeyboard
 
         var label: String {
             switch self {
             case .undo: "Undo"
             case .redo: "Redo"
-            case .outdent: "Outdent"
-            case .indent: "Indent"
-            case .heading: "Heading"
-            case .list: "List"
-            case .checkbox: "Checkbox"
-            case .code: "Code"
-            case .link: "Link"
             case .hideKeyboard: "Hide Keyboard"
             }
         }
@@ -24,13 +17,6 @@ final class KeyboardBar: UIInputView {
             switch self {
             case .undo: "arrow.uturn.backward"
             case .redo: "arrow.uturn.forward"
-            case .outdent: "decrease.indent"
-            case .indent: "increase.indent"
-            case .heading: "number"
-            case .list: "list.bullet"
-            case .checkbox: "checkmark.square"
-            case .code: "chevron.left.forwardslash.chevron.right"
-            case .link: "link"
             case .hideKeyboard: "keyboard.chevron.compact.down"
             }
         }
@@ -40,41 +26,38 @@ final class KeyboardBar: UIInputView {
         super.init(frame: CGRect(x: 0, y: 0, width: 0, height: 48), inputViewStyle: .keyboard)
         translatesAutoresizingMaskIntoConstraints = false
         allowsSelfSizing = true
-        func button(_ action: Action) -> UIButton {
+        /// Space from the screen's edge to the first and last icons. It's inside their
+        /// buttons, so a tap at the very edge still counts.
+        let edge: CGFloat = 20
+        func button(_ action: Action, leading: CGFloat = 12, trailing: CGFloat = 12) -> UIButton {
             var configuration = UIButton.Configuration.plain()
             configuration.image = UIImage(systemName: action.symbol)
             configuration.baseForegroundColor = .label
+            configuration.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: leading, bottom: 0, trailing: trailing)
             let button = UIButton(configuration: configuration, primaryAction: UIAction { _ in perform(action) })
             button.accessibilityLabel = action.label
-            button.widthAnchor.constraint(equalToConstant: 44).isActive = true
             return button
         }
-        let editing = UIStackView(arrangedSubviews: Action.allCases.filter { $0 != .hideKeyboard }.map(button))
-        let scroll = UIScrollView()
-        scroll.showsHorizontalScrollIndicator = false
-        scroll.addSubview(editing)
-        let hide = button(.hideKeyboard)
-        for view in [scroll, hide] {
+        let undo = button(.undo, leading: edge)
+        let redo = button(.redo)
+        // The keyboard symbol has 1 pt more blank space at its side than the undo arrow.
+        let hide = button(.hideKeyboard, trailing: edge - 1)
+        for view in [undo, redo, hide] {
             addSubview(view)
             view.translatesAutoresizingMaskIntoConstraints = false
         }
-        editing.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            // Above the home indicator when a hardware keyboard hides the software one.
-            scroll.heightAnchor.constraint(equalToConstant: 48),
-            scroll.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor),
-            scroll.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
-            scroll.topAnchor.constraint(equalTo: topAnchor),
-            scroll.trailingAnchor.constraint(equalTo: hide.leadingAnchor),
-            hide.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
-            hide.topAnchor.constraint(equalTo: scroll.topAnchor),
-            hide.bottomAnchor.constraint(equalTo: scroll.bottomAnchor),
-            editing.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
-            editing.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
-            editing.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
-            editing.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
-            editing.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor),
-        ])
+            undo.leadingAnchor.constraint(equalTo: leadingAnchor),
+            redo.leadingAnchor.constraint(equalTo: undo.trailingAnchor),
+            hide.trailingAnchor.constraint(equalTo: trailingAnchor),
+        ] + [undo, redo, hide].flatMap {
+            [
+                $0.heightAnchor.constraint(equalToConstant: 48),
+                $0.topAnchor.constraint(equalTo: topAnchor),
+                // Above the home indicator when a hardware keyboard hides the software one.
+                $0.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor),
+            ]
+        })
     }
 
     @available(*, unavailable)

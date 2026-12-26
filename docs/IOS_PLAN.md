@@ -100,7 +100,7 @@ Each phase ends with the Mac suite still green (`make test`, and `make e2e` when
 ### Phase 2 - Editor and auto-save
 1. Editor: `UITextView` (TextKit 2) styled by `SyntaxStyler` (Markdown and JSON colors like the Mac app, monospaced system font, a comfortable size, about 15-16 pt).
 2. Turn off autocorrect, smart quotes, smart dashes and spellcheck (like the Mac app, F24). Undo/redo work.
-3. Keyboard accessory bar (mockup): undo, redo, outdent, indent, heading, list, checkbox, code, link, hide keyboard. It uses the shared `Editing/` logic. Return continues lists and checkboxes, and an empty item ends the list (`Newline`).
+3. Keyboard accessory bar: undo, redo and hide keyboard only. Return continues lists and checkboxes, and an empty item ends the list (`Newline`).
 4. Auto-save:
    - write ~1 s after typing stops, and on `sceneDidEnterBackground` inside a background task, so a kill right after can't lose text
    - keep the file's line endings and BOM (`TextFile`)
