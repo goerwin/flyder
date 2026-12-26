@@ -92,6 +92,17 @@ def wait_launched():
     wait_until(lambda: ui("count windows") not in ("", "0"), 1.5); time.sleep(0.2)
 
 ok = True
+_shots = 0
+def save_screenshot():
+    """Saves the whole screen in the folder FLYDER_E2E_SCREENSHOTS names, if any; returns its file name."""
+    global _shots
+    folder = os.environ.get("FLYDER_E2E_SCREENSHOTS")
+    if not folder: return ""
+    _shots += 1
+    name = f"{os.path.splitext(os.path.basename(sys.argv[0]))[0]}-{_shots}.png"
+    sh("screencapture", "-x", f"{folder}/{name}")
+    return name
+
 def check(name, condition, detail="", timeout=3.0):
     """Passes when `condition` is (or, if it's a function, becomes within `timeout`) truthy.
     `detail` (a value or a function) is printed to show what was seen."""
@@ -101,6 +112,7 @@ def check(name, condition, detail="", timeout=3.0):
     except Exception as error: shown = repr(error)
     ok &= bool(result)
     print(("PASS " if result else "FAIL ") + name + (f"  [{shown}]" if shown != "" else ""))
+    if not result and (shot := save_screenshot()): print(f"     screenshot: {shot}")
 
 def finish():
     close_app()

@@ -1,0 +1,41 @@
+# The UI tests (make e2e), started by hand: they take a while, so no push runs them.
+name: UI tests
+run-name: ${{ inputs.suite && format('UI tests ({0} only)', inputs.suite) || 'UI tests' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Run only this file of Tests/E2E, like "palette". Leave empty to run them all.
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  ui-tests:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      # The color checks expect the dark theme.
+      - run: osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true'
+      # Its own time limit, below the job's: a stuck run still saves its logs.
+      - run: |
+          mkdir -p "$FLYDER_E2E_SCREENSHOTS"
+          make e2e 2>&1 | tee "$FLYDER_E2E_SCREENSHOTS/log.txt"
+        shell: bash
+        timeout-minutes: 35
+        env:
+          SUITE: ${{ inputs.suite }}
+          FLYDER_E2E_SCREENSHOTS: ${{ runner.temp }}/ui-tests
+      - if: failure()
+        run: |
+          screencapture -x "$RUNNER_TEMP/ui-tests/end.png" || true
+          cp ~/Library/Logs/DiagnosticReports/Flyder* "$RUNNER_TEMP/ui-tests/" 2>/dev/null || true
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-tests
+          path: ${{ runner.temp }}/ui-tests

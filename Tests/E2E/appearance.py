@@ -66,13 +66,14 @@ check("editorOpacity 0 shows the window through the editor", lambda: blueness(pi
 configure(caretColor="#ff0000", caretWidth=4)
 keys("e", "command down"); key_code(126, "command down")  # the editor, at the start of the text
 editor = frame("last scroll area of front window")
+SCALE = len(row_pixels(editor[0], editor[1], 1))  # screen pixels per point: 2 on Retina, 1 on others
 def caret_pixels():
     """How many screen pixels of the first line's start are the caret's red, at a moment it's showing."""
     def red(c): return c[0] > 200 and c[1] < 80 and c[2] < 80
     return sum(map(red, row_pixels(editor[0], editor[1] + 28, 40)))
-check("the caret is drawn in caretColor, caretWidth wide", lambda: caret_pixels() == 8, caret_pixels)
+check("the caret is drawn in caretColor, caretWidth wide", lambda: caret_pixels() == 4 * SCALE, caret_pixels)
 configure(caretColor="#ff0000", caretWidth=1)
-check("a thinner caretWidth draws a thinner caret", lambda: caret_pixels() == 2, caret_pixels)
+check("a thinner caretWidth draws a thinner caret", lambda: caret_pixels() == SCALE, caret_pixels)
 
 # Cmd+Option+= / Cmd+Option+0 zoom the whole window on top of windowZoom (F24, F32).
 def tab_bar_height(): return frame("tab group 1 of front window")[3]

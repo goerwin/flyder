@@ -1,7 +1,14 @@
 #!/bin/bash
+# Runs every suite in Tests/E2E, or only one: SUITE=palette.
+# FLYDER_E2E_SCREENSHOTS=<folder> saves a screenshot there for each failed check.
 set -euo pipefail
 
 FLYDER_ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+FLYDER_E2E_SUITES=("$FLYDER_ROOT_DIR"/Tests/E2E/${SUITE:-*}.py)
+if [ ! -f "${FLYDER_E2E_SUITES[0]}" ]; then
+    echo "There is no suite ${SUITE:-} in Tests/E2E." >&2
+    exit 2
+fi
 FLYDER_E2E_DIR="$(mktemp -d "${TMPDIR:-/tmp}/flyder-e2e.XXXXXX")"
 trap 'rm -rf "$FLYDER_E2E_DIR"; /usr/bin/killall Flyder >/dev/null 2>&1 || true' EXIT
 
@@ -31,7 +38,7 @@ run_suite() {
     python3 -I "$FLYDER_ROOT_DIR/Tests/E2E/Support/watchdog.py" > "$log" &
     local watchdog=$!
     local result=0
-    python3 -I "$1" "$FLYDER_ROOT_DIR/.build/app/Flyder.app" "$FLYDER_E2E_DIR" || result=1
+    python3 -Iu "$1" "$FLYDER_ROOT_DIR/.build/app/Flyder.app" "$FLYDER_E2E_DIR" || result=1
     kill "$watchdog"; wait "$watchdog" 2>/dev/null || true
     if [ "$result" -ne 0 ]; then
         printf -- '-- seen during the suite:\n'; sed 's/^/   /' "$log"
@@ -39,7 +46,7 @@ run_suite() {
     fi
     return "$result"
 }
-for test in "$FLYDER_ROOT_DIR"/Tests/E2E/*.py; do
+for test in "${FLYDER_E2E_SUITES[@]}"; do
     # Typed text would come out in capitals, and the suites would fail for no real reason.
     if [ "$("$FLYDER_E2E_DIR/caps_lock")" = on ]; then
         printf '\nStopped before %s: Caps Lock is on. Turn it off and run again.\n' "$(basename "$test")"
