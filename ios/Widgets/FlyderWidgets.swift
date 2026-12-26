@@ -14,7 +14,7 @@ struct VoiceNoteControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "com.goerwin.flyder.voice-note") {
             ControlWidgetButton(action: ToggleVoiceNoteIntent()) {
-                Label("Voice Note", systemImage: "mic.fill")
+                Label("Voice Note", image: "VoiceNote")
             }
         }
         .displayName("Voice Note")
