@@ -82,7 +82,7 @@ final class SheetDialogs: Dialogs {
         alert.informativeText = message
         alert.addButton(withTitle: button)
         alert.addButton(withTitle: "Cancel")
-        let field = NSTextField(string: initial)
+        let field = PreselectedField(initial, selection: selection)
         field.frame = NSRect(x: 0, y: 0, width: width, height: 24)
         field.setAccessibilityLabel(label)
         alert.accessoryView = field
@@ -90,12 +90,6 @@ final class SheetDialogs: Dialogs {
         return await withCheckedContinuation { continuation in
             alert.beginSheetModal(for: window) { response in
                 continuation.resume(returning: response == .alertFirstButtonReturn ? field.stringValue : nil)
-            }
-            // Once the sheet is up and the field is being edited. A long path shows its end,
-            // where the selected name is.
-            if let editor = field.currentEditor() as? NSTextView {
-                editor.selectedRange = selection
-                editor.scrollRangeToVisible(selection)
             }
         }
     }
@@ -107,5 +101,29 @@ final class SheetDialogs: Dialogs {
             return
         }
         NSAlert(error: error).beginSheetModal(for: window)
+    }
+}
+
+/// A text field that starts with only part of its text selected. macOS selects all of it when the
+/// keyboard arrives, which can be after the sheet was asked for (another one is still closing).
+@MainActor
+private final class PreselectedField: NSTextField {
+    private var initial = ""
+    private var selection = NSRange()
+
+    convenience init(_ initial: String, selection: NSRange) {
+        self.init(string: initial)
+        self.initial = initial
+        self.selection = selection
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        let accepted = super.becomeFirstResponder()
+        // A long path shows its end, where the selected name is.
+        if accepted, stringValue == initial, let editor = currentEditor() {
+            editor.selectedRange = selection
+            editor.scrollRangeToVisible(selection)
+        }
+        return accepted
     }
 }

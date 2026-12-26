@@ -18,8 +18,8 @@ DOTFILES_DIR ?= $(HOME)/Projects/dotfiles
 build:
 	Scripts/build-app.sh release
 
-# Not the e2e suite: it needs Accessibility and screen recording permissions, which
-# GitHub's machines can't grant.
+# Not the e2e suite: it takes a while, so on GitHub it's a workflow of its own, started by hand
+# (.github/workflows/ui-tests.yml).
 ci:
 	Scripts/build-app.sh debug
 	$(MAKE) test
@@ -43,6 +43,7 @@ test-release:
 	SWIFTPM_MODULECACHE_OVERRIDE="$(CURDIR)/.build/module-cache" swift test $(SPM_ARGS) -c release -Xswiftc -enable-testing
 	SWIFTPM_MODULECACHE_OVERRIDE="$(CURDIR)/.build/module-cache" swift test $(EDITOR_SPM_ARGS) -c release -Xswiftc -enable-testing
 
+# SUITE runs only one: make e2e SUITE=palette.
 e2e:
 	Scripts/e2e.sh
 

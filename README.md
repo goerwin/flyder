@@ -72,6 +72,8 @@ make icons  # render the app icons from their SVGs
 make docs   # regenerate docs/COMMANDS.md and the settings table above
 ```
 
+`make e2e` takes over the mouse and keyboard while it runs. To run it on GitHub instead, start the "UI tests" workflow from the Actions tab or with `gh workflow run ui-tests.yml` (add `-f suite=palette` for a single suite). When it fails, its logs and screenshots are in the run's artifacts.
+
 See [docs/FEATURES.md](docs/FEATURES.md) for the feature list and [docs/DECISIONS.md](docs/DECISIONS.md) for design choices.
 
 ## Releases

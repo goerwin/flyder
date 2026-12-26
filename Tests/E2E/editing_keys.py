@@ -88,19 +88,14 @@ for select, collapse, back, name in [(DOWN, UP, DOWN, "Cmd+Shift+Down, then Up")
 load("".join(f"line {i:03} " + ("long words that wrap across the editor's width " * 5 if i % 7 == 0 else "short") + "\n" for i in range(2000)))
 keys("=", "command down, option down"); keys("=", "command down, option down"); time.sleep(1.5)  # window zoom 120%
 code(126, "command down"); time.sleep(0.5)
-def caret_on_screen():
-    """Where the caret is in the view: 0 at its top, 1 at its bottom. (Read once the view has
-    settled: Accessibility's visible range lags while it scrolls.)"""
-    a, b = map(int, ui(f'get value of attribute "AXVisibleCharacterRange" of {EDITOR}').split(", "))
-    start, length = selection()
-    return round((start + length - (a - 1)) / max(b - a + 1, 1), 2)
 def head(): start, length = selection(); return start + length
 for name, key, shift in [("Page Down", 121, False), ("Shift+Page Down", 121, True), ("Page Up", 116, False)]:
     if not shift: code(124 if key == 121 else 123)  # no selection
-    before = head()
+    before = head(); at = place(before)[0]
     hold_key(key, 12, shift); time.sleep(1)  # 12 pages: never as far as the text's end
     check(f"Holding {name} moves the caret by pages in a zoomed window", lambda: head() > before if key == 121 else head() < before, lambda: (before, selection()))
-    check(f"...keeping it at its place on screen, near the top", lambda: 0 <= caret_on_screen() < 0.15, caret_on_screen)
+    # A page can end up to a line off: it moves by whole lines.
+    check("...keeping it at its place on screen, near the top", lambda: abs(place(head())[0] - at) <= place(head())[2] and at < 2 * place(head())[2], lambda: (place(head()), at))
 keys("0", "command down, option down"); time.sleep(1.5)
 
 open(f"{E}/long.md", "w").write("# Title\n" + "".join(f"line {i}\n" for i in range(100)))
