@@ -17,3 +17,4 @@ jobs:
       app-name: Flyder
       checks: make ci
       build: make release
+      required-workflow: ui-tests.yml
