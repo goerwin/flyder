@@ -29,15 +29,7 @@ struct ParakeetTranscriber: Transcriber {
     }
 
     func downloadModel(_ model: SpeechModel, onProgress: @escaping @MainActor (Double) -> Void) async throws {
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        var folder = folder
-        try folder.setResourceValues(values)
-        try await ModelHub.download(.parakeetUltra, to: folder) { progress in
-            // The library keeps the second half for loading the model, which isn't done here.
-            Task { @MainActor in onProgress(min(progress.fractionCompleted * 2, 1)) }
-        }
+        try await ModelHub.fetch(.parakeetUltra, to: folder, onProgress: onProgress)
     }
 
     func deleteModels() async { try? FileManager.default.removeItem(at: modelFolder) }

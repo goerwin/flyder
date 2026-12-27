@@ -51,7 +51,7 @@ final class ScriptedTranscriber: Transcriber, @unchecked Sendable {
     func transcribe(_ audio: URL, in languages: [SpeechLanguage]) async throws -> [Transcript] {
         for model in models where states[model] != .ready { throw SpeechModelMissing() }
         if let failure { throw failure }
-        guard models != [.parakeet] else { return [Transcript(text: text, confidence: 1)] }
+        guard case .language = models.first else { return [Transcript(text: text, confidence: 1)] }
         let isBlank = text.allSatisfy(\.isWhitespace)
         return languages.map {
             Transcript(text: $0 == .spanish || isBlank ? text : "English: \(text)", confidence: $0 == .spanish ? 0.9 : 0.3)

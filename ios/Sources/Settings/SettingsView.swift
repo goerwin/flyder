@@ -29,7 +29,7 @@ struct SettingsView: View {
                     } header: {
                         Text("Speech to Text").foregroundStyle(Color.quiet)
                     } footer: {
-                        Text("Your voice never leaves this iPhone. Apple's steps in until Parakeet is downloaded, or if it fails.\n\nParakeet by NVIDIA and Moondream, CC BY 4.0.").foregroundStyle(Color.quiet)
+                        Text("Your voice never leaves this iPhone. Apple's steps in until the one you chose is downloaded, or if it fails.\n\nParakeet by NVIDIA and Moondream, CC BY 4.0. Cohere Transcribe 2 Nano by Cohere, Apache 2.0.").foregroundStyle(Color.quiet)
                     }
                     Section {
                         Picker("Finish Notes Up To", selection: Bindable(voice).backgroundMinutes) {
@@ -39,7 +39,7 @@ struct SettingsView: View {
                     } header: {
                         Text("With Flyder Closed").foregroundStyle(Color.quiet)
                     } footer: {
-                        Text("iOS gives a closed app about 30 seconds to turn a voice note into text. Longer notes save the audio, and get their text when you open Flyder. At 20 minutes the time may run out, and then the note waits for you too.").foregroundStyle(Color.quiet)
+                        Text("iOS gives a closed app about 30 seconds to turn a voice note into text. Longer notes save the audio, and get their text when you open Flyder. At 20 minutes, or 10 with Cohere, the time may run out, and then the note waits for you too.").foregroundStyle(Color.quiet)
                     }
                     Section {} footer: {
                         Text("To start a voice note without opening Flyder, add the Voice Note button to Control Center or choose it for the Action button.").foregroundStyle(Color.quiet)
@@ -77,7 +77,7 @@ private struct EngineRow: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            // Only its own button downloads Parakeet: a tap on the row shouldn't start hundreds of MB.
+            // Only its own button downloads an engine: a tap on the row shouldn't start hundreds of MB.
             if engine == .apple || state == .ready {
                 Button { Task { await voice.choose(engine) } } label: { label }.buttonStyle(.plain)
                     .accessibilityElement(children: .combine)
@@ -145,6 +145,7 @@ private struct EngineRow: View {
             switch engine {
             case .apple: "Built in. \(Self.appleLanguages), one per note."
             case .parakeet: "Fewer mistakes, mixes 25 languages.\(state == .missing ? " 630 MB." : "")"
+            case .cohere: "Best at mixing 14 languages, slower.\(state == .missing ? " 455 MB." : "")"
             }
         }
     }

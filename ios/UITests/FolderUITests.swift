@@ -254,6 +254,21 @@ final class FolderUITests: XCTestCase {
         app.buttons["Delete Download"].tap()
         XCTAssertTrue(app.buttons["Download Parakeet"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apple'")).firstMatch.isSelected)
+
+        // Cohere can be told the language, so transcribing again asks which.
+        app.buttons["Download Cohere"].tap()
+        XCTAssertTrue(app.buttons["Delete Cohere"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        app.buttons["Files"].tap()
+        app.buttons["Recordings"].tap()
+        app.buttons["Recording Actions"].firstMatch.tap()
+        app.buttons["Transcribe Again"].tap()
+        app.buttons["In Spanish"].tap()
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS 'Cohere: Llamar'")).firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+
+        app.buttons["Files"].tap()
+        app.buttons["Settings"].tap()
         rows["Default Note, inbox.md"].tap()
         XCTAssertTrue(app.buttons["Choose File"].waitForExistence(timeout: 5))
     }

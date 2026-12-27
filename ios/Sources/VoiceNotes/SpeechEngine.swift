@@ -5,22 +5,25 @@ enum SpeechEngine: String, Codable, CaseIterable, Sendable {
     /// Always there: it steps in for the others.
     case apple
     case parakeet
+    case cohere
 
     var name: String {
         switch self {
         case .apple: "Apple"
         case .parakeet: "Parakeet"
+        case .cohere: "Cohere"
         }
     }
 
     /// Whether it can be told which language it hears. If not, it finds out by itself.
-    var takesLanguage: Bool { self == .apple }
+    var takesLanguage: Bool { self != .parakeet }
 }
 
 /// Something an engine has to download once.
 enum SpeechModel: Hashable, Sendable {
     case language(SpeechLanguage)
     case parakeet
+    case cohere
 }
 
 /// The user's choices about voice notes (port).

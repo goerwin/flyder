@@ -25,20 +25,24 @@ final class AppModels {
         }
         var recorder: VoiceRecorder = MicrophoneRecorder()
         var apple: Transcriber = AppleTranscriber()
-        var parakeet: Transcriber = ParakeetTranscriber(folder: .applicationSupportDirectory.appending(path: "SpeechModels"))
+        let speechModels = URL.applicationSupportDirectory.appending(path: "SpeechModels")
+        var parakeet: Transcriber = ParakeetTranscriber(folder: speechModels)
+        var cohere: Transcriber = CohereTranscriber(folder: speechModels)
         #if DEBUG
         if let speech = launch.testSpeech {
             recorder = ScriptedRecorder()
             apple = ScriptedTranscriber(speech)
             parakeet = ScriptedTranscriber("Parakeet: \(speech)", models: [.parakeet], state: .missing)
+            cohere = ScriptedTranscriber("Cohere: \(speech)", models: [.cohere], state: .missing)
         }
         #endif
         let voice = VoiceNotesModel(
             notebook: folder, recorder: recorder,
-            transcriber: { [apple, parakeet] engine in
+            transcriber: { [apple, parakeet, cohere] engine in
                 switch engine {
                 case .apple: apple
                 case .parakeet: parakeet
+                case .cohere: cohere
                 }
             },
             settings: launch.settings, store: launch.recordings, indicator: RecordingActivity(),
