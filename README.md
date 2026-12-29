@@ -10,7 +10,13 @@ Website: https://goerwin.github.io/flyder/
 
 ## Install
 
-Requires macOS 26. Download `Flyder-<version>.dmg` from the [latest release](https://github.com/goerwin/flyder/releases/latest), open it, and drag `Flyder.app` to `/Applications`.
+Requires macOS 26. With [Homebrew](https://brew.sh), which also adds the `flyder` command:
+
+```sh
+brew install --cask goerwin/tap/flyder
+```
+
+Or download `Flyder-<version>.dmg` from the [latest release](https://github.com/goerwin/flyder/releases/latest), open it, and drag `Flyder.app` to `/Applications`.
 
 Releases are signed with an Apple Development certificate but are not notarized. If macOS blocks the first launch, choose **Open Anyway** in **System Settings > Privacy & Security**. Use **Flyder > Check for Updates...** to install new versions; Flyder also checks once a day when you open it.
 
