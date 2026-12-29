@@ -24,7 +24,7 @@ A very fast, lean macOS text editor (mainly markdown/txt). Open a file from Alfr
 | Content search | bundled `rg --json` | The best tool for searching file contents. |
 | File watching | own FSEvents wrapper | About 50 lines, no dependency needed. |
 | Following moved files | file number + `fsgetpath` | Finds a file or folder after any rename or move on the same disk (Finder, git, Terminal). `NSURL` file references cache the old path, so they don't work for this. |
-| Markdown highlighting | own regex highlighter, line by line | Marklight is outdated, and tree-sitter is overkill for markdown only. The only state between lines is the open code fence, stored on the text, so typing restyles just the edited lines. Opening a file styles it in the background, in ~10ms chunks. |
+| Markdown highlighting | own regex highlighter, line by line | Marklight is outdated, and tree-sitter is overkill for markdown only. The only state between lines is the open code fence, stored on the text, so typing restyles just the edited lines. Opening a file styles it in the background, in ~10ms chunks (styling the first screen before the first frame made sidebar clicks ~5ms slower). |
 | Tab bar | custom | Bonsplit includes split panes we don't want, MMTabBarView is old Objective-C, and neither supports preview tabs. |
 
 - `rg --files` and `fzf --filter` remain as swappable alternatives behind the file-listing and matching interfaces, benchmarked against the defaults. `fzf` can't be embedded and costs a process start per query.
@@ -74,7 +74,7 @@ Measured on 2026-11-28 (cold start, open request -> first window on screen):
 - Don't touch `NSDocumentController` (e.g. for Open Recent): once it exists, AppKit routes every opened file through it, adding ~12ms per open. Recents are kept by Flyder itself.
 - `/usr/bin/open` alone adds ~110ms, and a fresh process calling `NSWorkspace` still pays ~90ms to connect to LaunchServices. So the CLI sends paths to a running Flyder over a `CFMessagePort` (36ms end to end) and only uses `NSWorkspace` to launch it.
 - Requests from the message port don't come through LaunchServices, so macOS ignores `NSApp.activate()`. The deprecated `activate(ignoringOtherApps:)` still works (macOS 27) and is used on purpose.
-- Hidden mode keeps windows in memory (`orderOut`) and switches the activation policy to `.accessory`, so showing them again needs no window creation.
+- Hidden mode keeps windows in memory (`orderOut`) and switches the activation policy to `.accessory`, so showing them again needs no window creation. Opening a file from hidden starts a new window (F3), so an empty one is made once, just after hiding: the window shows ~10ms sooner (93ms instead of 104ms, about half of it macOS handing the file over).
 - Like Floater, which feels instant because it's a menu bar app that's always running.
 
 ## Scope cuts (v1)

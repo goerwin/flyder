@@ -29,6 +29,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     private var messagePort: MessagePortServer?
     /// Hidden mode (F4): windows are ordered out but kept in memory, so showing them again is instant.
     private var isHidden = false
+    /// An empty window made just after hiding, so opening a file then doesn't wait for one.
+    private var spareWindow: WorkspaceWindowController?
     /// Files and untitled windows opened during launch arrive before didFinishLaunching.
     private var isLaunched = false
     private let watcher: FileWatcher = FSEventsWatcher()
@@ -116,7 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         let target = open(paths) { [self] path, target in
             let candidates = windows.map { WindowRouter.Candidate(id: $0.id, folder: $0.folder) }
             let id = target?.id ?? WindowRouter.window(forFile: path, in: candidates, lastActive: lastActiveID)
-            return windows.first { $0.id == id } ?? makeWindow(WindowSession())
+            return windows.first { $0.id == id } ?? makeWindow()
         }
         if let target { focus(target) }
         if windows.isEmpty { newWindow(nil) }
@@ -161,7 +163,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
     @objc func newWindow(_ sender: Any?) {
         showAll(createIfEmpty: false)
-        let workspace = makeWindow(WindowSession())
+        let workspace = makeWindow()
         workspace.newUntitledTab()
         focus(workspace)
     }
@@ -192,6 +194,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         // Watching costs nothing while hidden; showing again catches up (F23).
         watcher.watch([]) { _ in }
         NSApp.setActivationPolicy(.accessory)
+        // Once, when the windows are gone from the screen. Nothing else runs while hidden (F4).
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            guard let self, isHidden, spareWindow == nil else { return }
+            spareWindow = buildWindow(WindowSession())
+            spareWindow?.window?.contentView?.layoutSubtreeIfNeeded()
+        }
     }
 
     @objc func showFlyder(_ sender: Any?) { showAll() }
@@ -227,14 +235,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         windows.first { $0.window?.isKeyWindow == true } ?? windows.first { $0.id == lastActiveID } ?? windows.last
     }
 
-    private func makeWindow(_ session: WindowSession) -> WorkspaceWindowController {
-        let workspace = WorkspaceWindowController(
+    private func buildWindow(_ session: WindowSession) -> WorkspaceWindowController {
+        WorkspaceWindowController(
             session: session, config: settings.windowConfig, fileLister: fileLister, fileMatcher: fileMatcher,
             fileSystem: fileSystem, searcher: contentSearcher, store: store, unsavedFiles: unsavedFiles, history: history
         )
+    }
+
+    /// Without a session, an empty window: the spare one if it's there.
+    private func makeWindow(_ session: WindowSession? = nil) -> WorkspaceWindowController {
+        let workspace = session.map(buildWindow) ?? spareWindow ?? buildWindow(WindowSession())
+        if workspace === spareWindow { spareWindow = nil }
         workspace.delegate = self
-        if session.frame == nil, let previous = activeWindow?.window, let window = workspace.window {
-            window.setFrameTopLeftPoint(previous.cascadeTopLeft(from: NSPoint(x: previous.frame.minX, y: previous.frame.maxY)))
+        if session?.frame == nil, let window = workspace.window {
+            // The screen may have changed since a spare window was made.
+            WorkspaceWindowController.placeOnScreen(window)
+            if let previous = activeWindow?.window {
+                window.setFrameTopLeftPoint(previous.cascadeTopLeft(from: NSPoint(x: previous.frame.minX, y: previous.frame.maxY)))
+            }
         }
         windows.append(workspace)
         // Its first paths were found before it had a delegate.
@@ -299,6 +317,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
     private func settingsDidChange(zoomChanged: Bool) {
         windows.forEach { $0.config = settings.windowConfig }
+        spareWindow = nil  // made with the old settings
         if zoomChanged { reopenWindows() }
         // Zoom and wrap are kept in the session.
         scheduleSave()

@@ -8,7 +8,7 @@ Design rationale lives in [DECISIONS.md](DECISIONS.md).
 
 ### F1 - Speed budget
 Targets are relative to an empty AppKit app measured on the same Mac (`BenchBaseline`), opened the way Alfred opens files (`NSWorkspace`):
-- [ ] Opening a file while Flyder is running (visible or hidden) is within 20ms of the empty app (~35ms on a 2026 Mac).
+- [ ] Opening a file while Flyder is visible is within 20ms of the empty app (~35ms on a 2026 Mac), and within 35ms while it's hidden (macOS takes longer to hand it over).
 - [ ] Cold launch (first open after login or Quit Completely) is within 100ms of the empty app (~240ms).
 - [ ] Cmd+P results update within 16ms per keystroke on a 50k-file repo.
 - [ ] Clicking a file in the sidebar shows it within 33ms of the click (p90, real clicks).

@@ -100,6 +100,12 @@ check("F32 the windows come back with their tabs and unsaved text", lambda: "zoo
 configure("{}")
 check("F32 windowZoom back to 1 restores the sizes", lambda: (height(TAB), height(ROW)) == before and font_size() == "15" and inset() == 16, lambda: (height(TAB), height(ROW), font_size(), inset()))
 
+# Hiding makes the next window ahead of time: it must not keep the settings it was made with.
+keys("q", "command down"); time.sleep(0.5)
+configure('{"fontSize": 19}')
+open_app(f"{P}/lines.md")
+check("F32 a file opened from hidden uses the settings changed meanwhile", lambda: font_size() == "19", lambda: font_size())
+
 # A broken config file at launch is explained once the window is up, and the defaults apply.
 quit_app()
 open(CONFIG, "w").write('{"fontSize": 20,')
